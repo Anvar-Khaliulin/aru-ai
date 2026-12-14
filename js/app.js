@@ -22,6 +22,7 @@ import { Chapters } from './modules/chapters.js';
 import { DesktopMode } from './modules/desktop.js';
 import { FoxRain } from './modules/foxRain.js';
 import { Dashboard } from './modules/dashboard.js';
+import { TokenUtils } from './modules/tokenUtils.js';
 
 const llm = new LLMClient();
 
@@ -80,7 +81,15 @@ function applyTranslations(root) {
     // Update all elements with data-i18n attribute
     root.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (data[key]) el.innerHTML = resolveDynamicTokens(data[key]);
+        if (!data[key]) return;
+        const val = resolveDynamicTokens(data[key]);
+        if (typeof val === 'string' && val.includes('<')) {
+            el.innerHTML = (typeof DOMPurify !== 'undefined')
+                ? DOMPurify.sanitize(val, { ADD_ATTR: ['target', 'rel'] })
+                : val;
+        } else {
+            el.textContent = val;
+        }
     });
 
     // Update elements with data-i18n-title attribute
@@ -121,10 +130,19 @@ const app = {
     renderTabs: (...args) => ChatController.renderTabs(...args),
     scrollTabs: (...args) => ChatController.scrollTabs(...args),
     renderTabCards: (...args) => ChatController.renderTabCards(...args),
-    switchTab: (val) => {
-        const res = typeof val === 'number' ? ChatController.switchTab(val) : SettingsController.switchTab(val);
+    switchChatTab: (index) => {
+        const res = ChatController.switchTab(index);
         app.updateSearchUI();
         return res;
+    },
+    switchSettingsTab: (tabName) => SettingsController.switchTab(tabName),
+    switchTab: (val) => {
+        if (typeof val === 'number') {
+            const res = ChatController.switchTab(val);
+            app.updateSearchUI();
+            return res;
+        }
+        return SettingsController.switchTab(val);
     },
     closeTab: (...args) => ChatController.closeTab(...args),
     openTabSwitcher: (...args) => ChatController.openTabSwitcher(...args),
@@ -403,12 +421,15 @@ const app = {
             return; // Wait for EULA
         }
 
-        // Initialize LLM with correct provider config
-        const llmType = state.userSettings.llm_type || 'gemini';
+        // Initialize LLM with correct provider config & safe clamped limits
+        const eff = TokenUtils.resolveEffectiveLimits(state.userSettings);
+        const llmType = eff.llmType;
         let config = {
             llmType: llmType,
             aiTemp: state.userSettings.ai_temp,
-            maxOutputTokens: state.userSettings.max_output_tokens
+            maxOutputTokens: eff.maxOutputTokens,
+            tokenLimit: eff.tokenLimit,
+            passNumCtx: state.userSettings.custom_pass_num_ctx
         };
 
         if (llmType === 'gemini') {
@@ -474,9 +495,15 @@ const app = {
             }
         }
 
-        semanticCore.init((p) => UI.updateModelProgress(p)).catch((e) => {
-            console.warn('SemanticCore init failed:', e);
-        });
+        semanticCore.init((p, model) => UI.updateModelProgress(p, model))
+            .then(() => {
+                if (typeof DB.ensureLocalFactEmbeddings === 'function') {
+                    return DB.ensureLocalFactEmbeddings(semanticCore);
+                }
+            })
+            .catch((e) => {
+                console.warn('SemanticCore init failed:', e);
+            });
         app.updateSystemPrompt();
         app.updateSearchUI();
         window.dispatchEvent(new CustomEvent('aru-session-started'));
@@ -495,8 +522,10 @@ const app = {
 
     updateSystemPrompt: (tabOverride = null) => {
         const mode = state.userSettings.user_mode || 'adult';
-        const tokenLimit = parseInt(state.userSettings.token_limit) || 8192;
+        const eff = TokenUtils.resolveEffectiveLimits(state.userSettings);
+        const tokenLimit = eff.tokenLimit;
         const compact = tokenLimit <= 8192;
+        const minimalContext = Boolean(tabOverride && tabOverride.minimalContext);
         const activeTab = tabOverride || (state.activeTabIndex >= 0 ? state.tabs[state.activeTabIndex] : null);
         // Ensure name is safe while preserving Latin, Cyrillic, and Kazakh letters
         const name = (state.userSettings.user_name || 'User').replace(/[^a-zA-Zа-яА-ЯёЁәіңғүұқөһӘІҢҒҮҰҚӨҺ0-9 -]/g, '');
@@ -504,9 +533,9 @@ const app = {
         // Personality Summary from Heuristic Module
         const personalitySummary = Heuristics.getPersonalityPrompt();
 
-        // --- Task Plugin Context Injection (available in ALL chats, even on an empty board) ---
+        // --- Task Plugin Context Injection (skipped for minimal plugin mini-chats like Fit & Care) ---
         let pluginContext = '';
-        if (window.TaskPlugin && window.TaskPlugin.state) {
+        if (!minimalContext && window.TaskPlugin && window.TaskPlugin.state) {
             const taskState = window.TaskPlugin.state;
             const projects = Array.isArray(taskState.projects) ? taskState.projects : [];
             const pad = (n) => String(n).padStart(2, '0');
@@ -690,7 +719,7 @@ ${fitCycleOn ? '- Cycle predictions are estimates and are NOT contraception.\n' 
 
         // --- RSS Feeds Context Injection (teaches the model the user's feed tags) ---
         let rssContext = '';
-        const rssLines = app.getRSSUrls();
+        const rssLines = minimalContext ? [] : app.getRSSUrls();
         if (rssLines.length > 0) {
             const feedList = rssLines.map(line => {
                 const parts = line.split('#').map(s => s.trim());
@@ -731,7 +760,11 @@ ACTIVE PROFILE: ADULT (ВЗРОСЛЫЙ РЕЖИМ) — standard safety: refuse 
         };
         const modeBlock = modeBlocks[mode] || modeBlocks.adult;
 
-        const capBlock = compact ? `CAPABILITIES & TOOLS:
+        const capBlock = minimalContext
+            ? `CAPABILITIES:
+- Answer helpfully using the Fit & Care journal snapshot and selected-day context.
+- Save important personal facts with [[MEMORY: fact]] only when clearly relevant.`
+            : (compact ? `CAPABILITIES & TOOLS:
 1. **Tools**: [[TOOL:news tag="..."]], [[TOOL:weather city="..."]], [[TOOL:tasks project="..."]]. Exact tags only; use an RSS feed tag keyword or "".
 2. **Memory**: start with [[MEMORY: fact]] for important user facts.
 3. **Depth**: In chat, match the request (brief for quick questions, thorough for guides/explanations). For Canvas ([[ARU_ARTIFACT]]), NEVER give chat-sized summaries or stubs — output complete, detailed deliverables and keep the chat note outside the tag short (1-2 sentences).
@@ -768,7 +801,7 @@ ACTIVE PROFILE: ADULT (ВЗРОСЛЫЙ РЕЖИМ) — standard safety: refuse 
     {"suggestions": ["Follow-up 1", "Follow-up 2", "Follow-up 3"]}
     [[/ARU_SUGGESTIONS]]
     - 1-3 items, each under 12 words, phrased as the user's natural next request, in the SAME LANGUAGE as the answer.
-    - Never use for greetings, refusals, errors, or sensitive topics. The tag is invisible to the user — never mention it. Omit if nothing useful.`;
+    - Never use for greetings, refusals, errors, or sensitive topics. The tag is invisible to the user — never mention it. Omit if nothing useful.`);
 
         const prompt = `
 [SYSTEM INSTRUCTION: ARU PERSONA & PROTOCOLS]
@@ -1051,7 +1084,11 @@ If the user states a personal fact, start your message with the [[MEMORY: ...]] 
     },
 
     logout: () => {
-        app.promptPassword(() => app._logout());
+        if ((state.userSettings?.user_mode || 'adult') === 'child' && state.userSettings?.db_password) {
+            app.promptPassword(() => app._logout());
+            return;
+        }
+        app._logout();
     },
 
     _logout: () => {
@@ -1130,33 +1167,53 @@ If the user states a personal fact, start your message with the [[MEMORY: ...]] 
             }
             if (!htmlText) throw new Error('Failed to load any info file');
 
-            // Extract body content, strip embedded scripts, and adjust relative parent links
+            // Extract body content, strip embedded scripts, and adjust relative parent links and images
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlText, 'text/html');
             doc.body.querySelectorAll('script').forEach((s) => s.remove());
             doc.body.querySelectorAll('a[href^="../"]').forEach((a) => {
                 a.setAttribute('href', a.getAttribute('href').slice(3));
             });
-            const bodyContent = doc.body.innerHTML;
+            doc.body.querySelectorAll('img[src^="../"]').forEach((img) => {
+                img.setAttribute('src', img.getAttribute('src').slice(3));
+            });
+            const rawBody = doc.body.innerHTML;
+            const bodyContent = (typeof DOMPurify !== 'undefined')
+                ? DOMPurify.sanitize(rawBody, { ADD_ATTR: ['target', 'rel'] })
+                : rawBody;
 
             modalContainer.innerHTML = `
-            <div id="modal-info-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm fade-in p-2 md:p-4" onclick="if (event.target === this) document.getElementById('modal-container').innerHTML=''">
-                <div class="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-4xl h-[90dvh] flex flex-col shadow-2xl relative overflow-hidden" role="dialog" aria-modal="true">
-                    <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50">
-                        <h3 class="text-xl font-bold dark:text-white flex items-center gap-2">
-                            <i data-lucide="info" class="w-6 h-6 text-aru-500"></i> ${t.sidebar_info || 'Информация'}
+            <div id="modal-info-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 fade-in p-2 md:p-4" onclick="if (event.target === this) UI.closeModal()">
+                <div class="bg-white dark:bg-[#1c1c1e] rounded-2xl w-full max-w-5xl h-[90dvh] flex flex-col shadow-2xl relative overflow-hidden" role="dialog" aria-modal="true">
+                    <div class="px-5 py-3.5 flex justify-between items-center bg-white dark:bg-[#1c1c1e]">
+                        <h3 class="text-base font-semibold text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center gap-2.5">
+                            <i data-lucide="info" class="w-5 h-5 text-aru-500"></i> ${t.sidebar_info || 'Информация'}
                         </h3>
-                        <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" aria-label="${UI.escapeHTML(t.btn_close || 'Close')}" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-gray-400 transition">
-                            <i data-lucide="x" class="w-6 h-6"></i>
+                        <button type="button" onclick="UI.closeModal()" aria-label="${UI.escapeHTML(t.btn_close || 'Close')}" class="w-8 h-8 flex items-center justify-center hover:bg-[#e9e9ed] dark:hover:bg-[#2d2d31] rounded-lg text-[#6e6e73] dark:text-[#a1a1a8] transition">
+                            <i data-lucide="x" class="w-5 h-5"></i>
                         </button>
                     </div>
-                    <div id="info-modal-body" class="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar bg-white dark:bg-gray-950">
-                        <div class="text-gray-800 dark:text-gray-200 max-w-none">
+                    <div id="info-modal-body" class="flex-1 overflow-y-auto p-3 sm:p-6 custom-scrollbar bg-[#f2f2f4] dark:bg-[#131315]">
+                        <div class="text-[#1c1c1e] dark:text-[#f5f5f7] max-w-none">
                             ${bodyContent}
                         </div>
                     </div>
                 </div>
             </div>`;
+
+            const infoBody = document.getElementById('info-modal-body');
+            if (infoBody) {
+                infoBody.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+                    anchor.addEventListener('click', (e) => {
+                        const targetId = anchor.getAttribute('href').slice(1);
+                        const targetEl = targetId ? infoBody.querySelector(`#${CSS.escape(targetId)}`) : null;
+                        if (targetEl) {
+                            e.preventDefault();
+                            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    });
+                });
+            }
 
             const onInfoKey = (e) => {
                 const ov = document.getElementById('modal-info-overlay');
@@ -1197,8 +1254,13 @@ If the user states a personal fact, start your message with the [[MEMORY: ...]] 
             const storageScope = DB.getArtifactScopeKey
                 ? DB.getArtifactScopeKey({ source: 'chat', type: art.type, title: art.title, chatId, isPrivate: !!(tab && tab.isPrivate) })
                 : null;
-            if (tab) tab.artifact = { type: art.type, title: art.title, code: art.code, source: 'chat', storageScope };
+            if (tab) {
+                tab.artifact = { type: art.type, title: art.title, code: art.code, source: 'chat', storageScope };
+                tab.canvasDetached = false;
+                tab.includeCanvasInPrompt = true;
+            }
             CanvasManager.renderArtifact(art.type, art.title, art.code, { source: 'chat', storageScope });
+            ChatController.syncComposerContextBar?.();
         } else {
             const t = (st && st.translations) || {};
             UI.showToast(t.artifact_not_found || "Couldn't open the artifact — code not found", 'file-warning');
@@ -1210,27 +1272,19 @@ If the user states a personal fact, start your message with the [[MEMORY: ...]] 
      */
 
     tokenEstimator: (text) => {
-        if (!text) return 0;
-        const value = String(text);
-        // Cyrillic tokenizes closer to 2.5 chars per token than 4, so the
-        // plain length/4 estimate overflows the window on ru/kk chats.
-        const cyrillic = (value.match(/[\u0400-\u04FF]/g) || []).length;
-        return Math.ceil(cyrillic / 2.5 + (value.length - cyrillic) / 4);
+        const s = state.userSettings || {};
+        const llmType = s.llm_type || 'gemini';
+        const model = llmType === 'gemini' ? (s.gemini_model || '') : (llmType === 'openrouter' ? (s.openrouter_model || '') : (s.custom_model || ''));
+        return TokenUtils.estimateTokens(text, model ? `${llmType}:${model}` : '');
     },
 
     /**
-     * Builds LLM history with floating 80% context window + soft summarization.
-     * @param {Array} messages - Full message array (excluding current msg, already sliced)
-     * @param {number} systemTokens - Tokens used by system prompt
-     * @param {number} currentMsgTokens - Tokens used by the message being sent
-     * @param {number} limit - Total context limit in tokens
-     * @returns {Array} history array ready for LLM
+     * Builds LLM history with provider-aware budgeting (independent Gemini output vs shared window)
+     * and dynamic soft summarization supporting small 8K local servers up to 1M-10M cloud models.
      */
     buildContextHistory: (messages, systemTokens, currentMsgTokens, limit, maxOutputTokens = 0) => {
         if (!messages || messages.length === 0) return [];
 
-        // Aru's replies are stored as HTML; the LLM gets a plain-text projection so
-        // markup does not eat the history budget (DB rows are left untouched)
         const toHistoryItem = (msg) => {
             let text = msg.content || '';
             if (msg.is_html || msg.isHTML) {
@@ -1249,51 +1303,29 @@ If the user states a personal fact, start your message with the [[MEMORY: ...]] 
             return { role: msg.role === 'model' ? 'model' : 'user', content: text };
         };
 
-        const truncateToTokenBudget = (raw, maxTokens) => {
-            const str = String(raw || '');
-            if (!str || maxTokens <= 0) return '';
-            if (app.tokenEstimator(str) <= maxTokens) return str;
-            const cyrillic = (str.match(/[\u0400-\u04FF]/g) || []).length;
-            const charsPerToken = (cyrillic / Math.max(1, str.length)) > 0.2 ? 2.5 : 3.8;
-            let end = Math.min(str.length, Math.max(1, Math.floor(maxTokens * charsPerToken)));
-            let candidate = str.slice(0, end).trimEnd() + ' …';
-            while (end > 8 && app.tokenEstimator(candidate) > maxTokens) {
-                end = Math.max(1, Math.floor(end * 0.8));
-                candidate = str.slice(0, end).trimEnd() + ' …';
-            }
-            if (app.tokenEstimator(candidate) > maxTokens && end > 1) {
-                while (end > 1 && app.tokenEstimator(str.slice(0, end)) > maxTokens) {
-                    end = Math.max(1, end - 1);
-                }
-                return str.slice(0, end);
-            }
-            return candidate;
-        };
-
-        const totalLimit = Number(limit) || 8192;
-        const outputReserve = Math.min(Math.max(0, Number(maxOutputTokens) || 0), Math.floor(totalLimit * 0.5));
-        const available = Math.max(0, totalLimit - outputReserve);
-
-        // Reserve up to 85% of available input budget for recent turns so overflowing summaries stay bounded.
-        let budget = Math.floor(available * 0.85) - systemTokens - currentMsgTokens;
-        if (budget <= 0) budget = available - systemTokens - currentMsgTokens;
-        if (budget <= 0) budget = 60;
+        const llmType = (state.userSettings && state.userSettings.llm_type) || 'gemini';
+        const budgetInfo = TokenUtils.computeContextBudget({
+            llmType,
+            tokenLimit: limit,
+            maxOutputTokens,
+            systemTokens,
+            currentMsgTokens
+        });
+        const available = budgetInfo.availableInput;
+        const budget = budgetInfo.historyBudget;
 
         const recentHistory = [];
         let usedTokens = 0;
 
-        // Walk backwards (newest first), fill up to budget
         const reversed = [...messages].reverse();
         let fitCount = 0;
         for (let i = 0; i < reversed.length; i++) {
             const item = toHistoryItem(reversed[i]);
             const tokens = app.tokenEstimator(item.content);
             if (usedTokens + tokens > budget) {
-                // Keep a clipped tail of the message instead of dropping it whole:
-                // truncation is still dialogue continuity, a hole is not
                 const roomTokens = budget - usedTokens;
                 if (roomTokens >= 60) {
-                    item.content = truncateToTokenBudget(item.content, roomTokens);
+                    item.content = TokenUtils.truncateToTokenBudget(item.content, roomTokens);
                     usedTokens += app.tokenEstimator(item.content);
                     recentHistory.push(item);
                     fitCount = i + 1;
@@ -1306,13 +1338,12 @@ If the user states a personal fact, start your message with the [[MEMORY: ...]] 
         }
         recentHistory.reverse();
 
-        // Overflow = older messages that didn't fit
         const overflow = reversed.slice(fitCount).reverse();
         let summaryMessage = null;
 
         if (overflow.length > 0) {
             const remainingForSummary = Math.max(0, available - systemTokens - currentMsgTokens - usedTokens);
-            const summaryMaxTokens = Math.min(480, Math.floor(available * 0.15), remainingForSummary);
+            const summaryMaxTokens = Math.min(budgetInfo.summaryReserve || 600, remainingForSummary);
             if (summaryMaxTokens >= 40) {
                 const t = (window.aruState && window.aruState.translations) || {};
                 const summaryLabel = t.context_summary_label || '[Summary of earlier conversation]:';

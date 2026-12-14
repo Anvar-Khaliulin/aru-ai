@@ -28,6 +28,12 @@ export const DBSchemaMethods = {
             embedding TEXT, 
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )`, [], false);
+        this.run(`CREATE TABLE IF NOT EXISTS _local_fact_embeddings (
+            fact_id INTEGER PRIMARY KEY,
+            model TEXT NOT NULL,
+            content TEXT NOT NULL,
+            embedding TEXT NOT NULL
+        )`, [], false);
         this.run(`CREATE TABLE IF NOT EXISTS modules_data (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             type TEXT,
@@ -690,6 +696,15 @@ export const DBSchemaMethods = {
                     content TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
+                )`, [], false);
+                changed = true;
+            }
+            if (!this.tableExists('_local_fact_embeddings')) {
+                this.run(`CREATE TABLE _local_fact_embeddings (
+                    fact_id INTEGER PRIMARY KEY,
+                    model TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    embedding TEXT NOT NULL
                 )`, [], false);
                 changed = true;
             }

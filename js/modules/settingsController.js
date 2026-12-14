@@ -8,23 +8,37 @@ import { DB } from './db.js';
 import { RemoteStorage, RemoteAdapters } from './remoteStorage.js';
 import { Auth } from './auth.js';
 import { UI } from './ui.js';
-import { semanticCore } from './semantics.js';
+import { semanticCore, LITE_SEMANTIC_MODEL, MULTILINGUAL_SEMANTIC_MODEL } from './semantics.js';
+import {
+    TokenUtils,
+    CONTEXT_PRESETS,
+    KNOWN_MODELS,
+    MIN_CONTEXT_TOKENS,
+    MAX_CONTEXT_TOKENS,
+    MIN_OUTPUT_TOKENS,
+    MAX_OUTPUT_TOKENS
+} from './tokenUtils.js';
+import { LLMClient } from './llm.js';
+import { Network } from './network.js';
 
 const esc = (value) => UI.escapeHTML(String(value ?? ''));
 
 export const SettingsController = {
     app: null,
     _storageProvider: 'gdrive',
+    _isDirty: false,
+    _escHandler: null,
+    _probedModels: { gemini: null, openrouter: null, custom: null },
     init(appInstance) {
         SettingsController.app = appInstance;
     },
 
     switchTab: (tabName) => {
-        document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+        const scope = document.getElementById('settings-dialog') || document;
+        scope.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
         const target = document.getElementById(`tab-${tabName}`);
         if (target) target.classList.remove('hidden');
 
-        const scope = document.getElementById('settings-dialog') || document;
         scope.querySelectorAll('.settings-tab').forEach(el => {
             const active = el.dataset.tab === tabName;
             el.classList.toggle('is-active', active);
@@ -45,6 +59,7 @@ export const SettingsController = {
             nav.scrollTo({ left: activeBtn.offsetLeft - (nav.clientWidth - activeBtn.offsetWidth) / 2, behavior: 'smooth' });
         }
 
+        if (tabName === 'general') SettingsController.updateTokenBudgetPreview();
         if (tabName === 'storage') SettingsController.renderStorageTab();
         if (tabName === 'state') SettingsController.renderStateTab();
     },
@@ -61,15 +76,389 @@ export const SettingsController = {
         if (orBlock) orBlock.classList.toggle('hidden', type !== 'openrouter');
         if (customBlock) customBlock.classList.toggle('hidden', type !== 'custom');
 
-        // Suggest a context budget that fits the provider unless the user edited the field
         const tokenLimitInput = document.getElementById('inp-token-limit');
         if (tokenLimitInput && tokenLimitInput.dataset.userEdited !== 'true') {
             tokenLimitInput.value = type === 'custom' ? 8192 : 32768;
         }
         const maxOutInput = document.getElementById('inp-max-output');
-        if (maxOutInput && maxOutInput.dataset.userEdited !== 'true' && (!maxOutInput.value || Number(maxOutInput.value) <= 8192)) {
-            maxOutInput.value = type === 'custom' ? 4096 : 8192;
+        if (maxOutInput && maxOutInput.dataset.userEdited !== 'true') {
+            maxOutInput.value = type === 'custom' ? 2048 : 8192;
         }
+        SettingsController.updateTokenBudgetPreview();
+    },
+
+    applyContextPreset: (presetId) => {
+        const preset = CONTEXT_PRESETS[presetId];
+        if (!preset) return;
+        const ctxEl = document.getElementById('inp-token-limit');
+        const outEl = document.getElementById('inp-max-output');
+        if (ctxEl) {
+            ctxEl.value = String(preset.context);
+            ctxEl.dataset.userEdited = 'true';
+        }
+        if (outEl) {
+            outEl.value = String(preset.output);
+            outEl.dataset.userEdited = 'true';
+        }
+        SettingsController._isDirty = true;
+        SettingsController.updateTokenBudgetPreview();
+    },
+
+    alignContextBudget: () => {
+        const type = document.getElementById('inp-llm-type')?.value || state.userSettings.llm_type || 'gemini';
+        const ctxEl = document.getElementById('inp-token-limit');
+        const outEl = document.getElementById('inp-max-output');
+        if (!ctxEl || !outEl) return;
+
+        let ctx = parseInt(ctxEl.value, 10) || (type === 'custom' ? 8192 : 32768);
+        if (type !== 'custom' && ctx < 32768) {
+            ctx = 32768;
+        }
+        const safeOut = Math.min(8192, Math.max(MIN_OUTPUT_TOKENS, Math.floor(ctx * 0.25)));
+        ctxEl.value = String(ctx);
+        ctxEl.dataset.userEdited = 'true';
+        outEl.value = String(safeOut);
+        outEl.dataset.userEdited = 'true';
+        SettingsController._isDirty = true;
+        SettingsController.updateTokenBudgetPreview();
+    },
+
+    _currentModelForProvider: (type) => {
+        if (type === 'gemini') return (document.getElementById('inp-gemini-model')?.value || '').trim();
+        if (type === 'openrouter') return (document.getElementById('inp-openrouter-model')?.value || '').trim();
+        return (document.getElementById('inp-custom-model')?.value || '').trim();
+    },
+
+    _findProbedPassport: (type, modelName) => {
+        const probed = SettingsController._probedModels[type];
+        const needle = String(modelName || '').trim().toLowerCase();
+        if (Array.isArray(probed) && needle) {
+            const match = probed.find(m => m.id.toLowerCase() === needle)
+                || probed.find(m => needle.startsWith(m.id.toLowerCase()));
+            if (match) return match;
+        }
+        return TokenUtils.getKnownModelInfo(type, modelName);
+    },
+
+    applyModelLimits: (inputLim, outputLim) => {
+        const ctxEl = document.getElementById('inp-token-limit');
+        const outEl = document.getElementById('inp-max-output');
+        const type = document.getElementById('inp-llm-type')?.value || 'gemini';
+        if (ctxEl && Number(inputLim) >= MIN_CONTEXT_TOKENS) {
+            ctxEl.value = String(Math.min(MAX_CONTEXT_TOKENS, Math.round(Number(inputLim))));
+            ctxEl.dataset.userEdited = 'true';
+        }
+        if (outEl && Number(outputLim) >= MIN_OUTPUT_TOKENS) {
+            const safeMaxOut = Math.min(MAX_OUTPUT_TOKENS, Math.round(Number(outputLim)));
+            const ctxNow = Number(ctxEl?.value) || 32768;
+            outEl.value = String(type === 'gemini' ? safeMaxOut : Math.min(safeMaxOut, Math.floor(ctxNow * 0.4)));
+            outEl.dataset.userEdited = 'true';
+        }
+        SettingsController._isDirty = true;
+        SettingsController.updateTokenBudgetPreview();
+        UI.showToast(state.translations?.toast_limits_applied || 'Лимиты модели применены', 'check-circle');
+    },
+
+    probeProviderModels: async (type) => {
+        const t = state.translations || {};
+        const statusEl = document.getElementById(`provider-probe-status-${type}`);
+        if (!statusEl) return;
+
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML = `<div class="flex items-center gap-2 text-xs text-gray-500"><i data-lucide="loader-2" class="w-4 h-4 animate-spin text-aru-500"></i><span>${esc(t.probe_checking || 'Проверка подключения и загрузка моделей…')}</span></div>`;
+        if (window.lucide) lucide.createIcons();
+
+        try {
+            let discovered = [];
+            if (type === 'gemini') {
+                const key = (document.getElementById('inp-gemini-key')?.value || '').trim();
+                if (!key) throw new Error(t.probe_need_key || 'Укажите API-ключ для проверки.');
+                const res = await Network.fetch(LLMClient.resolveModelsEndpoint('', 'gemini'), {
+                    method: 'GET',
+                    headers: { 'x-goog-api-key': key },
+                    timeoutMs: 20000
+                }, 'cors_safe');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const rawList = Array.isArray(data.models) ? data.models : [];
+                discovered = rawList
+                    .filter(m => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent'))
+                    .map(m => ({
+                        id: String(m.name || '').replace(/^models\//, ''),
+                        label: m.displayName || String(m.name || '').replace(/^models\//, ''),
+                        inputLimit: Number(m.inputTokenLimit) || null,
+                        outputLimit: Number(m.outputTokenLimit) || null
+                    }))
+                    .filter(m => m.id);
+            } else if (type === 'openrouter') {
+                const key = (document.getElementById('inp-openrouter-key')?.value || '').trim();
+                const headers = {};
+                if (key) headers['Authorization'] = `Bearer ${key}`;
+                const res = await Network.fetch(LLMClient.resolveModelsEndpoint('', 'openrouter'), {
+                    method: 'GET',
+                    headers,
+                    timeoutMs: 20000
+                }, 'cors_safe');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const rawList = Array.isArray(data.data) ? data.data : [];
+                discovered = rawList.slice(0, 120).map(m => ({
+                    id: m.id,
+                    label: m.name || m.id,
+                    inputLimit: Number(m.context_length) || null,
+                    outputLimit: Number(m.top_provider?.max_completion_tokens) || 8192
+                })).filter(m => m.id);
+            } else {
+                const rawUrl = (document.getElementById('inp-custom-url')?.value || '').trim();
+                const key = (document.getElementById('inp-custom-key')?.value || '').trim();
+                if (!rawUrl) throw new Error(t.probe_need_url || 'Укажите адрес локального сервера.');
+                const modelsUrl = LLMClient.resolveModelsEndpoint(rawUrl, 'custom');
+                const headers = {};
+                if (key) headers['Authorization'] = `Bearer ${key}`;
+                let res = await Network.fetch(modelsUrl, { method: 'GET', headers, timeoutMs: 12000 }, 'llm_api');
+                if (!res.ok) {
+                    const tagsUrl = modelsUrl.replace(/\/v1\/models$/i, '/api/tags');
+                    if (tagsUrl !== modelsUrl) {
+                        res = await Network.fetch(tagsUrl, { method: 'GET', headers, timeoutMs: 12000 }, 'llm_api');
+                    }
+                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const arr = Array.isArray(data.data) ? data.data : (Array.isArray(data.models) ? data.models : []);
+                discovered = arr.map(m => ({
+                    id: m.id || m.name || m.model,
+                    label: m.id || m.name || m.model,
+                    inputLimit: Number(m.context_length) || null,
+                    outputLimit: null
+                })).filter(m => m.id);
+            }
+
+            SettingsController._probedModels[type] = discovered;
+            const dl = document.getElementById(`dl-${type}-models`);
+            if (dl && discovered.length > 0) {
+                dl.innerHTML = discovered.map(m => `<option value="${esc(m.id)}">${esc(m.label)}${m.inputLimit ? ` (${TokenUtils.formatCompactTokens(m.inputLimit)})` : ''}</option>`).join('');
+            }
+
+            const curModel = SettingsController._currentModelForProvider(type);
+            const passport = discovered.find(m => m.id.toLowerCase() === curModel.toLowerCase()) || discovered[0] || null;
+            const countText = (t.probe_models_ok || 'Подключено! Найдено моделей: {n}').replace('{n}', discovered.length);
+            let applyBtn = '';
+            if (passport && passport.inputLimit) {
+                const inFmt = passport.inputLimit.toLocaleString(state.lang || undefined);
+                const outVal = passport.outputLimit || (type === 'custom' ? 2048 : 8192);
+                const outFmt = outVal.toLocaleString(state.lang || undefined);
+                applyBtn = `
+                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-200/70 dark:border-emerald-800/40">
+                        <span class="text-[11px] text-emerald-800 dark:text-emerald-200">
+                            <b>${esc(passport.id)}</b>: ${inFmt} / ${outFmt}
+                        </span>
+                        <button type="button" onclick="SettingsController.applyModelLimits(${passport.inputLimit}, ${outVal})"
+                            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+                            ${esc(t.probe_apply_passport || 'Применить лимиты')}
+                        </button>
+                    </div>`;
+            }
+
+            statusEl.innerHTML = `
+                <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40 text-emerald-700 dark:text-emerald-300 text-xs">
+                    <div class="flex items-center gap-2 font-semibold">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                        <span>${esc(countText)}</span>
+                    </div>
+                    ${applyBtn}
+                </div>`;
+        } catch (err) {
+            statusEl.innerHTML = `
+                <div class="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span>${esc(t.probe_models_err || 'Ошибка проверки:')} ${esc(err.message)}</span>
+                </div>`;
+        }
+        if (window.lucide) lucide.createIcons();
+    },
+
+    updateTokenBudgetPreview: () => {
+        const previewEl = document.getElementById('token-budget-preview');
+        const tempBadge = document.getElementById('temp-safety-badge');
+        const userMode = document.getElementById('inp-user-mode')?.value || state.userSettings.user_mode || 'adult';
+
+        if (tempBadge) {
+            const isCapped = userMode === 'child' || userMode === 'teen';
+            tempBadge.classList.toggle('hidden', !isCapped);
+        }
+
+        const type = document.getElementById('inp-llm-type')?.value || state.userSettings.llm_type || 'gemini';
+        const rawCtx = parseInt(document.getElementById('inp-token-limit')?.value, 10);
+        const rawOut = parseInt(document.getElementById('inp-max-output')?.value, 10);
+        const tokenLimit = Number.isFinite(rawCtx) && rawCtx > 0
+            ? Math.max(MIN_CONTEXT_TOKENS, Math.min(MAX_CONTEXT_TOKENS, rawCtx))
+            : (type === 'custom' ? 8192 : 32768);
+        const maxOutputTokens = Number.isFinite(rawOut) && rawOut > 0
+            ? Math.max(MIN_OUTPUT_TOKENS, Math.min(MAX_OUTPUT_TOKENS, rawOut))
+            : (type === 'custom' ? 2048 : 8192);
+
+        // Sync active preset pills
+        const activePreset = TokenUtils.detectPresetId(tokenLimit, maxOutputTokens);
+        document.querySelectorAll('[data-ctx-preset]').forEach(btn => {
+            const isAct = btn.getAttribute('data-ctx-preset') === activePreset;
+            btn.className = isAct
+                ? 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-aru-500 bg-aru-500 text-white shadow-sm transition'
+                : 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:border-aru-400 transition';
+        });
+
+        if (!previewEl) return;
+
+        const t = state.translations || {};
+        const sysPrompt = SettingsController.app?.updateSystemPrompt?.().prompt || '';
+        const sysTokens = TokenUtils.estimateTokens(sysPrompt);
+
+        const activeTab = state.activeTabIndex >= 0 ? state.tabs[state.activeTabIndex] : null;
+        const canvasTokens = (activeTab && activeTab.artifact && activeTab.includeCanvasInPrompt !== false)
+            ? TokenUtils.estimateTokens(activeTab.artifact.code)
+            : 0;
+
+        const budget = TokenUtils.computeContextBudget({
+            llmType: type,
+            tokenLimit,
+            maxOutputTokens,
+            systemTokens: sysTokens,
+            currentMsgTokens: canvasTokens,
+            canvasTokens
+        });
+
+        const totalVisual = budget.sharedWindow ? budget.tokenLimit : (budget.tokenLimit + budget.maxOutputTokens);
+        const rawPcts = {
+            sys: (sysTokens / Math.max(1, totalVisual)) * 100,
+            canvas: (canvasTokens / Math.max(1, totalVisual)) * 100,
+            hist: (budget.historyBudget / Math.max(1, totalVisual)) * 100,
+            out: ((budget.sharedWindow ? budget.outputReserve : budget.maxOutputTokens) / Math.max(1, totalVisual)) * 100
+        };
+        const minVis = (val, pct) => (val > 0 ? Math.max(pct, 1.8) : 0);
+        const wSys = minVis(sysTokens, rawPcts.sys);
+        const wCanvas = minVis(canvasTokens, rawPcts.canvas);
+        const wOut = minVis(budget.maxOutputTokens, rawPcts.out);
+        const wHist = Math.max(8, 100 - wSys - wCanvas - wOut);
+
+        const fmt = (n) => Number(n || 0).toLocaleString(state.lang || undefined);
+        const humanUnits = (t.budget_units_summary || '≈ {msgs} сообщений или ≈ {pages} стр. текста А4')
+            .replace('{msgs}', fmt(budget.approxMessages))
+            .replace('{pages}', fmt(budget.approxPagesA4));
+
+        const outModeNote = budget.sharedWindow
+            ? (t.budget_shared_window || 'резерв в общем окне')
+            : (t.budget_independent_gemini || 'отдельный буфер ответа');
+
+        const curModel = SettingsController._currentModelForProvider(type);
+        const passport = SettingsController._findProbedPassport(type, curModel);
+        let passportTip = '';
+        if (passport && passport.inputLimit && passport.inputLimit !== tokenLimit) {
+            const pIn = TokenUtils.formatCompactTokens(passport.inputLimit);
+            const pOut = TokenUtils.formatCompactTokens(passport.outputLimit || 8192);
+            const useLbl = (t.budget_passport_hint || 'Модель {m} поддерживает до {in} контекста / {out} ответа')
+                .replace('{m}', esc(curModel || passport.id))
+                .replace('{in}', pIn)
+                .replace('{out}', pOut);
+            passportTip = `
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-800/40 rounded-xl px-3 py-2">
+                    <span><i data-lucide="sparkles" class="w-3.5 h-3.5 inline mr-1"></i>${useLbl}</span>
+                    <button type="button" onclick="SettingsController.applyModelLimits(${passport.inputLimit}, ${passport.outputLimit || 8192})" class="font-bold underline hover:no-underline">
+                        ${esc(t.probe_apply_passport || 'Применить')}
+                    </button>
+                </div>`;
+        }
+
+        const starvedWarn = budget.isStarved ? `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2">
+                <span class="flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>${esc(t.budget_starved_warn || 'Слишком мало места для истории диалога — увеличьте контекст или уменьшите ответ.')}</span>
+                <button type="button" onclick="SettingsController.alignContextBudget()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px]">
+                    ${esc(t.budget_fix_btn || 'Выровнять')}
+                </button>
+            </div>` : '';
+
+        previewEl.innerHTML = `
+            <div class="p-3.5 bg-white dark:bg-gray-900 rounded-xl border border-gray-200/80 dark:border-gray-800 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
+                        <i data-lucide="bar-chart-horizontal" class="w-3.5 h-3.5 text-aru-500"></i>
+                        ${esc(t.budget_bar_title || 'Живой бюджет памяти на 1 запрос')}
+                    </span>
+                    <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">${esc(humanUnits)}</span>
+                </div>
+                <div class="h-3 w-full rounded-full overflow-hidden flex bg-gray-100 dark:bg-gray-800 gap-0.5 p-0.5">
+                    <div class="h-full bg-orange-500 rounded-l-full transition-all" style="width:${wSys.toFixed(2)}%" title="${esc(t.budget_sys_core || 'Системное ядро Ару')}: ${fmt(sysTokens)}"></div>
+                    ${wCanvas > 0 ? `<div class="h-full bg-sky-500 transition-all" style="width:${wCanvas.toFixed(2)}%" title="${esc(t.budget_canvas || 'Холст')}: ${fmt(canvasTokens)}"></div>` : ''}
+                    <div class="h-full bg-emerald-500 transition-all" style="width:${wHist.toFixed(2)}%" title="${esc(t.budget_history_free || 'Диалог и файлы')}: ${fmt(budget.historyBudget)}"></div>
+                    <div class="h-full bg-violet-500 rounded-r-full transition-all" style="width:${wOut.toFixed(2)}%" title="${esc(t.budget_output_limit || 'Лимит ответа')}: ${fmt(budget.maxOutputTokens)}"></div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
+                    <div class="flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+                        <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
+                        <span class="truncate">${esc(t.budget_sys_core || 'Ядро Ару')}: <b>${fmt(sysTokens)}</b></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+                        <span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>
+                        <span class="truncate">${esc(t.budget_canvas || 'Холст')}: <b>${fmt(canvasTokens)}</b></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-gray-700 dark:text-gray-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                        <span class="truncate">${esc(t.budget_history_free || 'Диалог')}: <b>${fmt(budget.historyBudget)}</b></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-gray-600 dark:text-gray-300" title="${esc(outModeNote)}">
+                        <span class="w-2 h-2 rounded-full bg-violet-500 shrink-0"></span>
+                        <span class="truncate">${esc(t.budget_output_limit || 'Ответ')}: <b>${fmt(budget.maxOutputTokens)}</b></span>
+                    </div>
+                </div>
+                ${starvedWarn}
+                ${passportTip}
+            </div>`;
+        if (window.lucide) lucide.createIcons();
+    },
+
+    applySemanticModelSetting: async () => {
+        const t = state.translations || {};
+        const sel = document.getElementById('inp-semantic-model-override');
+        const val = sel ? sel.value : 'auto';
+        DB.saveSetting('semantic_model_override', val);
+        state.userSettings = { ...state.userSettings, semantic_model_override: val };
+        UI.showToast(t.toast_semantic_switching || 'Переключение и индексация памяти ИИ…', 'brain-circuit');
+        try {
+            await semanticCore.switchModel((p, m) => UI.updateModelProgress(p, m));
+            if (typeof DB.ensureLocalFactEmbeddings === 'function') {
+                await DB.ensureLocalFactEmbeddings(semanticCore, { forceReindex: true });
+            }
+            SettingsController.refreshMemorySemanticBadge();
+            SettingsController.renderStateTab();
+            UI.showToast(t.toast_semantic_ready || 'Семантическая модель готова!', 'check-circle');
+        } catch (e) {
+            UI.showToast((t.alert_error || 'Ошибка: ') + e.message, 'alert-circle');
+        }
+    },
+
+    refreshMemorySemanticBadge: () => {
+        const badge = document.getElementById('memory-semantic-status');
+        if (!badge) return;
+        const st = semanticCore.getStatus();
+        const ramStr = st.detectedRamGb !== null ? `${st.detectedRamGb} GB RAM` : 'Auto';
+        badge.textContent = `${st.modelName} (${ramStr})`;
+    },
+
+    _closeDialogNow: () => {
+        SettingsController._isDirty = false;
+        if (SettingsController._escHandler) {
+            document.removeEventListener('keydown', SettingsController._escHandler, true);
+            SettingsController._escHandler = null;
+        }
+        document.getElementById('modal-container').innerHTML = '';
+    },
+
+    requestClose: async () => {
+        if (!SettingsController._isDirty) {
+            SettingsController._closeDialogNow();
+            return;
+        }
+        const t = state.translations || {};
+        const ok = await UI.confirm(t.confirm_discard_settings || 'Есть несохранённые изменения. Закрыть настройки без сохранения?');
+        if (ok) SettingsController._closeDialogNow();
     },
 
     updateSearchProviderParams() {
@@ -111,7 +500,7 @@ export const SettingsController = {
             const trimmed = newContent.trim();
             let embeddingArr = [];
             try {
-                const vec = await semanticCore.getEmbedding(trimmed);
+                const vec = await semanticCore.getEmbedding(trimmed, 'passage');
                 embeddingArr = Array.isArray(vec) ? vec : (vec?.data ? Array.from(vec.data) : []);
             } catch (_) {
                 try {
@@ -122,7 +511,7 @@ export const SettingsController = {
                     }
                 } catch (_2) {}
             }
-            DB.updateFact(id, trimmed, embeddingArr);
+            DB.updateFact(id, trimmed, embeddingArr, semanticCore.modelName);
             contentEl.textContent = trimmed;
         }
     },
@@ -148,6 +537,12 @@ export const SettingsController = {
             return el.checked ? 'true' : 'false';
         };
 
+        const effTokens = TokenUtils.resolveEffectiveLimits({
+            llm_type: llmType,
+            token_limit: getVal('inp-token-limit', state.userSettings.token_limit),
+            max_output_tokens: getVal('inp-max-output', state.userSettings.max_output_tokens)
+        });
+
         const settings = {
             llm_type: llmType,
             gemini_key: getVal('inp-gemini-key', state.userSettings.gemini_key || ''),
@@ -158,13 +553,14 @@ export const SettingsController = {
             custom_key: getVal('inp-custom-key', state.userSettings.custom_key || ''),
             custom_model: getVal('inp-custom-model', state.userSettings.custom_model || ''),
             custom_url: getVal('inp-custom-url', state.userSettings.custom_url || ''),
+            custom_pass_num_ctx: isChecked('inp-custom-pass-num-ctx', state.userSettings.custom_pass_num_ctx === 'true'),
 
             user_name: getVal('inp-user-name', state.userSettings.user_name || 'User'),
             user_mode: getVal('inp-user-mode', state.userSettings.user_mode || 'adult'),
-            token_limit: getVal('inp-token-limit', state.userSettings.token_limit || 8192),
-            max_output_tokens: getVal('inp-max-output', state.userSettings.max_output_tokens || 8192),
+            token_limit: String(effTokens.tokenLimit),
+            max_output_tokens: String(effTokens.maxOutputTokens),
             show_stickers: getVal('inp-show-stickers', state.userSettings.show_stickers ?? 'true'),
-            ai_temp: getVal('inp-ai-temp', state.userSettings.ai_temp ?? 0.9),
+            ai_temp: String(Math.max(0, Math.min(2, Number.isFinite(parseFloat(getVal('inp-ai-temp', state.userSettings.ai_temp ?? 0.9))) ? parseFloat(getVal('inp-ai-temp', state.userSettings.ai_temp ?? 0.9)) : 0.9))),
             rss_urls: getVal('inp-rss-urls', state.userSettings.rss_urls || ''),
             search_provider: getVal('inp-search-provider', state.userSettings.search_provider || 'none'),
             search_smart: getVal('inp-search-smart', state.userSettings.search_smart ?? 'true'),
@@ -222,7 +618,9 @@ export const SettingsController = {
         let config = {
             llmType: settings.llm_type,
             aiTemp: settings.ai_temp,
-            maxOutputTokens: settings.max_output_tokens
+            maxOutputTokens: settings.max_output_tokens,
+            tokenLimit: settings.token_limit,
+            passNumCtx: settings.custom_pass_num_ctx
         };
         if (settings.llm_type === 'gemini') {
             config.apiKey = settings.gemini_key; config.modelName = settings.gemini_model;
@@ -234,6 +632,7 @@ export const SettingsController = {
         SettingsController.app.llm.setLLMConfig(config);
 
         SettingsController.app.updateSystemPrompt();
+        try { window.ChatController?.syncComposerContextBar?.(); } catch (_) {}
 
         // Mode gate listeners (adult-only surfaces like the Skills plugin) close themselves on downgrade
         if (settings.user_mode !== prevUserMode) {
@@ -254,7 +653,7 @@ export const SettingsController = {
             });
         } catch (e) { }
 
-        document.getElementById('modal-container').innerHTML = '';
+        SettingsController._closeDialogNow();
     },
 
     checkMixedContent: (url) => {
@@ -279,6 +678,13 @@ export const SettingsController = {
         const t = state.translations || {};
         const modalContainer = document.getElementById('modal-container');
         const memories = DB.getMemories();
+        const eff = TokenUtils.resolveEffectiveLimits(s);
+        const dlOptions = (type) => (KNOWN_MODELS[type] || []).map(m =>
+            `<option value="${esc(m.id)}">${esc(m.label)} (${TokenUtils.formatCompactTokens(m.inputLimit)})</option>`
+        ).join('');
+        const isChildOrTeen = (s.user_mode === 'child' || s.user_mode === 'teen');
+        const semStatus = semanticCore.getStatus();
+        const semOverride = s.semantic_model_override || 'auto';
 
         const isSel = (curr, val) => (curr === val ? 'selected' : '');
         const isOpt = (curr, val) => (curr === val ? 'selected' : '');
@@ -304,7 +710,7 @@ export const SettingsController = {
                         <i data-lucide="settings" class="w-4 h-4 text-aru-500"></i>
                         <span>${t.settings_title || 'Настройки'}</span>
                     </h3>
-                    <button type="button" aria-label="${esc(t.btn_cancel || 'Close')}" onclick="document.getElementById('modal-container').innerHTML=''" class="settings-close p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                    <button type="button" aria-label="${esc(t.btn_cancel || 'Close')}" onclick="SettingsController.requestClose()" class="settings-close p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </header>
@@ -318,7 +724,10 @@ export const SettingsController = {
                         <i data-lucide="layout-dashboard"></i><span data-i18n="settings_tab_dashboard">${t.settings_tab_dashboard || 'Дашборд'}</span>
                     </button>
                     <button type="button" role="tab" aria-selected="false" onclick="app.switchTab('general')" data-tab="general" class="tab-btn settings-tab">
-                        <i data-lucide="sliders-horizontal"></i><span data-i18n="settings_tab_general">${t.settings_tab_general || 'Общее'}</span>
+                        <i data-lucide="cpu"></i><span data-i18n="settings_tab_ai_context">${t.settings_tab_ai_context || 'ИИ и Контекст'}</span>
+                    </button>
+                    <button type="button" role="tab" aria-selected="false" onclick="app.switchTab('profile')" data-tab="profile" class="tab-btn settings-tab">
+                        <i data-lucide="user-cog"></i><span data-i18n="settings_tab_profile">${t.settings_tab_profile || 'Профиль и Вид'}</span>
                     </button>
                     <button type="button" role="tab" aria-selected="false" onclick="app.switchTab('memory')" data-tab="memory" class="tab-btn settings-tab">
                         <i data-lucide="brain"></i><span data-i18n="settings_tab_memory">${t.settings_tab_memory || 'Память'}</span>
@@ -396,7 +805,7 @@ export const SettingsController = {
                         </div>
                     </div>
 
-                    <!-- General Tab -->
+                    <!-- AI & Context Tab (keeps id="tab-general" for compatibility) -->
                     <div id="tab-general" class="tab-content hidden space-y-6 animate-fade-in">
                          <div class="space-y-6">
                             <!-- AI Provider Card -->
@@ -412,19 +821,21 @@ export const SettingsController = {
                                 
                                 <select id="inp-llm-type" onchange="SettingsController.updateProviderParams()"
                                     class="w-full p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:ring-2 focus:ring-aru-500 outline-none transition-all shadow-sm">
-                                    <option value="gemini" ${isOpt(s.llm_type, 'gemini')}>Google Gemini</option>
-                                    <option value="openrouter" ${isOpt(s.llm_type, 'openrouter')}>OpenRouter</option>
-                                    <option value="custom" ${isOpt(s.llm_type, 'custom')}>Custom API (Ollama/LM Studio)</option>
+                                    <option value="gemini" ${isOpt(eff.llmType, 'gemini')}>Google Gemini</option>
+                                    <option value="openrouter" ${isOpt(eff.llmType, 'openrouter')}>OpenRouter</option>
+                                    <option value="custom" ${isOpt(eff.llmType, 'custom')}>Custom API (Ollama/LM Studio)</option>
                                 </select>
                             </div>
 
                             <!-- Provider Specific Parameters -->
                             <div id="provider-params-container" class="space-y-4">
                                 <!-- Gemini Params -->
-                                <div id="params-gemini" class="p-5 bg-white dark:bg-gray-900/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4 ${s.llm_type === 'gemini' ? '' : 'hidden'}">
-                                    <div class="flex items-center gap-2 mb-2">
-                                        <i data-lucide="sparkles" class="w-4 h-4 text-aru-500"></i>
-                                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Google Gemini</span>
+                                <div id="params-gemini" class="p-5 bg-white dark:bg-gray-900/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4 ${eff.llmType === 'gemini' ? '' : 'hidden'}">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-aru-500"></i> Google Gemini</span>
+                                        <button type="button" onclick="SettingsController.probeProviderModels('gemini')" class="px-3 py-1.5 rounded-xl bg-aru-50 dark:bg-aru-900/30 hover:bg-aru-100 dark:hover:bg-aru-900/50 text-aru-600 dark:text-aru-300 text-xs font-bold flex items-center gap-1.5 transition">
+                                            <i data-lucide="radar" class="w-3.5 h-3.5"></i> ${esc(t.btn_probe_models || 'Проверить и загрузить модели')}
+                                        </button>
                                     </div>
                                     <div class="space-y-3">
                                         <div>
@@ -433,16 +844,20 @@ export const SettingsController = {
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">${t.label_gemini_model || 'Gemini Model'}</label>
-                                            <input type="text" id="inp-gemini-model" value="${esc(s.gemini_model || 'gemini-2.5-flash')}" placeholder="gemini-2.5-flash" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <input type="text" id="inp-gemini-model" list="dl-gemini-models" oninput="SettingsController.updateTokenBudgetPreview()" value="${esc(s.gemini_model || 'gemini-2.5-flash')}" placeholder="gemini-2.5-flash" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <datalist id="dl-gemini-models">${dlOptions('gemini')}</datalist>
                                         </div>
                                     </div>
+                                    <div id="provider-probe-status-gemini" class="hidden"></div>
                                 </div>
 
                                 <!-- OpenRouter Params -->
-                                <div id="params-openrouter" class="p-5 bg-white dark:bg-gray-900/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4 ${s.llm_type === 'openrouter' ? '' : 'hidden'}">
-                                    <div class="flex items-center gap-2 mb-2">
-                                        <i data-lucide="shuffle" class="w-4 h-4 text-blue-500"></i>
-                                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">OpenRouter</span>
+                                <div id="params-openrouter" class="p-5 bg-white dark:bg-gray-900/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4 ${eff.llmType === 'openrouter' ? '' : 'hidden'}">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2"><i data-lucide="shuffle" class="w-4 h-4 text-blue-500"></i> OpenRouter</span>
+                                        <button type="button" onclick="SettingsController.probeProviderModels('openrouter')" class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-600 dark:text-blue-300 text-xs font-bold flex items-center gap-1.5 transition">
+                                            <i data-lucide="radar" class="w-3.5 h-3.5"></i> ${esc(t.btn_probe_models || 'Проверить и загрузить модели')}
+                                        </button>
                                     </div>
                                     <div class="space-y-3">
                                         <div>
@@ -451,23 +866,27 @@ export const SettingsController = {
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">${t.label_openrouter_model || 'Model'}</label>
-                                            <input type="text" id="inp-openrouter-model" value="${esc(s.openrouter_model || '')}" placeholder="google/gemini-2.0-flash-exp:free" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <input type="text" id="inp-openrouter-model" list="dl-openrouter-models" oninput="SettingsController.updateTokenBudgetPreview()" value="${esc(s.openrouter_model || '')}" placeholder="google/gemini-2.5-flash" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <datalist id="dl-openrouter-models">${dlOptions('openrouter')}</datalist>
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">${t.label_openrouter_url || 'Base URL'}</label>
                                             <input type="text" id="inp-openrouter-url" value="${esc(s.openrouter_url || 'https://openrouter.ai/api/v1/chat/completions')}" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
                                         </div>
                                     </div>
+                                    <div id="provider-probe-status-openrouter" class="hidden"></div>
                                 </div>
 
                                 <!-- Custom Params -->
-                                <div id="params-custom" class="p-5 bg-white dark:bg-gray-900/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4 ${s.llm_type === 'custom' ? '' : 'hidden'}">
-                                    <div class="flex items-center gap-2 mb-2">
-                                        <i data-lucide="server" class="w-4 h-4 text-gray-500"></i>
-                                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Custom OpenAI Compatible</span>
+                                <div id="params-custom" class="p-5 bg-white dark:bg-gray-900/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4 ${eff.llmType === 'custom' ? '' : 'hidden'}">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2"><i data-lucide="server" class="w-4 h-4 text-gray-500"></i> Custom OpenAI Compatible</span>
+                                        <button type="button" onclick="SettingsController.probeProviderModels('custom')" class="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-aru-50 dark:hover:bg-aru-900/30 text-gray-700 dark:text-gray-200 text-xs font-bold flex items-center gap-1.5 transition">
+                                            <i data-lucide="radar" class="w-3.5 h-3.5 text-aru-500"></i> ${esc(t.btn_probe_models || 'Проверить и загрузить модели')}
+                                        </button>
                                     </div>
                                     <div class="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-xs rounded-xl border border-blue-100 dark:border-blue-800/30">
-                                        <i data-lucide="info" class="w-4 h-4 inline-block mr-1 align-text-bottom"></i> ${t.hint_custom_api_cors || 'Чтобы локальная модель работала в браузере, необходимо включить CORS в настройках самого сервера (например, задать OLLAMA_ORIGINS=\"*\").'}
+                                        <i data-lucide="info" class="w-4 h-4 inline-block mr-1 align-text-bottom"></i> ${t.hint_custom_api_cors || 'Чтобы локальная модель работала в браузере, необходимо включить CORS в настройках самого сервера (например, задать OLLAMA_ORIGINS="*").'}
                                     </div>
                                     <div id="mixed-content-warning" class="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-xs rounded-xl border border-red-100 dark:border-red-800/30 hidden">
                                         <i data-lucide="alert-triangle" class="w-4 h-4 inline-block mr-1 align-text-bottom"></i> 
@@ -476,78 +895,141 @@ export const SettingsController = {
                                     <div class="space-y-3">
                                         <div>
                                             <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">${t.label_custom_url || 'Base URL'}</label>
-                                            <input type="text" id="inp-custom-url" oninput="SettingsController.validateCustomUrl(this.value)" value="${esc(s.custom_url || '')}" placeholder="http://localhost:1234/v1" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <input type="text" id="inp-custom-url" oninput="SettingsController.validateCustomUrl(this.value)" value="${esc(s.custom_url || '')}" placeholder="http://localhost:11434/v1" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">${t.label_custom_model || 'Model Name'}</label>
-                                            <input type="text" id="inp-custom-model" value="${esc(s.custom_model || '')}" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <input type="text" id="inp-custom-model" list="dl-custom-models" oninput="SettingsController.updateTokenBudgetPreview()" value="${esc(s.custom_model || '')}" placeholder="qwen2.5:7b" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
+                                            <datalist id="dl-custom-models">${dlOptions('custom')}</datalist>
                                         </div>
                                         <div>
                                             <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">${t.label_custom_key || 'API Key'}</label>
                                             <input type="password" id="inp-custom-key" value="${esc(s.custom_key || '')}" placeholder="${t.hint_custom_key_optional || 'Optional'}" class="w-full p-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm outline-none focus:border-aru-400">
                                         </div>
+                                        <label class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300 cursor-pointer pt-1">
+                                            <input type="checkbox" id="inp-custom-pass-num-ctx" ${s.custom_pass_num_ctx === 'true' ? 'checked' : ''} class="accent-aru-500">
+                                            <span>${esc(t.custom_pass_num_ctx || 'Передавать num_ctx локальному серверу (для Ollama)')}</span>
+                                        </label>
                                     </div>
+                                    <div id="provider-probe-status-custom" class="hidden"></div>
                                 </div>
                             </div>
 
-                            <!-- User Profile Card -->
-                            <div class="p-5 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4">
-                                <div class="flex items-center gap-2 text-xs font-bold text-aru-500 uppercase tracking-widest">
-                                    <i data-lucide="user" class="w-4 h-4"></i>
-                                    ${t.label_user_profile || 'User Profile & Mode'}
-                                </div>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_user_name || 'Ваше Имя'}</label>
-                                        <input type="text" id="inp-user-name" value="${esc(s.user_name || 'User')}" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
-                                    </div>
-                                    <div>
-                                        <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_user_mode || 'Возрастной режим'}</label>
-                                        <select id="inp-user-mode" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
-                                            <option value="child" ${isOpt(s.user_mode, 'child')}>${t.wiz_profile_child_title || 'Ребенок'}</option>
-                                            <option value="teen" ${isOpt(s.user_mode, 'teen')}>${t.wiz_profile_teen_title || 'Подросток'}</option>
-                                            <option value="adult" ${isOpt(s.user_mode, 'adult')}>${t.wiz_profile_adult_title || 'Взрослый'}</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Limits Card -->
+                            <!-- Limits & Visual Token Budget Card -->
                             <div class="p-5 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4">
                                 <div class="flex items-center gap-2 text-xs font-bold text-aru-500 uppercase tracking-widest">
                                     <i data-lucide="gauge" class="w-4 h-4"></i>
-                                    ${t.label_context_creativity || 'Context & Creativity'}
+                                    ${t.label_context_creativity || 'Контекст и креативность'}
                                 </div>
-                                <div class="grid grid-cols-2 gap-4">
+
+                                <!-- Quick Human-Centric Presets -->
+                                <div class="space-y-1.5">
+                                    <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">${esc(t.preset_title || 'Режим памяти и объёма')}</div>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <button type="button" data-ctx-preset="local" onclick="SettingsController.applyContextPreset('local')">${esc(t.preset_local_btn || 'Локальный (8K / 2K)')}</button>
+                                        <button type="button" data-ctx-preset="balanced" onclick="SettingsController.applyContextPreset('balanced')">${esc(t.preset_balanced_btn || 'Стандарт (32K / 8K)')}</button>
+                                        <button type="button" data-ctx-preset="deep" onclick="SettingsController.applyContextPreset('deep')">${esc(t.preset_deep_btn || 'Глубокий (128K / 16K)')}</button>
+                                        <button type="button" data-ctx-preset="mega" onclick="SettingsController.applyContextPreset('mega')">${esc(t.preset_mega_btn || 'Мега 1M+ (1M / 64K)')}</button>
+                                        <span data-ctx-preset="custom" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border">${esc(t.preset_custom_btn || 'Вручную')}</span>
+                                    </div>
+                                </div>
+
+                                <!-- Live Stacked Budget Meter -->
+                                <div id="token-budget-preview"></div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_context_limit || 'Контекст'}</label>
-                                        <input type="number" id="inp-token-limit" value="${esc(s.token_limit || 8192)}" oninput="this.dataset.userEdited='true'" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
-                                        <p class="text-[9px] text-gray-400 mt-1.5 leading-snug">${t.hint_token_limit || 'Сколько последних сообщений беседы Ару помнит. В API не передаётся: облачным моделям можно ставить 32 000+, для локальных — равным num_ctx сервера.'}</p>
+                                        <label for="inp-token-limit" class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_context_limit || 'Окно контекста (токены)'}</label>
+                                        <input type="number" id="inp-token-limit" min="${MIN_CONTEXT_TOKENS}" max="${MAX_CONTEXT_TOKENS}" step="1024" value="${esc(eff.tokenLimit)}"
+                                            oninput="this.dataset.userEdited='true'; SettingsController.updateTokenBudgetPreview()"
+                                            class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
+                                        <p class="text-[10px] text-gray-400 mt-1.5 leading-snug">${t.hint_token_limit || 'Общий лимит памяти на запрос: ядро Ару, история диалога, вложения и Холст. Для облачных моделей доступно до 1M–10M токенов; для локальных ставьте равным num_ctx сервера.'}</p>
                                     </div>
                                     <div>
-                                        <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_ai_tokens || 'Ответ'}</label>
-                                        <input type="number" id="inp-max-output" value="${esc(s.max_output_tokens || 8192)}" oninput="this.dataset.userEdited='true'" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
-                                        <p class="text-[9px] text-gray-400 mt-1.5 leading-snug">${t.hint_max_output || 'Максимальная длина одного ответа Ару. Передаётся в API модели как жёсткий лимит.'}</p>
+                                        <label for="inp-max-output" class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_ai_tokens || 'Макс. ответ (токены)'}</label>
+                                        <input type="number" id="inp-max-output" min="${MIN_OUTPUT_TOKENS}" max="${MAX_OUTPUT_TOKENS}" step="256" value="${esc(eff.maxOutputTokens)}"
+                                            oninput="this.dataset.userEdited='true'; SettingsController.updateTokenBudgetPreview()"
+                                            class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
+                                        <p class="text-[10px] text-gray-400 mt-1.5 leading-snug">${t.hint_max_output || 'Максимальная длина одного ответа Ару (включая код Холста). Передаётся в API модели.'}</p>
                                     </div>
                                 </div>
                                 
-                                <div class="space-y-2">
-                                    <div class="flex justify-between items-center"><label class="text-[10px] font-bold text-gray-500 uppercase">${t.settings_ai_temp || 'Температура'}</label><span class="text-[10px] font-mono font-bold text-aru-500 mt-1" id="val-ai-temp">${esc(s.ai_temp || 0.9)}</span></div>
-                                    <input type="range" id="inp-ai-temp" min="0" max="2" step="0.1" value="${esc(s.ai_temp || 0.9)}" class="w-full accent-aru-500" oninput="document.getElementById('val-ai-temp').innerText = this.value">
-                                </div>
-
-                                <div class="flex flex-wrap items-center gap-4 pt-2">
-                                    <label class="flex items-center gap-2 cursor-pointer p-2 bg-white dark:bg-gray-900 rounded-lg border border-gray-100 dark:border-gray-800">
-                                        <input type="checkbox" id="inp-show-stickers" ${s.show_stickers !== 'false' ? 'checked' : ''} class="accent-aru-500">
-                                        <span class="text-xs font-bold text-gray-500">${t.settings_show_stickers || 'Стикеры'}</span>
-                                    </label>
+                                <div class="space-y-2 pt-1">
+                                    <div class="flex flex-wrap justify-between items-center gap-2">
+                                        <label for="inp-ai-temp" class="text-[10px] font-bold text-gray-500 uppercase">${t.settings_ai_temp || 'Температура'}</label>
+                                        <div class="flex items-center gap-2">
+                                            <span id="temp-safety-badge" class="${isChildOrTeen ? '' : 'hidden'} text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40">
+                                                ${esc(t.temp_capped_child_teen || 'Ограничена ≤ 0.5 в этом профиле')}
+                                            </span>
+                                            <span class="text-[10px] font-mono font-bold text-aru-500" id="val-ai-temp">${esc(s.ai_temp ?? 0.9)}</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" id="inp-ai-temp" min="0" max="2" step="0.1" value="${esc(s.ai_temp ?? 0.9)}" class="w-full accent-aru-500" oninput="document.getElementById('val-ai-temp').innerText = this.value">
                                 </div>
                             </div>
                          </div>
                     </div>
 
+                    <!-- Profile & Appearance Tab -->
+                    <div id="tab-profile" class="tab-content hidden space-y-6 animate-fade-in">
+                        <div class="p-5 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-4">
+                            <div class="flex items-center gap-2 text-xs font-bold text-aru-500 uppercase tracking-widest">
+                                <i data-lucide="user" class="w-4 h-4"></i>
+                                ${t.label_user_profile || 'User Profile & Mode'}
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="inp-user-name" class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_user_name || 'Ваше Имя'}</label>
+                                    <input type="text" id="inp-user-name" value="${esc(s.user_name || 'User')}" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
+                                </div>
+                                <div>
+                                    <label for="inp-user-mode" class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.settings_user_mode || 'Возрастной режим'}</label>
+                                    <select id="inp-user-mode" onchange="SettingsController.updateTokenBudgetPreview()" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl text-xs outline-none focus:border-aru-500">
+                                        <option value="child" ${isOpt(s.user_mode, 'child')}>${t.wiz_profile_child_title || 'Ребенок'}</option>
+                                        <option value="teen" ${isOpt(s.user_mode, 'teen')}>${t.wiz_profile_teen_title || 'Подросток'}</option>
+                                        <option value="adult" ${isOpt(s.user_mode, 'adult')}>${t.wiz_profile_adult_title || 'Взрослый'}</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-5 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-3">
+                            <div class="flex items-center gap-2 text-xs font-bold text-aru-500 uppercase tracking-widest">
+                                <i data-lucide="palette" class="w-4 h-4"></i>
+                                ${t.settings_appearance_title || 'Интерфейс и эмоции'}
+                            </div>
+                            ${toggleRow('inp-show-stickers', t.settings_show_stickers || 'Стикеры настроения Ару', t.settings_show_stickers_desc || 'Показывать анимированные реакции лисички Ару под ответами.', s.show_stickers !== 'false')}
+                            <div class="p-4 bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4">
+                                <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${esc(t.settings_tab_dashboard || 'Виджеты Дашборда')}</span>
+                                <button type="button" onclick="app.switchTab('dashboard')" class="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-aru-50 dark:hover:bg-aru-900/30 text-xs font-bold text-aru-600 dark:text-aru-400 transition">
+                                    ${esc(t.settings_open_dashboard_cfg || 'Настроить виджеты →')}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Memory Tab -->
                     <div id="tab-memory" class="tab-content hidden space-y-4 animate-fade-in">
+                         <div class="bg-gray-50 dark:bg-gray-800/50 rounded-2xl p-4 border border-gray-100 dark:border-gray-800 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs font-bold text-gray-700 dark:text-gray-200 flex items-center gap-2">
+                                    <i data-lucide="cpu" class="w-4 h-4 text-aru-500"></i>
+                                    <span>${esc(t.memory_model_selector || 'Семантическая модель на этом устройстве')}</span>
+                                </div>
+                                <span id="memory-semantic-status" class="text-[11px] font-mono text-gray-500">${esc(semStatus.modelName)} (${semStatus.detectedRamGb !== null ? `${semStatus.detectedRamGb} GB RAM` : 'Auto'})</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="inp-semantic-model-override" class="flex-1 min-w-[200px] p-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-xs outline-none">
+                                    <option value="auto" ${isOpt(semOverride, 'auto')}>${esc(t.memory_model_auto || 'Авто по ОЗУ (≥4 ГБ → Multilingual E5 RU/KZ/EN)')}</option>
+                                    <option value="multilingual" ${isOpt(semOverride, 'multilingual')}>${esc(t.memory_model_multi || 'Multilingual E5 Small (Казахский / Русский / EN)')}</option>
+                                    <option value="lite" ${isOpt(semOverride, 'lite')}>${esc(t.memory_model_lite || 'All-MiniLM-L6-v2 Lite (Экономия ОЗУ <4 ГБ)')}</option>
+                                </select>
+                                <button type="button" onclick="SettingsController.applySemanticModelSetting()" class="px-3.5 py-2.5 rounded-xl bg-aru-500 hover:bg-aru-600 text-white text-xs font-bold flex items-center gap-1.5 transition shrink-0">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> ${esc(t.memory_reindex_btn || 'Применить и переиндексировать')}
+                                </button>
+                            </div>
+                         </div>
+
                          <div class="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 border border-gray-100 dark:border-gray-800">
                             <h4 class="text-sm font-bold mb-2 flex items-center gap-2"><i data-lucide="brain" class="w-4 h-4 text-aru-500"></i> ${t.settings_tab_memory || 'Память'}</h4>
                             <div class="overflow-x-auto">
@@ -730,7 +1212,7 @@ export const SettingsController = {
 
                 <!-- Footer -->
                 <footer class="settings-footer">
-                    <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="px-4 py-2 rounded-lg font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                    <button type="button" onclick="SettingsController.requestClose()" class="px-4 py-2 rounded-lg font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
                         ${t.btn_cancel || 'Отмена'}
                     </button>
                     <button type="button" onclick="app.saveAllSettings()" class="settings-primary-button font-semibold transition active:scale-[0.98]">
@@ -744,7 +1226,35 @@ export const SettingsController = {
         SettingsController.app.applyTranslations(modalContainer);
         lucide.createIcons();
         SettingsController.initTabsScroller();
+        SettingsController._isDirty = false;
+
+        const dlg = document.getElementById('settings-dialog');
+        if (dlg) {
+            dlg.addEventListener('input', (e) => {
+                if (e.target && e.target.closest('#tab-general, #tab-profile, #tab-dashboard, #tab-rss, #tab-network')) {
+                    SettingsController._isDirty = true;
+                }
+            });
+            dlg.addEventListener('change', (e) => {
+                if (e.target && e.target.closest('#tab-general, #tab-profile, #tab-dashboard, #tab-rss, #tab-network')) {
+                    SettingsController._isDirty = true;
+                }
+            });
+        }
+        if (SettingsController._escHandler) {
+            document.removeEventListener('keydown', SettingsController._escHandler, true);
+        }
+        SettingsController._escHandler = (e) => {
+            if (e.key !== 'Escape') return;
+            if (!document.getElementById('settings-dialog')) return;
+            if (document.querySelector('.aru-dialog-root')) return;
+            e.preventDefault();
+            SettingsController.requestClose();
+        };
+        document.addEventListener('keydown', SettingsController._escHandler, true);
+
         SettingsController.renderStateTab();
+        SettingsController.updateTokenBudgetPreview();
         if (initialTab && initialTab !== 'state') {
             SettingsController.switchTab(initialTab);
         }
@@ -853,6 +1363,18 @@ export const SettingsController = {
             : onOff(false, '', t.state_off || 'Выкл');
 
         const bioOn = s.biometrics_enabled === 'true' && Auth.hasBiometrics(DB.dbPath || 'default');
+        const semStatus = semanticCore.getStatus();
+        const semShort = semStatus.isMultilingual ? 'E5-Multilingual (RU/KZ/EN)' : 'MiniLM-Lite';
+        const ramBadge = semStatus.detectedRamGb !== null ? `${semStatus.detectedRamGb} GB RAM` : 'Auto';
+        const telemetry = state.tokenTelemetry || {};
+        const lastReq = telemetry.lastRequest;
+        const tokSummary = telemetry.sessionRequests > 0
+            ? `${fmtTok(lastReq ? lastReq.promptTokens : 0)}↑ / ${fmtTok(lastReq ? lastReq.completionTokens : 0)}↓ · ${t.state_session_total || 'сессия'}: ${fmtTok((telemetry.sessionPromptTokens || 0) + (telemetry.sessionCompletionTokens || 0))}`
+            : (t.state_tokens_none || 'Запросов пока не было');
+
+        function fmtTok(v) {
+            return TokenUtils.formatCompactTokens(v);
+        }
 
         // Storage locations stack: the DB always lives in the browser cache, a local file and a cloud copy are additive
         const RS = window.RemoteStorage;
@@ -895,6 +1417,8 @@ export const SettingsController = {
                     ${t.state_system_title || 'Система'}
                 </h4>
                 ${infoRow('cpu', t.state_label_model || 'Модель', modelLabel)}
+                ${infoRow('brain-circuit', t.state_semantic_model || 'Семантическая память', `${esc(semShort)} · ${esc(ramBadge)}`)}
+                ${infoRow('gauge', t.state_token_usage || 'Токены (послед. / сессия)', esc(tokSummary))}
                 ${infoRow('lock', t.state_label_password || 'Защита паролем', pwdLabel)}
                 ${infoRow('search', t.state_label_search || 'Поиск в интернете', searchLabel)}
                 ${infoRow('fingerprint', t.state_label_biometrics || 'Биометрия', onOff(bioOn, t.state_on || 'Вкл', t.state_off || 'Выкл'))}

@@ -22,6 +22,7 @@
     <meta name="twitter:title" content="About Aru AI">
     <meta name="twitter:description" content="A local-first AI assistant with a Dashboard, Desktop widgets, memory, artifact tools, task management and PWA support.">
     <meta name="twitter:image" content="https://chat.aru-lab.space/media/int/web-app-manifest-512x512.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="application/ld+json">
         {
@@ -44,12 +45,28 @@
             theme: {
                 extend: {
                     colors: {
+                        aru: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                            800: '#9a3412',
+                            900: '#7c2d12',
+                        },
                         orange: {
                             50: '#fff7ed',
                             100: '#ffedd5',
                             200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
                             500: '#f97316',
                             600: '#ea580c',
+                            700: '#c2410c',
+                            800: '#9a3412',
                             900: '#7c2d12',
                         }
                     },
@@ -60,356 +77,445 @@
             }
         }
     </script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
     <style>
         html { scroll-behavior: smooth; }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        @media (prefers-color-scheme: dark) { ::-webkit-scrollbar-thumb { background: #374151; } }
-        ::-webkit-scrollbar-thumb:hover { background: #f97316; }
+        ::-webkit-scrollbar-thumb { background: #c7c7cc; border-radius: 999px; }
+        .dark ::-webkit-scrollbar-thumb { background: #45454b; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 dark:bg-gray-950 dark:text-gray-200 font-sans antialiased selection:bg-orange-200 selection:text-orange-900">
+<body class="bg-[#f2f2f4] text-[#1c1c1e] dark:bg-[#131315] dark:text-[#f5f5f7] font-sans antialiased selection:bg-orange-200 selection:text-orange-950 dark:selection:bg-orange-900 dark:selection:text-orange-50">
 
-    <div class="not-prose bg-orange-500 text-white shadow-md rounded-2xl md:rounded-none">
-        <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-col sm:flex-row justify-center items-center gap-2 sm:gap-6 text-sm font-medium">
-            <div class="flex items-center gap-2">
-                <i data-lucide="heart" class="w-4 h-4 fill-white animate-pulse"></i>
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-6">
+
+        <div class="not-prose bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-2xl px-4 py-3 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-sm font-medium text-[#1c1c1e] dark:text-[#f5f5f7]">
+                <div class="w-8 h-8 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                    <i data-lucide="heart" class="w-4 h-4 fill-current"></i>
+                </div>
                 <span>Aru Ai - a free project.</span>
             </div>
-            <a href="#support" class="bg-white/20 hover:bg-white/30 text-white no-underline transition-colors px-4 py-1 rounded-full whitespace-nowrap backdrop-blur-sm flex items-center gap-2">
+            <a href="#support" class="inline-flex items-center gap-2 bg-[#f97316] hover:bg-[#ea580c] text-white text-xs sm:text-sm font-semibold no-underline px-4 py-2 rounded-xl transition-colors whitespace-nowrap">
                 Support development <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </a>
         </div>
+
+        <main class="space-y-6">
+
+            <header class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden shadow-sm">
+                <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full bg-orange-500/[0.07] dark:bg-orange-500/[0.12] blur-3xl"></div>
+                <div class="relative z-10 max-w-2xl mx-auto space-y-4">
+                    <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-[#fff3e8] dark:bg-[#2a1a10] border border-orange-200/70 dark:border-orange-500/20 p-2 flex items-center justify-center shadow-sm">
+                        <img src="../media/int/aru.png" alt="Aru AI" class="w-full h-full object-contain">
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">
+                        The <span class="text-[#f97316]">Aru Ai</span> Project
+                    </h1>
+                    <p class="text-lg sm:text-xl text-[#1c1c1e]/90 dark:text-[#f5f5f7]/90 max-w-2xl mx-auto leading-relaxed">
+                        <strong class="font-semibold text-[#1c1c1e] dark:text-[#f5f5f7]">Aru</strong> (from Kazakh: <span class="italic">beauty, charm</span>) is a personal AI companion with "artificial consciousness"*.
+                    </p>
+                    <p class="text-sm sm:text-base text-[#6e6e73] dark:text-[#a1a1a8] max-w-2xl mx-auto leading-relaxed mt-3">
+                        Built as a digital personality that lives on your device, grows with you, and has its own character.
+                    </p>
+                </div>
+            </header>
+
+            <section class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                        <i data-lucide="leaf" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Aru's Philosophy</h2>
+                </div>
+                <div class="space-y-4 text-[15px] leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]">
+                    <p>Aru's philosophy isn't about paranoia or hiding from others. It's about <strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">trust, control, personal choice, and responsibility</strong>. You decide which models to connect, what search engines to use, and which mode to run.</p>
+                    <div class="bg-[#fff8f1] dark:bg-[#241811] border border-orange-200/80 dark:border-orange-500/25 rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                        <div class="w-8 h-8 rounded-lg bg-[#f97316]/15 text-[#f97316] flex items-center justify-center shrink-0 mt-0.5">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        </div>
+                        <div class="space-y-1.5">
+                            <p class="font-semibold text-[#9a3412] dark:text-orange-200">
+                                No data collection. No telemetry or behavioral analysis.
+                            </p>
+                            <p class="text-sm leading-relaxed text-[#9a3412]/85 dark:text-orange-200/80">
+                                Aru doesn't even have its own servers to store or process information. It's designed to run on a home computer or a $1 web host.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <div class="pt-2 text-center space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">How Aru's magic works</h2>
+                    <p class="text-sm sm:text-base text-[#6e6e73] dark:text-[#a1a1a8] max-w-2xl mx-auto">The project is built around three independent modules that work together to create a sense of living conversation.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-6 shadow-sm transition-colors flex flex-col">
+                        <div class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4 shrink-0">
+                            <i data-lucide="cpu" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold mb-2 text-[#1c1c1e] dark:text-[#f5f5f7]">1. LLM module</h3>
+                        <p class="text-[#6e6e73] dark:text-[#a1a1a8] text-sm leading-relaxed">This is Aru's intelligence core. You choose which model to connect: Gemini, OpenRouter, or a local Ollama. Aru can switch brains without losing the context of the conversation.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-6 shadow-sm transition-colors flex flex-col">
+                        <div class="w-11 h-11 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-4 shrink-0">
+                            <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold mb-2 text-[#1c1c1e] dark:text-[#f5f5f7]">2. Semantics</h3>
+                        <p class="text-[#6e6e73] dark:text-[#a1a1a8] text-sm leading-relaxed">Through triggers, it analyzes every message. It stores facts about the user (allergies, habits) and understands commands instantly without wasting tokens.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-6 shadow-sm transition-colors flex flex-col">
+                        <div class="w-11 h-11 rounded-xl bg-orange-500/10 text-[#f97316] dark:text-orange-400 flex items-center justify-center mb-4 shrink-0">
+                            <i data-lucide="smile" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold mb-2 text-[#1c1c1e] dark:text-[#f5f5f7]">3. Heuristics</h3>
+                        <p class="text-[#6e6e73] dark:text-[#a1a1a8] text-sm leading-relaxed">Responsible for mood. Aru reacts to how it's treated: politeness inspires, rudeness makes responses terse. Feelings are expressed through lively stickers**.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Security and Privacy</h2>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center justify-center shrink-0">
+                                <i data-lucide="database" class="w-4 h-4"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Local storage</h4>
+                                <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">All data is saved to a local SQLite database on your device and never reaches Aru's servers***. It only goes to the cloud if you connect your own Google Drive or WebDAV.</p>
+                            </div>
+                        </div>
+                        <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center justify-center shrink-0">
+                                <i data-lucide="lock" class="w-4 h-4"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Password access</h4>
+                                <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">The master password is stored as a PBKDF2 hash to guard UI and settings access. The local SQLite database file itself stays unencrypted for speed and portability so you never lose access to your chats.</p>
+                            </div>
+                        </div>
+                        <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center justify-center shrink-0">
+                                <i data-lucide="key-round" class="w-4 h-4"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Cloud on your terms</h4>
+                                <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Sync is turned on manually and only to your own Google Drive (with your Client ID) or WebDAV server. Database snapshots are encrypted on-device with end-to-end AES-GCM and synced via 3-way merge (Sync v2), while local credentials are encrypted with your master password (PBKDF2 + AES-GCM) outside the database file.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-5 bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                            </div>
+                            <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Family modes</h4>
+                        </div>
+                        <ul class="space-y-3">
+                            <li class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-xl p-3.5 flex gap-3 items-start">
+                                <div class="w-2.5 h-2.5 mt-1.5 rounded-full bg-emerald-500 shrink-0"></div>
+                                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]"><strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Kids:</strong> A wise mentor. A deterministic local safety filter plus model rules block dangerous topics, refuse ready-made homework solutions, and disable Fit &amp; Care and Aru Skills.</p>
+                            </li>
+                            <li class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-xl p-3.5 flex gap-3 items-start">
+                                <div class="w-2.5 h-2.5 mt-1.5 rounded-full bg-amber-500 shrink-0"></div>
+                                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]"><strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Teen:</strong> More freedom while keeping dangerous topics restricted; Fit &amp; Care is available with the intimacy journal disabled and healthy nutrition safeguards.</p>
+                            </li>
+                            <li class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-xl p-3.5 flex gap-3 items-start">
+                                <div class="w-2.5 h-2.5 mt-1.5 rounded-full bg-rose-500 shrink-0"></div>
+                                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]"><strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Adult:</strong> Full access to Aru Skills and the private intimacy journal in Fit &amp; Care; content boundaries depend only on your chosen model.</p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <div class="pt-2">
+                    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Features and Artifacts</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="ghost" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Private chat</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Aru does not store or remember new information about you. Only previously saved facts are used. New data is treated in read-only mode.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="folder-heart" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Chat Organization</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Folders, starred favorites and drag-and-drop ordering: folders always stay on top, then favorites, then the rest. Inside a chat, sections and chapters anchored to messages make long conversations easy to navigate.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-orange-500/10 text-[#f97316] dark:text-orange-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="layout-panel-left" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Tabs and Canvas</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Multitasking on both desktop and mobile. Different chats, document canvases, kanban boards - all work in parallel in separate tabs.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Task Manager</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Trello-style Kanban board and List view: priorities, tags, subtask checklists with progress, 1-click completion, inline quick-add, filters, project colors, Markdown/JSON export and JSON import, AI subtask breakdown and Smart Plan - synced with chats and the Dashboard.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="library" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Artifact Library</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Create and save interactive games, apps and documents (HTML/PDF). Persistent sandbox storage keeps app and game progress in your local SQLite database and syncs across devices.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Dashboard</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Customizable start hub with Weather (Open-Meteo), Calendar for tasks and workouts, Task Focus, Fit &amp; Care summary and RSS News. Configure startup display, empty-tabs fallback, header shortcut and the 2-column Desktop Mode widget rail.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="sparkles" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Chat Widgets</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Interactive artifact cards, task board cards with 1-click completion, live weather and RSS news cards rendered right inside the conversation.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="blocks" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Aru Skills</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Multi-step AI workflow studio: sequential Relay chains, parallel branches (Parallel Council), Critic Auto-Revision Loops, HITL inline checkpoints, retry from failed stage, URL fetching, Artifact Vault, presets and per-step provider selection. Adult mode only.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Aru Fit &amp; Care</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Private health, nutrition and training journal: Mifflin-St Jeor and Katch-McArdle calorie/macro math, workout load metrics (volume, e1RM, MET, sRPE/ACWR), pause-safe cycle tracker, meds schedule and logging from any chat. Self-tracking only, not a medical device.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="search" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Web search</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Support for Tavily (1000 free queries/month) or open SearXNG, which you can deploy on your own network.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 flex items-center justify-center shrink-0">
+                                <i data-lucide="smartphone" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">PWA App</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Installs like a native app (Progressive Web App). Clean interface and seamless updates without reinstalling.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="monitor" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Desktop Mode</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">A full desktop workspace: draggable windows, taskbar, notes, and a macOS-style 2-column Dashboard widget rail (weather and news on the left, calendar, tasks and health on the right) that softly dims behind active windows.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="qr-code" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Device Transfer</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Transfer chats, settings, artifacts, and tasks directly between devices over WebRTC. Includes QR pairing, selective data transfer, and merge or overwrite modes.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="cloud" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Cloud: Drive and WebDAV</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Sync v2 with end-to-end AES-GCM encrypted snapshots and 3-way merge across devices on your own Google Drive or WebDAV server (Nextcloud, ownCloud, Synology), supporting auto/manual sync and safe conflict resolution.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="fingerprint" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Biometric unlock</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Touch ID, Face ID or a fingerprint reader (WebAuthn) instead of typing the password again. Biometrics stay bound to your device and can be turned off at any time, while the master password remains the real key to your data.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors md:col-span-2 lg:col-span-3">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="settings-2" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Flexible settings and Network</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">
+                            Choose LLM, temperature, token limits, manage remembered facts about you. Configure proxy (CORS workaround). Aru can access local network: connect a powerful server with Ollama or LMStudio without HTTPS/SSL. Configure Dashboard widgets, RSS feeds and visual stickers.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                        <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                    </div>
+                    <h4 class="font-bold text-base sm:text-lg text-[#1c1c1e] dark:text-[#f5f5f7]">Disclaimer &amp; Terms</h4>
+                </div>
+                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]">
+                    Aru Ai is currently in early access (open beta). All stated features work, but bugs may occur. Source code is open under <a href="../LICENSE" target="_blank" rel="noopener" class="text-[#ea580c] dark:text-orange-400 underline underline-offset-2 font-medium">GNU GPL v3</a>, while the Aru-Lab branding and original visual assets of the "Aru Fox" mascot remain copyrighted property of <strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Aru-Lab</strong>. The <strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Fit &amp; Care</strong> plugin is a personal self-tracking journal only and is not a medical device or contraception method. See full data handling, external service and safety details in <a href="../rules.html" target="_blank" rel="noopener" class="text-[#ea580c] dark:text-orange-400 underline underline-offset-2 font-medium">Usage Information</a>.
+                </p>
+                <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]">
+                    <strong class="text-[#ea580c] dark:text-orange-400">iOS &amp; iPadOS notes:</strong> Aru works on iPhone and iPad - keep your database in browser storage (installing the PWA to your Home Screen is recommended) or sync via Google Drive and WebDAV. Due to Apple Safari limits, direct auto-saving to a local disk file is unavailable, and connecting to a LAN Ollama/LM Studio server from the HTTPS app requires HTTPS on the server (for example via Tailscale or a reverse proxy) or running Aru locally on your network.
+                </div>
+                <div class="h-px bg-[#e9e9ec] dark:bg-[#2b2b2f]"></div>
+                <div class="text-xs text-[#6e6e73] dark:text-[#a1a1a8] space-y-1">
+                    <p>* Simulation of consciousness and mood through dedicated modules.</p>
+                    <p>** Stickers do not represent all emotions in the world; they can be disabled in settings.</p>
+                    <p>*** Messages are sent to the model only during a request. Free models may use anonymized data for training.</p>
+                </div>
+            </section>
+
+        </main>
+
+        <footer id="support" class="not-prose bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-10 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-10">
+                <div class="space-y-5">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="flame" class="w-5 h-5"></i>
+                            </div>
+                            <h2 class="text-2xl font-bold text-[#1c1c1e] dark:text-[#f5f5f7]">Support the project</h2>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Aru Ai is a non-commercial, free and open project. Support development to speed up updates and new modules!</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <a href="https://ko-fi.com/aru_ai" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-[#f4f4f6] hover:bg-[#fff3e8] dark:bg-[#232326] dark:hover:bg-[#2a1a10] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 text-[#1c1c1e] dark:text-[#f5f5f7] no-underline transition-colors group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                                    <i data-lucide="coffee" class="w-5 h-5"></i>
+                                </div>
+                                <span class="font-semibold text-[#1c1c1e] dark:text-[#f5f5f7]">Ko-fi (Cards)</span>
+                            </div>
+                            <i data-lucide="external-link" class="w-4 h-4 text-[#6e6e73] group-hover:text-[#f97316] transition-colors"></i>
+                        </a>
+
+                        <a href="https://paypal.me/sudoibot" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-[#f4f4f6] hover:bg-[#fff3e8] dark:bg-[#232326] dark:hover:bg-[#2a1a10] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 text-[#1c1c1e] dark:text-[#f5f5f7] no-underline transition-colors group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                                </div>
+                                <span class="font-semibold text-[#1c1c1e] dark:text-[#f5f5f7]">PayPal</span>
+                            </div>
+                            <i data-lucide="external-link" class="w-4 h-4 text-[#6e6e73] group-hover:text-[#f97316] transition-colors"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="space-y-5">
+                    <div class="space-y-2">
+                        <h2 class="text-2xl font-bold text-[#1c1c1e] dark:text-[#f5f5f7]">Contact</h2>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Questions or suggestions? Happy to talk.</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <a href="mailto:contact@aru-lab.space" class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#f4f4f6] hover:bg-[#e9e9ed] dark:bg-[#232326] dark:hover:bg-[#2d2d31] border border-[#e9e9ec] dark:border-[#2b2b2f] no-underline transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-white dark:bg-[#1c1c1e] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="mail" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-[#6e6e73] dark:text-[#a1a1a8]">Email for any questions</p>
+                                <p class="font-semibold text-sm text-[#1c1c1e] dark:text-[#f5f5f7]">contact@aru-lab.space</p>
+                            </div>
+                        </a>
+
+                        <a href="https://t.me/mnebezluka" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#f4f4f6] hover:bg-[#e9e9ed] dark:bg-[#232326] dark:hover:bg-[#2d2d31] border border-[#e9e9ec] dark:border-[#2b2b2f] no-underline transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-white dark:bg-[#1c1c1e] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="send" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-[#6e6e73] dark:text-[#a1a1a8]">Personal channel</p>
+                                <p class="font-semibold text-sm text-[#1c1c1e] dark:text-[#f5f5f7]">t.me/mnebezluka</p>
+                            </div>
+                        </a>
+
+                        <a href="https://t.me/purplecoon" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#f4f4f6] hover:bg-[#e9e9ed] dark:bg-[#232326] dark:hover:bg-[#2d2d31] border border-[#e9e9ec] dark:border-[#2b2b2f] no-underline transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-white dark:bg-[#1c1c1e] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-[#6e6e73] dark:text-[#a1a1a8]">Write to me directly</p>
+                                <p class="font-semibold text-sm text-[#1c1c1e] dark:text-[#f5f5f7]">@purplecoon</p>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </footer>
+
     </div>
 
-    <main class="max-w-5xl mx-auto px-4 py-12 space-y-16">
-
-        <header class="text-center space-y-6 max-w-3xl mx-auto mt-8">
-            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-                The <span class="text-orange-500">Aru Ai</span> Project
-            </h1>
-            <p class="text-xl text-gray-600 dark:text-gray-400 leading-relaxed">
-                <strong class="text-gray-900 dark:text-gray-200">Aru</strong> (from Kazakh: <span class="italic">beauty, charm</span>) is a personal AI companion with "artificial consciousness"*.
-            </p>
-            <p class="text-gray-500 dark:text-gray-400">
-                Built as a digital personality that lives on your device, grows with you, and has its own character.
-            </p>
-        </header>
-
-        <section class="bg-white dark:bg-gray-900 rounded-2xl p-6 md:p-10 shadow-sm border-l-4 border-orange-500 relative overflow-hidden">
-            <i data-lucide="quote" class="absolute top-4 right-4 w-24 h-24 text-gray-100 dark:text-gray-800 opacity-50 z-0 pointer-events-none transform rotate-12"></i>
-            <h2 class="text-2xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-                <i data-lucide="leaf" class="text-orange-500 w-6 h-6"></i> Aru's Philosophy
-            </h2>
-            <div class="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed z-10 relative">
-                <p>Aru's philosophy isn't about paranoia or hiding from others. It's about <strong>trust, control, personal choice, and responsibility</strong>. You decide which models to connect, what search engines to use, and which mode to run.</p>
-                <div class="bg-orange-50 dark:bg-orange-950/20 p-4 rounded-xl border border-orange-100 dark:border-orange-900/30">
-                    <p class="font-medium text-orange-800 dark:text-orange-200">
-                        No data collection. No telemetry or behavioral analysis.
-                    </p>
-                    <p class="text-sm mt-2 text-orange-700 dark:text-orange-300">
-                        Aru doesn't even have its own servers to store or process information. It's designed to run on a home computer or a $1 web host.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <section class="space-y-8">
-            <h2 class="text-3xl font-bold text-center text-gray-900 dark:text-white">How Aru's magic works</h2>
-            <p class="text-center text-gray-500 max-w-2xl mx-auto">The project is built around three independent modules that work together to create a sense of living conversation.</p>
-            
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
- 
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:border-orange-200 transition-colors">
-                    <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
-                        <i data-lucide="cpu" class="w-6 h-6"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 dark:text-white">1. LLM module</h3>
-                    <p class="text-gray-600 dark:text-gray-400 text-sm">This is Aru's intelligence core. You choose which model to connect: Gemini, OpenRouter, or a local Ollama. Aru can switch brains without losing the context of the conversation.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:border-orange-200 transition-colors">
-                    <div class="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center mb-4">
-                        <i data-lucide="brain-circuit" class="w-6 h-6"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 dark:text-white">2. Semantics</h3>
-                    <p class="text-gray-600 dark:text-gray-400 text-sm">Through triggers, it analyzes every message. It stores facts about the user (allergies, habits) and understands commands instantly without wasting tokens.</p>
-                </div>
-  
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:border-orange-200 transition-colors">
-                    <div class="w-12 h-12 bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400 rounded-xl flex items-center justify-center mb-4">
-                        <i data-lucide="smile" class="w-6 h-6"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 dark:text-white">3. Heuristics</h3>
-                    <p class="text-gray-600 dark:text-gray-400 text-sm">Responsible for mood. Aru reacts to how it's treated: politeness inspires, rudeness makes responses terse. Feelings are expressed through lively stickers**.</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="bg-gray-100 dark:bg-gray-800/50 rounded-3xl p-8 space-y-8">
-            <div class="flex items-center gap-3">
-                <i data-lucide="shield-check" class="w-8 h-8 text-green-500"></i>
-                <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Security and Privacy</h2>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div class="space-y-6">
-                    <div>
-                        <h4 class="font-bold flex items-center gap-2 mb-2 dark:text-white"><i data-lucide="database" class="w-5 h-5 text-gray-400"></i> Local storage</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400">All data is saved to a local SQLite database on your device and never reaches Aru's servers***. It only goes to the cloud if you connect your own Google Drive or WebDAV.</p>
-                    </div>
-                    <div>
-                        <h4 class="font-bold flex items-center gap-2 mb-2 dark:text-white"><i data-lucide="lock" class="w-5 h-5 text-gray-400"></i> Password access</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400">The master password is stored as a PBKDF2 hash to guard UI and settings access. The local SQLite database file itself stays unencrypted for speed and portability so you never lose access to your chats.</p>
-                    </div>
-                    <div>
-                        <h4 class="font-bold flex items-center gap-2 mb-2 dark:text-white"><i data-lucide="key-round" class="w-5 h-5 text-gray-400"></i> Cloud on your terms</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400">Sync is turned on manually and only to your own Google Drive (with your Client ID) or WebDAV server. Database snapshots are encrypted on-device with end-to-end AES-GCM and synced via 3-way merge (Sync v2), while local credentials are encrypted with your master password (PBKDF2 + AES-GCM) outside the database file.</p>
-                    </div>
-                </div>
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-                    <h4 class="font-bold flex items-center gap-2 mb-4 dark:text-white"><i data-lucide="users" class="w-5 h-5 text-orange-500"></i> Family modes</h4>
-                    <ul class="space-y-4">
-                        <li class="flex gap-3">
-                            <div class="w-2 h-2 mt-2 rounded-full bg-green-500 shrink-0"></div>
-                            <p class="text-sm"><strong class="dark:text-gray-200">Kids:</strong> A wise mentor. A deterministic local safety filter plus model rules block dangerous topics, refuse ready-made homework solutions, and disable Fit &amp; Care and Aru Skills.</p>
-                        </li>
-                        <li class="flex gap-3">
-                            <div class="w-2 h-2 mt-2 rounded-full bg-yellow-500 shrink-0"></div>
-                            <p class="text-sm"><strong class="dark:text-gray-200">Teen:</strong> More freedom while keeping dangerous topics restricted; Fit &amp; Care is available with the intimacy journal disabled and healthy nutrition safeguards.</p>
-                        </li>
-                        <li class="flex gap-3">
-                            <div class="w-2 h-2 mt-2 rounded-full bg-red-500 shrink-0"></div>
-                            <p class="text-sm"><strong class="dark:text-gray-200">Adult:</strong> Full access to Aru Skills and the private intimacy journal in Fit &amp; Care; content boundaries depend only on your chosen model.</p>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <section class="space-y-8">
-            <h2 class="text-3xl font-bold text-gray-900 dark:text-white">Features and Artifacts</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="ghost" class="w-6 h-6 text-gray-500"></i>
-                        <h3 class="font-bold dark:text-white">Private chat</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Aru does not store or remember new information about you. Only previously saved facts are used. New data is treated in read-only mode.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="folder-heart" class="w-6 h-6 text-rose-500"></i>
-                        <h3 class="font-bold dark:text-white">Chat Organization</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Folders, starred favorites and drag-and-drop ordering: folders always stay on top, then favorites, then the rest. Inside a chat, sections and chapters anchored to messages make long conversations easy to navigate.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="layout-panel-left" class="w-6 h-6 text-orange-500"></i>
-                        <h3 class="font-bold dark:text-white">Tabs and Canvas</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Multitasking on both desktop and mobile. Different chats, document canvases, kanban boards - all work in parallel in separate tabs.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="clipboard-check" class="w-6 h-6 text-violet-500"></i>
-                        <h3 class="font-bold dark:text-white">Task Manager</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Trello-style Kanban board and List view: priorities, tags, subtask checklists with progress, 1-click completion, inline quick-add, filters, project colors, Markdown/JSON export and JSON import, AI subtask breakdown and Smart Plan - synced with chats and the Dashboard.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="library" class="w-6 h-6 text-indigo-500"></i>
-                        <h3 class="font-bold dark:text-white">Artifact Library</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Create and save interactive games, apps and documents (HTML/PDF). Persistent sandbox storage keeps app and game progress in your local SQLite database and syncs across devices.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="layout-dashboard" class="w-6 h-6 text-emerald-500"></i>
-                        <h3 class="font-bold dark:text-white">Dashboard</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Customizable start hub with Weather (Open-Meteo), Calendar for tasks and workouts, Task Focus, Fit &amp; Care summary and RSS News. Configure startup display, empty-tabs fallback, header shortcut and the 2-column Desktop Mode widget rail.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="sparkles" class="w-6 h-6 text-amber-500"></i>
-                        <h3 class="font-bold dark:text-white">Chat Widgets</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Interactive artifact cards, task board cards with 1-click completion, live weather and RSS news cards rendered right inside the conversation.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="blocks" class="w-6 h-6 text-indigo-500"></i>
-                        <h3 class="font-bold dark:text-white">Aru Skills</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Multi-step AI workflow studio: sequential Relay chains, parallel branches (Parallel Council), Critic Auto-Revision Loops, HITL inline checkpoints, retry from failed stage, URL fetching, Artifact Vault, presets and per-step provider selection. Adult mode only.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="heart-pulse" class="w-6 h-6 text-rose-500"></i>
-                        <h3 class="font-bold dark:text-white">Aru Fit &amp; Care</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Private health, nutrition and training journal: Mifflin-St Jeor and Katch-McArdle calorie/macro math, workout load metrics (volume, e1RM, MET, sRPE/ACWR), pause-safe cycle tracker, meds schedule and logging from any chat. Self-tracking only, not a medical device.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="search" class="w-6 h-6 text-blue-500"></i>
-                        <h3 class="font-bold dark:text-white">Web search</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Support for Tavily (1000 free queries/month) or open SearXNG, which you can deploy on your own network.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="smartphone" class="w-6 h-6 text-gray-700 dark:text-gray-300"></i>
-                        <h3 class="font-bold dark:text-white">PWA App</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Installs like a native app (Progressive Web App). Clean interface and seamless updates without reinstalling.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="monitor" class="w-6 h-6 text-indigo-500"></i>
-                        <h3 class="font-bold dark:text-white">Desktop Mode</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">A full desktop workspace: draggable windows, taskbar, notes, and a macOS-style 2-column Dashboard widget rail (weather and news on the left, calendar, tasks and health on the right) that softly dims behind active windows.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="qr-code" class="w-6 h-6 text-sky-500"></i>
-                        <h3 class="font-bold dark:text-white">Device Transfer</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Transfer chats, settings, artifacts, and tasks directly between devices over WebRTC. Includes QR pairing, selective data transfer, and merge or overwrite modes.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="cloud" class="w-6 h-6 text-cyan-500"></i>
-                        <h3 class="font-bold dark:text-white">Cloud: Drive and WebDAV</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Sync v2 with end-to-end AES-GCM encrypted snapshots and 3-way merge across devices on your own Google Drive or WebDAV server (Nextcloud, ownCloud, Synology), supporting auto/manual sync and safe conflict resolution.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="fingerprint" class="w-6 h-6 text-teal-500"></i>
-                        <h3 class="font-bold dark:text-white">Biometric unlock</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Touch ID, Face ID or a fingerprint reader (WebAuthn) instead of typing the password again. Biometrics stay bound to your device and can be turned off at any time, while the master password remains the real key to your data.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 md:col-span-2 lg:col-span-3">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="settings-2" class="w-6 h-6 text-gray-500"></i>
-                        <h3 class="font-bold dark:text-white">Flexible settings and Network</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">
-                        Choose LLM, temperature, token limits, manage remembered facts about you. Configure proxy (CORS workaround). Aru can access local network: connect a powerful server with Ollama or LMStudio without HTTPS/SSL. Configure Dashboard widgets, RSS feeds and visual stickers.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <section class="border-t border-gray-200 dark:border-gray-800 pt-8 pb-4">
-            <h4 class="font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-                <i data-lucide="alert-circle" class="w-5 h-5 text-orange-500"></i> Disclaimer &amp; Terms
-            </h4>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                Aru Ai is currently in early access (open beta). All stated features work, but bugs may occur. Source code is open under <a href="../LICENSE" target="_blank" rel="noopener" class="text-orange-600 dark:text-orange-400 underline font-medium">GNU GPL v3</a>, while the Aru-Lab branding and original visual assets of the "Aru Fox" mascot remain copyrighted property of <strong>Aru-Lab</strong>. The <strong>Fit &amp; Care</strong> plugin is a personal self-tracking journal only and is not a medical device or contraception method. See full data handling, external service and safety details in <a href="../rules.html" target="_blank" rel="noopener" class="text-orange-600 dark:text-orange-400 underline font-medium">Usage Information</a>.<br><br>
-                <strong class="text-orange-600 dark:text-orange-400">iOS &amp; iPadOS notes:</strong> Aru works on iPhone and iPad - keep your database in browser storage (installing the PWA to your Home Screen is recommended) or sync via Google Drive and WebDAV. Due to Apple Safari limits, direct auto-saving to a local disk file is unavailable, and connecting to a LAN Ollama/LM Studio server from the HTTPS app requires HTTPS on the server (for example via Tailscale or a reverse proxy) or running Aru locally on your network.
-            </p>
-            <div class="text-xs text-gray-500 dark:text-gray-500 space-y-1">
-                <p>* Simulation of consciousness and mood through dedicated modules.</p>
-                <p>** Stickers do not represent all emotions in the world; they can be disabled in settings.</p>
-                <p>*** Messages are sent to the model only during a request. Free models may use anonymized data for training.</p>
-            </div>
-        </section>
-
-    </main>
-
-    <footer id="support" class="not-prose bg-slate-900 text-white py-12 md:py-16 mt-8 rounded-3xl border border-slate-800">
-        <div class="max-w-5xl mx-auto px-6 md:px-10 grid grid-cols-1 md:grid-cols-2 gap-12">
-            <div class="space-y-6">
-                <div>
-                    <h2 class="text-3xl font-bold mb-2 flex items-center gap-3 text-white">
-                        Support the project <i data-lucide="flame" class="text-orange-400 w-8 h-8"></i>
-                    </h2>
-                    <p class="text-slate-300">Aru Ai is a non-commercial, free and open project. Support development to speed up updates and new modules!</p>
-                </div>
-                
-                <div class="space-y-3">
-                    <a href="https://ko-fi.com/aru_ai" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-white no-underline rounded-xl transition-colors group">
-                        <div class="flex items-center gap-3">
-                            <i data-lucide="coffee" class="text-pink-400 w-6 h-6"></i>
-                            <span class="font-semibold text-white">Ko-fi (Cards)</span>
-                        </div>
-                        <i data-lucide="external-link" class="w-4 h-4 text-slate-300 group-hover:text-white transition-colors"></i>
-                    </a>
-                    
-                    <a href="https://paypal.me/sudoibot" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-white no-underline rounded-xl transition-colors group">
-                        <div class="flex items-center gap-3">
-                            <i data-lucide="wallet" class="text-blue-400 w-6 h-6"></i>
-                            <span class="font-semibold text-white">PayPal</span>
-                        </div>
-                        <i data-lucide="external-link" class="w-4 h-4 text-slate-300 group-hover:text-white transition-colors"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="space-y-6">
-                <div>
-                    <h2 class="text-3xl font-bold mb-2 text-white">Contact</h2>
-                    <p class="text-slate-300">Questions or suggestions? Happy to talk.</p>
-                </div>
-
-                <div class="space-y-4 pt-2">
-                    <a href="mailto:contact@aru-lab.space" class="flex items-center gap-4 text-white hover:text-orange-300 transition-colors no-underline">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700/80 text-slate-100 flex items-center justify-center shrink-0">
-                            <i data-lucide="mail" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-300">Email for any questions</p>
-                            <p class="font-semibold text-white">contact@aru-lab.space</p>
-                        </div>
-                    </a>
-
-                    <a href="https://t.me/mnebezluka" target="_blank" rel="noopener noreferrer" class="flex items-center gap-4 text-white hover:text-sky-300 transition-colors no-underline">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700/80 text-slate-100 flex items-center justify-center shrink-0">
-                            <i data-lucide="send" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-300">Personal channel</p>
-                            <p class="font-semibold text-white">t.me/mnebezluka</p>
-                        </div>
-                    </a>
-
-                    <a href="https://t.me/purplecoon" target="_blank" rel="noopener noreferrer" class="flex items-center gap-4 text-white hover:text-sky-300 transition-colors no-underline">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700/80 text-slate-100 flex items-center justify-center shrink-0">
-                            <i data-lucide="message-circle" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-300">Write to me directly</p>
-                            <p class="font-semibold text-white">@purplecoon</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
-
-        </div>
-    </footer>
     <script>
         lucide.createIcons();
     </script>

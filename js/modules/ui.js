@@ -179,7 +179,8 @@ export const UI = {
         toast.setAttribute('role', 'status');
         toast.setAttribute('aria-live', 'polite');
         toast.className = 'bg-gray-800 dark:bg-gray-900 text-white text-xs py-1.5 px-3 rounded-full opacity-0 transition-opacity duration-500 flex items-center gap-2 max-w-full shadow-lg pointer-events-auto border border-white/10';
-        toast.innerHTML = `<i data-lucide="${icon}" class="w-3 h-3 text-aru-400 shrink-0"></i> <span class="truncate">${UI.escapeHTML(message)}</span>`;
+        const safeIcon = String(icon || 'info').replace(/[^a-z0-9-]/gi, '');
+        toast.innerHTML = `<i data-lucide="${safeIcon}" class="w-3 h-3 text-aru-400 shrink-0"></i> <span class="truncate">${UI.escapeHTML(message)}</span>`;
         stack.appendChild(toast);
         requestAnimationFrame(() => toast.classList.remove('opacity-0'));
         setTimeout(() => {
@@ -191,6 +192,52 @@ export const UI = {
 
     scrollToBottom() {
         if (this.container) this.container.scrollTop = this.container.scrollHeight;
+    },
+
+    createStreamingMessage() {
+        if (!this.container) this.container = document.getElementById('messages-container');
+        const root = document.createElement('div');
+        root.className = 'flex flex-col mb-8 animate-fade-in-up aru-streaming-msg';
+        root.innerHTML = `
+            <div class="flex gap-4">
+                <div class="flex flex-col items-center">
+                    <div class="w-10 h-10 rounded-full bg-aru-50 dark:bg-aru-900/50 flex items-center justify-center border border-aru-100 dark:border-aru-800 shadow-sm relative text-xl">
+                        🦊
+                    </div>
+                </div>
+                <div class="flex-1 max-w-[85%]">
+                    <div class="bg-white dark:bg-gray-800 p-4 rounded-2xl rounded-tl-none border border-aru-200/70 dark:border-aru-800/60 shadow-sm text-gray-800 dark:text-gray-100 text-sm">
+                        <div class="aru-stream-body prose prose-sm dark:prose-invert max-w-none break-words"></div>
+                    </div>
+                </div>
+            </div>`;
+        let mounted = false;
+        const bodyEl = root.querySelector('.aru-stream-body');
+        return {
+            root,
+            bodyEl,
+            mount: () => {
+                if (mounted || !this.container) return;
+                mounted = true;
+                this.hideTyping();
+                this.container.appendChild(root);
+                this.scrollToBottom();
+            },
+            update: (html) => {
+                if (!mounted) {
+                    if (!this.container) return;
+                    mounted = true;
+                    this.hideTyping();
+                    this.container.appendChild(root);
+                }
+                const nearBottom = !this.container || (this.container.scrollHeight - this.container.scrollTop - this.container.clientHeight) < 120;
+                bodyEl.innerHTML = html;
+                if (nearBottom) this.scrollToBottom();
+            },
+            remove: () => {
+                if (root.parentNode) root.parentNode.removeChild(root);
+            }
+        };
     },
 
     escapeHTML(text) {
@@ -426,6 +473,20 @@ export const UI = {
             }
 
             // Generates and appends HTML for character stickers if enabled in user settings
+            let truncatedHTML = '';
+            if (msg.truncated) {
+                const t = appState.translations || {};
+                const contLabel = this.escapeHTML(t.msg_truncated_continue || 'Ответ достиг лимита длины — Продолжить');
+                truncatedHTML = `
+                <div class="mt-2 ml-14">
+                    <button type="button" onclick="window.aruContinueTruncated && window.aruContinueTruncated()"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span>${contLabel}</span>
+                    </button>
+                </div>`;
+            }
+
             let stickerHTML = '';
             if (showStickers && safeEmotion) {
                 stickerHTML = `
@@ -448,13 +509,14 @@ export const UI = {
                                 ${parsedContent}
                             </div>
                         </div>
-                         <div class="flex gap-2 mt-1 ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                         <div class="msg-actions flex gap-2 mt-1 ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
                              <button type="button" class="text-xs text-gray-400 hover:text-aru-500 flex items-center gap-1" data-copy-msg="${msgId}">
                                 <i data-lucide="copy" class="w-3 h-3"></i> ${settings.translations?.action_copy || appState.translations?.action_copy || 'Copy'}
                              </button>
                          </div>
                     </div>
                 </div>
+                ${truncatedHTML}
                 ${suggestionsHTML}
                 ${stickerHTML}
             </div>`;
@@ -725,53 +787,63 @@ export const UI = {
         setTimeout(() => document.addEventListener('click', this._msgFilesOutside, true), 0);
     },
 
-    updateModelProgress(progress) {
+    updateModelProgress(progress, modelName = '') {
         let overlay = document.getElementById('model-loading-overlay');
         const t = aruGlobalState.translations || {};
         const pct = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+        const isMulti = String(modelName || '').includes('multilingual-e5');
+        const badgeLabel = isMulti ? 'E5-Multilingual (RU/KZ/EN)' : 'MiniLM-Lite';
 
         if (pct >= 100) {
-            if (overlay) overlay.classList.add('opacity-0');
-            setTimeout(() => overlay?.remove(), 500);
+            if (overlay) {
+                overlay.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => overlay?.remove(), 400);
+            }
             return;
         }
 
         if (!overlay) {
             const html = `
-            <div id="model-loading-overlay" class="fixed inset-0 z-[180] flex items-center justify-center bg-black/60 dark:bg-black/75 transition-opacity duration-500">
-                <div class="max-w-sm w-full mx-4 bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 text-center space-y-6 border border-gray-100 dark:border-gray-700">
-                    <div class="relative w-24 h-24 mx-auto">
-                        <div class="absolute inset-0 rounded-full border-4 border-aru-100 dark:border-aru-800"></div>
-                        <div id="model-progress-circle" class="absolute inset-0 rounded-full border-4 border-aru-500 border-t-transparent animate-spin"></div>
-                        <div class="absolute inset-0 flex items-center justify-center text-2xl">🦊</div>
+            <div id="model-loading-overlay" role="status" aria-live="polite" class="fixed top-4 right-4 z-[90] max-w-xs w-[280px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl px-4 py-3 flex items-center gap-3 transition-all duration-300">
+                <div class="relative w-9 h-9 shrink-0">
+                    <div class="absolute inset-0 rounded-full border-2 border-aru-100 dark:border-aru-900/60"></div>
+                    <div class="absolute inset-0 rounded-full border-2 border-aru-500 border-t-transparent animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center text-sm">🦊</div>
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-gray-800 dark:text-gray-100 truncate">${this.escapeHTML(t.model_loading_title || 'Загрузка памяти ИИ')}</span>
+                        <span id="model-progress-text" class="text-[10px] font-mono font-bold text-aru-500 shrink-0">${pct}%</span>
                     </div>
-                    <div class="space-y-2">
-                        <h3 class="text-xl font-bold text-gray-900 dark:text-white">${t.model_loading_title || 'Загрузка ИИ-мозга'}</h3>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">${t.model_loading_desc || 'Семантическое ядро обеспечивает долговременную память Ару.'}</p>
+                    <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                        <div id="model-progress-bar" class="h-full bg-aru-500 transition-all duration-300" style="width: ${pct}%"></div>
                     </div>
-                    <div class="space-y-2">
-                        <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                            <div id="model-progress-bar" class="h-full bg-aru-500 transition-all duration-300" style="width: 0%"></div>
-                        </div>
-                        <div id="model-progress-text" class="text-[10px] font-bold text-aru-500 uppercase tracking-widest">
-                            ${(t.model_loading_progress || 'Загрузка: {p}%').replace('{p}', '0')}
-                        </div>
-                    </div>
+                    <div id="model-progress-sub" class="text-[10px] text-gray-400 truncate">${this.escapeHTML(badgeLabel)}</div>
                 </div>
             </div>`;
             document.body.insertAdjacentHTML('beforeend', html);
-            overlay = document.getElementById('model-loading-overlay');
+            return;
         }
 
         const bar = document.getElementById('model-progress-bar');
         const text = document.getElementById('model-progress-text');
+        const sub = document.getElementById('model-progress-sub');
 
         if (bar) bar.style.width = `${pct}%`;
-        if (text) text.innerText = (t.model_loading_progress || 'Загрузка: {p}%').replace('{p}', pct);
+        if (text) text.textContent = `${pct}%`;
+        if (sub && modelName) sub.textContent = badgeLabel;
     }
 };
 
 // Sends a quick-reply label as the user's next message
+window.aruContinueTruncated = () => {
+    const t = (aruGlobalState && aruGlobalState.translations) || {};
+    const prompt = t.msg_continue_prompt || 'Продолжи ответ ровно с того места, где остановилась, без повторов начала.';
+    const input = document.getElementById('prompt-input');
+    if (input) input.value = prompt;
+    if (window.app && typeof window.app.sendMessage === 'function') window.app.sendMessage();
+};
+
 window.aruSendSuggestion = (msgId, idx) => {
     const suggestion = ((window.aruSuggestionsCache || {})[msgId] || [])[idx];
     if (!suggestion) return;

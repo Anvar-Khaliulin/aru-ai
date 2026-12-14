@@ -3,7 +3,7 @@
 Progressive Web App Service Worker for offline caching and resource management.
 ---chat.aru-lab.space---PWA---
 */
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.4.1';
 const CACHE_PREFIX = 'aru-ai';
 const CACHE_NAME = `${CACHE_PREFIX}-${APP_VERSION}`;
 const CDN_CACHE_PREFIX = `${CACHE_PREFIX}-cdn`;
@@ -84,6 +84,7 @@ const ASSETS_TO_CACHE = [
   './js/modules/sync/syncRegistry.js',
   './js/modules/sync/syncSchema.js',
   './js/modules/sync/syncTransport.js',
+  './js/modules/tokenUtils.js',
   './js/modules/tools.js',
   './js/modules/transferController.js',
   './js/modules/triggers.js',

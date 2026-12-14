@@ -62,6 +62,7 @@ export const CanvasManager = {
         if (st && st.tabs[st.activeTabIndex]) {
             st.tabs[st.activeTabIndex].isCanvasOpen = true;
         }
+        try { window.ChatController?.syncComposerContextBar?.(); } catch (_) {}
     },
 
     close() {
@@ -82,6 +83,7 @@ export const CanvasManager = {
         if (st && st.tabs[st.activeTabIndex]) {
             st.tabs[st.activeTabIndex].isCanvasOpen = false;
         }
+        try { window.ChatController?.syncComposerContextBar?.(); } catch (_) {}
     },
 
     getTabKey(tab) {
@@ -546,8 +548,15 @@ export const CanvasManager = {
         if (btnEdit) btnEdit.classList.toggle('hidden', type !== 'doc');
         document.getElementById('canvas-title-text').textContent = title;
 
+        const st = window.aruState;
+        const activeTab = st && st.tabs[st.activeTabIndex];
+        if (activeTab && (!activeTab.type || activeTab.type === 'chat')) {
+            activeTab.canvasDetached = false;
+            if (activeTab.includeCanvasInPrompt === undefined) activeTab.includeCanvasInPrompt = true;
+        }
         this.switchTab('preview');
         this.updateResetStorageButton();
+        try { window.ChatController?.syncComposerContextBar?.(); } catch (_) {}
     },
 
     switchTab(tab) {
@@ -1045,14 +1054,30 @@ export const CanvasManager = {
     },
 
     clearCanvas(evt) {
+        const isExplicitUserClear = !!(evt && (typeof evt.preventDefault === 'function' || evt.target));
         if (evt && evt.stopPropagation) evt.stopPropagation();
+
+        if (isExplicitUserClear) {
+            const st = window.aruState;
+            const tab = st && st.tabs[st.activeTabIndex];
+            const tabKey = this.getTabKey(tab);
+            if (tabKey !== null && tabKey !== undefined) {
+                this.destroyContainer(tabKey);
+            }
+            if (tab) {
+                tab.artifact = null;
+                tab.includeCanvasInPrompt = false;
+                tab.canvasDetached = true;
+            }
+        }
+
         this.currentArtifact = null;
         this.panel.classList.remove('canvas-fullscreen');
         document.getElementById('aru-desktop')?.classList.remove('wd-has-fullscreen-canvas');
         const icon = document.getElementById('canvas-maximize-icon');
         if (icon) icon.setAttribute('data-lucide', 'maximize-2');
         if (window.lucide) window.lucide.createIcons();
-        
+
         const empty = document.getElementById('canvas-empty-state'); if (empty) empty.classList.remove('hidden');
         const render = document.getElementById('canvas-render-area'); if (render) {
             render.classList.add('hidden');
@@ -1063,6 +1088,7 @@ export const CanvasManager = {
         const tabs = document.getElementById('canvas-tabs'); if (tabs) tabs.classList.add('hidden');
         const title = document.getElementById('canvas-title-text'); if (title) title.textContent = 'Canvas';
         this.updateResetStorageButton();
+        try { window.ChatController?.syncComposerContextBar?.(); } catch (_) {}
     },
 
     toggleFullscreen(evt) {

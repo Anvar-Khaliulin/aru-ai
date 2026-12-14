@@ -1074,22 +1074,31 @@ export const DB = {
 
     // --- Memory & Vector Search ---
 
-    saveFact(content, category, embeddingArray) {
-        try {
-            // Normalizes arbitrary semantic embedding structures to isolated numeric arrays
-            let arr = [];
-            if (Array.isArray(embeddingArray)) arr = embeddingArray;
-            else if (embeddingArray && embeddingArray.data) arr = Array.from(embeddingArray.data);
-            else if (embeddingArray && embeddingArray[0] && Array.isArray(embeddingArray[0])) arr = embeddingArray[0];
+    _normalizeEmbeddingArray(embeddingArray) {
+        if (Array.isArray(embeddingArray)) return embeddingArray;
+        if (embeddingArray && embeddingArray.data) return Array.from(embeddingArray.data);
+        if (embeddingArray && embeddingArray[0] && Array.isArray(embeddingArray[0])) return embeddingArray[0];
+        return [];
+    },
 
+    saveFact(content, category, embeddingArray, modelName = '') {
+        try {
+            const arr = this._normalizeEmbeddingArray(embeddingArray);
             if (!arr || arr.length === 0) {
                 console.warn('DB.saveFact: empty or invalid embedding for fact:', content);
             }
 
             const embeddingStr = JSON.stringify(arr);
-            this.run("INSERT INTO memory_facts (content, category, embedding) VALUES (?, ?, ?)", [content, category, embeddingStr]);
-            // Attempt to flush save to storage to persist memory immediately
-            // (do not await in performance-sensitive paths, but here it's useful)
+            const activeModel = modelName || (typeof window !== 'undefined' && window.semanticCore?.modelName) || '';
+            this.run("INSERT INTO memory_facts (content, category, embedding) VALUES (?, ?, ?)", [content, category, embeddingStr], false);
+            const factId = this._lastInsertId('memory_facts');
+            if (factId && activeModel && arr.length > 0 && this.tableExists('_local_fact_embeddings')) {
+                this.run(
+                    "INSERT OR REPLACE INTO _local_fact_embeddings (fact_id, model, content, embedding) VALUES (?, ?, ?, ?)",
+                    [factId, activeModel, content, embeddingStr],
+                    false
+                );
+            }
             let savePromise = null;
             if (this.save) {
                 savePromise = this.save().catch(e => { console.warn('DB.saveFact: save() failed', e); });
@@ -1102,18 +1111,25 @@ export const DB = {
     },
 
     deleteFact(id) {
+        if (this.tableExists('_local_fact_embeddings')) {
+            this.run("DELETE FROM _local_fact_embeddings WHERE fact_id = ?", [id], false);
+        }
         this.run("DELETE FROM memory_facts WHERE id = ?", [id]);
     },
 
-    updateFact(id, content, embeddingArray) {
+    updateFact(id, content, embeddingArray, modelName = '') {
         try {
-            let arr = [];
-            if (Array.isArray(embeddingArray)) arr = embeddingArray;
-            else if (embeddingArray && embeddingArray.data) arr = Array.from(embeddingArray.data);
-            else if (embeddingArray && embeddingArray[0] && Array.isArray(embeddingArray[0])) arr = embeddingArray[0];
-
+            const arr = this._normalizeEmbeddingArray(embeddingArray);
             const embeddingStr = JSON.stringify(arr);
-            this.run("UPDATE memory_facts SET content = ?, embedding = ? WHERE id = ?", [content, embeddingStr, id]);
+            const activeModel = modelName || (typeof window !== 'undefined' && window.semanticCore?.modelName) || '';
+            this.run("UPDATE memory_facts SET content = ?, embedding = ? WHERE id = ?", [content, embeddingStr, id], false);
+            if (activeModel && arr.length > 0 && this.tableExists('_local_fact_embeddings')) {
+                this.run(
+                    "INSERT OR REPLACE INTO _local_fact_embeddings (fact_id, model, content, embedding) VALUES (?, ?, ?, ?)",
+                    [id, activeModel, content, embeddingStr],
+                    false
+                );
+            }
             let savePromise = null;
             if (this.save) {
                 savePromise = this.save().catch(e => { console.warn('DB.updateFact: save() failed', e); });
@@ -1129,23 +1145,112 @@ export const DB = {
         return this.query("SELECT * FROM memory_facts ORDER BY id DESC");
     },
 
-    async searchFacts(queryEmbedding, threshold = 0.4, limit = 5) {
-        const facts = this.query("SELECT * FROM memory_facts");
+    async ensureLocalFactEmbeddings(semanticCoreInstance, { forceReindex = false } = {}) {
+        if (!this.db || !semanticCoreInstance || !semanticCoreInstance.isReady || !semanticCoreInstance.modelName) return 0;
+        if (!this.tableExists('_local_fact_embeddings')) return 0;
+
+        const model = semanticCoreInstance.modelName;
+        const facts = forceReindex
+            ? this.query("SELECT id, content FROM memory_facts ORDER BY id ASC")
+            : this.query(
+                `SELECT f.id, f.content FROM memory_facts f
+                 LEFT JOIN _local_fact_embeddings l ON l.fact_id = f.id
+                 WHERE l.fact_id IS NULL OR l.model <> ? OR l.content <> f.content
+                 ORDER BY f.id ASC`,
+                [model]
+            );
+
+        if (!facts.length) return 0;
+        let updated = 0;
+        for (let i = 0; i < facts.length; i++) {
+            const fact = facts[i];
+            if (!fact || !fact.content) continue;
+            if (semanticCoreInstance.modelName !== model) break;
+            try {
+                const vec = await semanticCoreInstance.getEmbedding(fact.content, 'passage');
+                const arr = this._normalizeEmbeddingArray(vec);
+                if (arr.length > 0) {
+                    this.run(
+                        "INSERT OR REPLACE INTO _local_fact_embeddings (fact_id, model, content, embedding) VALUES (?, ?, ?, ?)",
+                        [fact.id, model, fact.content, JSON.stringify(arr)],
+                        false
+                    );
+                    updated++;
+                }
+            } catch (e) {
+                console.warn('DB.ensureLocalFactEmbeddings: skipped fact', fact.id, e);
+            }
+            if ((i + 1) % 3 === 0) {
+                await new Promise(r => setTimeout(r, 15));
+            }
+        }
+        if (updated > 0 && this.save) {
+            await this.save().catch(e => console.warn('DB.ensureLocalFactEmbeddings: save() failed', e));
+        }
+        return updated;
+    },
+
+    searchFactsLexical(queryText, limit = 5) {
+        if (!this.db || !queryText) return [];
+        const tokens = String(queryText)
+            .toLowerCase()
+            .split(/[^a-zа-яёәіңөұүқғһ0-9]+/i)
+            .filter(w => w.length >= 3);
+        if (!tokens.length) return [];
+
+        const facts = this.query("SELECT id, content, category FROM memory_facts");
+        const scored = [];
+        for (const fact of facts) {
+            const lc = String(fact.content || '').toLowerCase();
+            if (!lc) continue;
+            let hits = 0;
+            for (const tok of tokens) {
+                if (lc.includes(tok)) hits++;
+            }
+            if (hits > 0) {
+                scored.push({ ...fact, similarity: hits / tokens.length });
+            }
+        }
+        return scored.sort((a, b) => b.similarity - a.similarity).slice(0, limit);
+    },
+
+    async searchFacts(queryEmbedding, threshold = null, limit = 5, activeModel = '') {
+        const model = activeModel || (typeof window !== 'undefined' && window.semanticCore?.modelName) || 'Xenova/all-MiniLM-L6-v2';
+        const effectiveThreshold = threshold !== null && threshold !== undefined
+            ? Number(threshold)
+            : ((typeof window !== 'undefined' && window.semanticCore?.getThresholds)
+                ? window.semanticCore.getThresholds().search
+                : 0.4);
+
+        const hasLocal = this.tableExists('_local_fact_embeddings');
+        const facts = hasLocal
+            ? this.query(
+                `SELECT f.*, l.embedding AS local_embedding
+                 FROM memory_facts f
+                 LEFT JOIN _local_fact_embeddings l
+                   ON l.fact_id = f.id AND l.model = ? AND l.content = f.content`,
+                [model]
+            )
+            : this.query("SELECT * FROM memory_facts");
         const results = [];
 
         for (const fact of facts) {
             try {
-                const factEmbedding = JSON.parse(fact.embedding || '[]');
+                let rawEmb = fact.local_embedding;
+                if (!rawEmb && model === 'Xenova/all-MiniLM-L6-v2') {
+                    rawEmb = fact.embedding;
+                }
+                if (!rawEmb) continue;
+
+                const factEmbedding = JSON.parse(rawEmb || '[]');
                 if (!Array.isArray(factEmbedding) || !Array.isArray(queryEmbedding) || factEmbedding.length === 0 || queryEmbedding.length === 0) {
-                    continue; // skip invalid embeddings
+                    continue;
                 }
                 if (factEmbedding.length !== queryEmbedding.length) {
-                    // Detects dimension misalignment explicitly bypassing incompatible vectors
-                    console.warn('DB.searchFacts: embedding dimension mismatch', { factId: fact.id, factLen: factEmbedding.length, queryLen: queryEmbedding.length });
                     continue;
                 }
                 const similarity = this._cosineSimilarity(queryEmbedding, factEmbedding);
-                if (similarity >= threshold) {
+                if (similarity >= effectiveThreshold) {
                     results.push({ ...fact, similarity });
                 }
             } catch (e) {
@@ -1777,13 +1882,14 @@ export const DB = {
                     result.data.chapters = [];
                     result.data.chat_artifacts = [];
                 } else {
-                    const ids = filters.chats.join(',');
-                    result.data.chats = this.query(`SELECT * FROM chats WHERE id IN (${ids})`);
-                    result.data.messages = this.query(`SELECT * FROM messages WHERE chat_id IN (${ids})`);
+                    const chatIds = filters.chats;
+                    const ph = chatIds.map(() => '?').join(',');
+                    result.data.chats = this.query(`SELECT * FROM chats WHERE id IN (${ph})`, chatIds);
+                    result.data.messages = this.query(`SELECT * FROM messages WHERE chat_id IN (${ph})`, chatIds);
                     result.data.folders = this.query("SELECT * FROM folders");
-                    result.data.sections = this.query(`SELECT * FROM chat_sections WHERE chat_id IN (${ids})`);
-                    result.data.chapters = this.query(`SELECT * FROM chat_chapters WHERE chat_id IN (${ids})`);
-                    result.data.chat_artifacts = this.query(`SELECT * FROM chat_artifacts WHERE chat_id IN (${ids})`);
+                    result.data.sections = this.query(`SELECT * FROM chat_sections WHERE chat_id IN (${ph})`, chatIds);
+                    result.data.chapters = this.query(`SELECT * FROM chat_chapters WHERE chat_id IN (${ph})`, chatIds);
+                    result.data.chat_artifacts = this.query(`SELECT * FROM chat_artifacts WHERE chat_id IN (${ph})`, chatIds);
                 }
             } else {
                 result.data.chats = this.query("SELECT * FROM chats");
@@ -1811,8 +1917,9 @@ export const DB = {
                 if (filters.artifacts.length === 0) {
                     result.data.artifacts = [];
                 } else {
-                    const ids = filters.artifacts.join(',');
-                    result.data.artifacts = this.query(`SELECT * FROM modules_data WHERE type != 'plugin' AND id IN (${ids})`);
+                    const artIds = filters.artifacts;
+                    const ph = artIds.map(() => '?').join(',');
+                    result.data.artifacts = this.query(`SELECT * FROM modules_data WHERE type != 'plugin' AND id IN (${ph})`, artIds);
                 }
             } else {
                 result.data.artifacts = this.query("SELECT * FROM modules_data WHERE type != 'plugin'");

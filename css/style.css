@@ -261,6 +261,19 @@ a:focus-visible,
     outline-offset: 2px;
 }
 
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not(#prompt-input):focus-visible,
+textarea:not(#prompt-input):focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.24);
+}
+
+@media (hover: none) {
+    .msg-actions,
+    .tab-item button {
+        opacity: 0.85 !important;
+    }
+}
+
 /* Shared motion utilities retained for dynamic interface fragments. */
 @keyframes bounce-slow {
     0%, 100% { transform: translateY(-4%); }

@@ -8,6 +8,7 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
 
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self';">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Aru AI - Local-first Personal AI Assistant with Memory and PWA</title>
     <meta name="description" content="Aru AI is a local-first personal AI assistant and PWA with semantic memory, artifact library, task manager and WebRTC device transfer.">
@@ -511,6 +512,9 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
                 <!-- Input Area -->
                 <div id="chat-input-area" class="composer-area p-4 bg-white dark:bg-gray-900 z-20">
                     <div id="prompt-input-container" class="max-w-4xl mx-auto relative">
+                        <!-- Active Context & Canvas Bar -->
+                        <div id="composer-context-bar" class="hidden flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-xs"></div>
+
                         <!-- Attachments Preview -->
                         <div id="attachments-preview"
                             class="hidden flex gap-3 mb-3 overflow-x-auto pb-2 scrollbar-hide">

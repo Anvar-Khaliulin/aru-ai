@@ -2259,15 +2259,27 @@ Object.assign(window.FitCarePlugin, {
         let didWrite = false;
         try {
             const sys = window.app && typeof window.app.updateSystemPrompt === 'function'
-                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'fit-care', isPrivate: false })
+                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'fit-care', isPrivate: false, minimalContext: true })
                 : null;
-            const history = previous
+            const rawHistory = previous
                 .filter((message) => message.role === 'user' || message.role === 'assistant')
                 .slice(-this.MAX_CHAT_HISTORY)
-                .map((message) => ({ role: message.role, content: message.content }));
+                .map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', content: message.content }));
             const hasSystemSnapshot = Boolean(sys && sys.prompt && sys.prompt.includes('[FIT & CARE'));
             const context = this.buildChatContext(date, hasSystemSnapshot);
             const prompt = `${context}\n\n[USER QUESTION]\n${text}`;
+            const TU = window.TokenUtils;
+            const us = (window.aruState && window.aruState.userSettings) || {};
+            const eff = TU ? TU.resolveEffectiveLimits(us) : { tokenLimit: parseInt(us.token_limit, 10) || 32768, maxOutputTokens: parseInt(us.max_output_tokens, 10) || 8192 };
+            const history = (window.app && typeof window.app.buildContextHistory === 'function')
+                ? window.app.buildContextHistory(
+                    rawHistory,
+                    window.app.tokenEstimator(sys?.prompt || ''),
+                    window.app.tokenEstimator(prompt),
+                    eff.tokenLimit,
+                    eff.maxOutputTokens
+                )
+                : rawHistory;
             let raw = await llm.sendMessage(
                 history,
                 prompt,

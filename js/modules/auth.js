@@ -1,8 +1,13 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Authentication module managing database login, creation, profile selections, and WebAuthn biometrics.
+Authentication module managing database login, creation, profile selections, and WebAuthn biometrics (v2).
+Uses WebAuthn PRF hardware key derivation when available, with non-extractable IndexedDB CryptoKey fallback.
 ---chat.aru-lab.space---PWA---
 */
+
+const BIO_IDB_NAME = 'aru_bio_keystore';
+const BIO_IDB_STORE = 'keys';
+
 export const Auth = {
 
     // Cryptographic algorithm configuration
@@ -19,11 +24,67 @@ export const Auth = {
     },
 
     async verifyPassword(password, storedHash) {
+        if (!storedHash || typeof storedHash !== 'string' || !storedHash.includes(':')) {
+            return false;
+        }
         const [saltHex, correctKeyHex] = storedHash.split(':');
+        if (!saltHex || !correctKeyHex) return false;
         const salt = this._fromHex(saltHex);
+        if (!salt.length) return false;
         const derivedKey = await this._deriveKey(password, salt);
         const derivedKeyHex = this._toHex(derivedKey);
         return derivedKeyHex === correctKeyHex;
+    },
+
+    // --- IndexedDB Keystore for non-extractable WebAuthn keys ---
+
+    _openKeyDb() {
+        return new Promise((resolve, reject) => {
+            if (typeof indexedDB === 'undefined') {
+                return reject(new Error('IndexedDB unavailable'));
+            }
+            const req = indexedDB.open(BIO_IDB_NAME, 1);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(BIO_IDB_STORE)) {
+                    db.createObjectStore(BIO_IDB_STORE);
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error || new Error('Failed to open keystore'));
+        });
+    },
+
+    async _putBioKey(storageKey, cryptoKey) {
+        const db = await this._openKeyDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(BIO_IDB_STORE, 'readwrite');
+            tx.objectStore(BIO_IDB_STORE).put(cryptoKey, storageKey);
+            tx.oncomplete = () => { db.close(); resolve(); };
+            tx.onerror = () => { db.close(); reject(tx.error || new Error('Key write failed')); };
+        });
+    },
+
+    async _getBioKey(storageKey) {
+        const db = await this._openKeyDb();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(BIO_IDB_STORE, 'readonly');
+            const req = tx.objectStore(BIO_IDB_STORE).get(storageKey);
+            req.onsuccess = () => { db.close(); resolve(req.result || null); };
+            req.onerror = () => { db.close(); reject(req.error || new Error('Key read failed')); };
+        });
+    },
+
+    async _deleteBioKey(storageKey) {
+        try {
+            const db = await this._openKeyDb();
+            await new Promise((resolve) => {
+                const tx = db.transaction(BIO_IDB_STORE, 'readwrite');
+                tx.objectStore(BIO_IDB_STORE).delete(storageKey);
+                tx.oncomplete = () => { db.close(); resolve(); };
+                tx.onerror = () => { db.close(); resolve(); };
+            });
+        } catch (_) {}
     },
 
     // --- Web Authentication API (WebAuthn / Biometrics) ---
@@ -66,10 +127,36 @@ export const Auth = {
         try {
             const key = this.getBiometricsKey(dbIdentifier);
             localStorage.removeItem(key);
+            this._deleteBioKey(key);
             return true;
         } catch (e) {
             return false;
         }
+    },
+
+    async _sealIdbKeyRecord(password, rawCredIdBytes, storageKey) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const aesKey = await crypto.subtle.generateKey(
+            { name: 'AES-GCM', length: 256 },
+            false, // non-extractable
+            ['encrypt', 'decrypt']
+        );
+        await this._putBioKey(storageKey, aesKey);
+        const encryptedPass = await crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv },
+            aesKey,
+            new TextEncoder().encode(password)
+        );
+        const record = {
+            version: 2,
+            mode: 'idb-key',
+            credId: this._toHex(rawCredIdBytes),
+            iv: this._toHex(iv),
+            ciphertext: this._toHex(new Uint8Array(encryptedPass)),
+            registeredAt: Date.now()
+        };
+        localStorage.setItem(storageKey, JSON.stringify(record));
+        return record;
     },
 
     async registerBiometrics(password, dbIdentifier = 'default', username = 'Aru User') {
@@ -79,6 +166,8 @@ export const Auth = {
 
         const challenge = crypto.getRandomValues(new Uint8Array(32));
         const userId = crypto.getRandomValues(new Uint8Array(16));
+        const prfSalt = crypto.getRandomValues(new Uint8Array(32));
+        const storageKey = this.getBiometricsKey(dbIdentifier);
 
         const createOptions = {
             publicKey: {
@@ -97,9 +186,12 @@ export const Auth = {
                     { type: 'public-key', alg: -257 }  // RS256
                 ],
                 authenticatorSelection: {
-                    authenticatorAttachment: 'platform', // Face ID, Touch ID, Android Biometrics, Windows Hello
+                    authenticatorAttachment: 'platform',
                     userVerification: 'required',
                     requireResidentKey: false
+                },
+                extensions: {
+                    prf: { eval: { first: prfSalt } }
                 },
                 timeout: 60000,
                 attestation: 'none'
@@ -111,40 +203,46 @@ export const Auth = {
             throw new Error('Biometric registration was cancelled or failed.');
         }
 
-        // Key must match the one derived in authenticateBiometrics: SHA-256(salt || credential ID)
-        const salt = crypto.getRandomValues(new Uint8Array(16));
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const rawAuthData = new Uint8Array(credential.rawId);
-        const derivationSalt = new Uint8Array(salt.length + rawAuthData.length);
-        derivationSalt.set(salt, 0);
-        derivationSalt.set(rawAuthData, salt.length);
+        const ext = typeof credential.getClientExtensionResults === 'function'
+            ? (credential.getClientExtensionResults() || {})
+            : {};
+        const prfBytes = ext.prf && ext.prf.results && ext.prf.results.first
+            ? new Uint8Array(ext.prf.results.first)
+            : null;
 
-        const derivedKeyMaterial = await crypto.subtle.digest('SHA-256', derivationSalt);
-        const aesKey = await crypto.subtle.importKey(
-            'raw',
-            derivedKeyMaterial,
-            { name: 'AES-GCM' },
-            false,
-            ['encrypt', 'decrypt']
-        );
+        const rawCredBytes = new Uint8Array(credential.rawId);
 
-        const enc = new TextEncoder();
-        const encryptedPass = await crypto.subtle.encrypt(
-            { name: 'AES-GCM', iv },
-            aesKey,
-            enc.encode(password)
-        );
+        if (prfBytes && prfBytes.length >= 16) {
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const keyDigest = await crypto.subtle.digest('SHA-256', prfBytes);
+            const aesKey = await crypto.subtle.importKey(
+                'raw',
+                keyDigest,
+                { name: 'AES-GCM' },
+                false,
+                ['encrypt', 'decrypt']
+            );
+            const encryptedPass = await crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv },
+                aesKey,
+                new TextEncoder().encode(password)
+            );
+            const record = {
+                version: 2,
+                mode: 'prf',
+                credId: this._toHex(rawCredBytes),
+                prfSalt: this._toHex(prfSalt),
+                iv: this._toHex(iv),
+                ciphertext: this._toHex(new Uint8Array(encryptedPass)),
+                registeredAt: Date.now()
+            };
+            await this._deleteBioKey(storageKey);
+            localStorage.setItem(storageKey, JSON.stringify(record));
+            return true;
+        }
 
-        const record = {
-            credId: this._toHex(new Uint8Array(credential.rawId)),
-            salt: this._toHex(salt),
-            iv: this._toHex(iv),
-            ciphertext: this._toHex(new Uint8Array(encryptedPass)),
-            registeredAt: Date.now()
-        };
-
-        const storageKey = this.getBiometricsKey(dbIdentifier);
-        localStorage.setItem(storageKey, JSON.stringify(record));
+        // Fallback for platform authenticators without PRF support: store a non-extractable CryptoKey in IndexedDB
+        await this._sealIdbKeyRecord(password, rawCredBytes, storageKey);
         return true;
     },
 
@@ -177,37 +275,64 @@ export const Auth = {
             }
         };
 
+        if (record.version === 2 && record.mode === 'prf' && record.prfSalt) {
+            getOptions.publicKey.extensions = {
+                prf: { eval: { first: this._fromHex(record.prfSalt) } }
+            };
+        }
+
         const assertion = await navigator.credentials.get(getOptions);
         if (!assertion) {
             throw new Error('Biometric authentication cancelled');
         }
 
-        const salt = this._fromHex(record.salt);
         const iv = this._fromHex(record.iv);
         const ciphertext = this._fromHex(record.ciphertext);
 
+        if (record.version === 2 && record.mode === 'prf') {
+            const ext = typeof assertion.getClientExtensionResults === 'function'
+                ? (assertion.getClientExtensionResults() || {})
+                : {};
+            const prfBytes = ext.prf && ext.prf.results && ext.prf.results.first
+                ? new Uint8Array(ext.prf.results.first)
+                : null;
+            if (!prfBytes || prfBytes.length < 16) {
+                throw new Error('WebAuthn PRF secret unavailable');
+            }
+            const keyDigest = await crypto.subtle.digest('SHA-256', prfBytes);
+            const aesKey = await crypto.subtle.importKey('raw', keyDigest, { name: 'AES-GCM' }, false, ['decrypt']);
+            const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ciphertext);
+            return new TextDecoder().decode(decrypted);
+        }
+
+        if (record.version === 2 && record.mode === 'idb-key') {
+            const aesKey = await this._getBioKey(storageKey);
+            if (!aesKey) {
+                throw new Error('Biometric keystore entry missing; please re-enable biometrics.');
+            }
+            const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ciphertext);
+            return new TextDecoder().decode(decrypted);
+        }
+
+        // Legacy v1 seamless upgrade: decrypt once after userVerification assertion and migrate to v2 idb-key
+        const salt = this._fromHex(record.salt);
         const rawAuthData = new Uint8Array(assertion.rawId);
         const derivationSalt = new Uint8Array(salt.length + rawAuthData.length);
         derivationSalt.set(salt, 0);
         derivationSalt.set(rawAuthData, salt.length);
 
         const derivedKeyMaterial = await crypto.subtle.digest('SHA-256', derivationSalt);
-        const aesKey = await crypto.subtle.importKey(
-            'raw',
-            derivedKeyMaterial,
-            { name: 'AES-GCM' },
-            false,
-            ['decrypt']
-        );
+        const legacyKey = await crypto.subtle.importKey('raw', derivedKeyMaterial, { name: 'AES-GCM' }, false, ['decrypt']);
+        const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, legacyKey, ciphertext);
+        const plainPassword = new TextDecoder().decode(decrypted);
 
-        const decrypted = await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv },
-            aesKey,
-            ciphertext
-        );
+        try {
+            await this._sealIdbKeyRecord(plainPassword, rawAuthData, storageKey);
+        } catch (migErr) {
+            console.warn('Biometric v2 migration deferred:', migErr);
+        }
 
-        const dec = new TextDecoder();
-        return dec.decode(decrypted);
+        return plainPassword;
     },
 
     // Internal cryptographic helper methods
@@ -230,12 +355,11 @@ export const Auth = {
                 hash: this.algo.hash
             },
             keyMaterial,
-            { name: 'AES-GCM', length: 256 }, // Just deriving bits, but AES-GCM is a standard target
+            { name: 'AES-GCM', length: 256 },
             true,
             ['encrypt', 'decrypt']
         );
 
-        // Exports derived key as raw bytes for string conversion
         const raw = await crypto.subtle.exportKey('raw', strictKey);
         return new Uint8Array(raw);
     },
@@ -245,6 +369,8 @@ export const Auth = {
     },
 
     _fromHex(hexString) {
-        return new Uint8Array(hexString.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+        const clean = String(hexString || '').match(/.{1,2}/g);
+        if (!clean) return new Uint8Array(0);
+        return new Uint8Array(clean.map(byte => parseInt(byte, 16)));
     }
 };

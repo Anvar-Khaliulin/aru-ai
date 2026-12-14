@@ -36,7 +36,7 @@ export const WizardController = {
             WizardController._eulaTimer = null;
         }
         WizardController._eulaActiveStrings = t;
-        WizardController._eulaSeconds = 20;
+        WizardController._eulaSeconds = 0;
 
         let html = `
         <div class="fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden">
@@ -47,8 +47,8 @@ export const WizardController = {
                     </div>
                 </div>
                 <div class="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-center bg-slate-50 dark:bg-slate-900/50">
-                    <button type="button" id="eula-confirm-btn" disabled class="px-8 py-3 bg-gray-300 dark:bg-slate-800 text-gray-500 rounded-xl font-bold transition-all flex items-center gap-3 cursor-not-allowed">
-                        <span id="eula-btn-text">${t.eula_wait_prefix || 'Please wait'}... (20)</span>
+                    <button type="button" id="eula-confirm-btn" class="px-8 py-3 bg-aru-500 hover:bg-aru-600 text-white rounded-xl font-bold transition-all flex items-center gap-3 shadow-lg shadow-aru-500/30 active:scale-[0.98]">
+                        <span id="eula-btn-text">${t.eula_confirm_btn || 'Continue'}</span>
                     </button>
                 </div>
             </div>
@@ -56,6 +56,14 @@ export const WizardController = {
 
         modalContainer.innerHTML = html;
         const frame = document.getElementById('eula-content-frame');
+        const btn = document.getElementById('eula-confirm-btn');
+        if (btn) {
+            btn.onclick = () => {
+                DB.saveSetting('rules', '1');
+                modalContainer.innerHTML = '';
+                WizardController.app.startSession(true);
+            };
+        }
 
         const updateUI = (lang) => {
             WizardController.app.updateEULALang(frame, lang);
@@ -68,44 +76,26 @@ export const WizardController = {
             const doc = parser.parseFromString(text, 'text/html');
             const mainContent = doc.querySelector('main');
             if (mainContent) {
-                frame.innerHTML = `<div class="p-6 md:p-10">${mainContent.innerHTML}</div>`;
+                const rawMain = mainContent.innerHTML;
+                const safeMain = (typeof DOMPurify !== 'undefined')
+                    ? DOMPurify.sanitize(rawMain, { ADD_ATTR: ['target', 'rel', 'aria-selected', 'role', 'data-rules-tab', 'data-i18n'] })
+                    : rawMain;
+                frame.innerHTML = `<div class="p-6 md:p-10">${safeMain}</div>`;
+
+                frame.querySelector('#btn-kz-inner')?.addEventListener('click', () => updateUI('kz'));
+                frame.querySelector('#btn-en-inner')?.addEventListener('click', () => updateUI('en'));
+                frame.querySelector('#btn-ru-inner')?.addEventListener('click', () => updateUI('ru'));
+                frame.querySelector('#btn-rules-tab-usage')?.addEventListener('click', () => WizardController.switchEULATab(frame, 'usage'));
+                frame.querySelector('#btn-rules-tab-license')?.addEventListener('click', () => WizardController.switchEULATab(frame, 'license'));
+
                 WizardController._activeRulesTab = 'usage';
                 await updateUI(state.lang || 'ru');
                 WizardController.switchEULATab(frame, 'usage');
-                // Replace lucide placeholders with SVG icons inside injected usage modal
                 try { lucide.createIcons(); } catch (e) { console.warn('lucide.createIcons failed on usage modal injection', e); }
             }
         } catch (e) {
             console.error('Failed to load EULA', e);
         }
-
-        const btn = document.getElementById('eula-confirm-btn');
-        const btnText = document.getElementById('eula-btn-text');
-
-        WizardController._eulaTimer = setInterval(() => {
-            if (!btn || !btn.isConnected) {
-                clearInterval(WizardController._eulaTimer);
-                WizardController._eulaTimer = null;
-                return;
-            }
-            const curT = WizardController._eulaActiveStrings || state.translations || {};
-            WizardController._eulaSeconds--;
-            if (WizardController._eulaSeconds > 0) {
-                if (btnText) btnText.textContent = `${curT.eula_wait_prefix || 'Please wait'}... (${WizardController._eulaSeconds})`;
-            } else {
-                clearInterval(WizardController._eulaTimer);
-                WizardController._eulaTimer = null;
-                btn.disabled = false;
-                btn.classList.remove('bg-gray-300', 'dark:bg-slate-800', 'text-gray-500', 'cursor-not-allowed');
-                btn.classList.add('bg-aru-500', 'hover:bg-aru-600', 'text-white', 'shadow-lg', 'shadow-aru-500/30');
-                if (btnText) btnText.textContent = curT.eula_confirm_btn || 'Continue';
-                btn.onclick = () => {
-                    DB.saveSetting('rules', '1');
-                    modalContainer.innerHTML = '';
-                    WizardController.app.startSession(true);
-                };
-            }
-        }, 1000);
     },
 
     updateEULALang: async (container, forceLang) => {
@@ -268,6 +258,8 @@ export const WizardController = {
             DB.saveSetting('custom_key', '', false);
             DB.saveSetting('custom_model', '', false);
             DB.saveSetting('custom_url', '', false);
+            DB.saveSetting('token_limit', '32768', false);
+            DB.saveSetting('max_output_tokens', '8192', false);
 
             DB.saveSetting('remote_sync_mode', 'auto', false);
             DB.saveSetting('remote_conflict', 'ask', false);
@@ -837,7 +829,7 @@ export const WizardController = {
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_custom_url || 'Base URL'}</label>
-                            <input type="text" id="wiz-custom-url" value="${esc(data.custom_url || '')}" placeholder="http://localhost:1234/v1/chat/completions" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="text" id="wiz-custom-url" value="${esc(data.custom_url || '')}" placeholder="http://localhost:11434/v1" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_custom_model || 'Model Name'}</label>
@@ -1101,6 +1093,8 @@ export const WizardController = {
             DB.saveSetting('custom_key', d.custom_key);
             DB.saveSetting('custom_model', d.custom_model);
             DB.saveSetting('custom_url', d.custom_url);
+            DB.saveSetting('token_limit', d.ai_type === 'custom' ? '8192' : '32768');
+            DB.saveSetting('max_output_tokens', d.ai_type === 'custom' ? '2048' : '8192');
 
             // Remote sync defaults (editable later in Settings → Storage)
             DB.saveSetting('remote_sync_mode', 'auto', false);

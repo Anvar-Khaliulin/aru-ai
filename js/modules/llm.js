@@ -1,9 +1,11 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
 Large Language Model client facilitating API communications with Gemini, OpenRouter, and custom endpoints.
+Supports URL normalization, header authentication, SSE streaming, token telemetry, and truncation detection.
 ---chat.aru-lab.space---PWA---
 */
 import { Network } from './network.js';
+import { TokenUtils, MIN_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS, MIN_CONTEXT_TOKENS, MAX_CONTEXT_TOKENS } from './tokenUtils.js';
 
 // Long local generations are legitimate; the Stop button covers the rest.
 const LLM_TIMEOUT_MS = 180000;
@@ -16,8 +18,57 @@ export class LLMClient {
         this.modelName = 'gemini-2.5-flash';
         this.systemInstruction = '';
         this.maxOutputTokens = 8192;
+        this.contextLimit = 32768;
+        this.passNumCtx = false;
         this.temperature = 0.9;
         this.ageMode = 'adult'; // 'child', 'teen', 'adult' — set from updateSystemPrompt
+        this.lastResult = null;
+    }
+
+    static _clampOutputTokens(n) {
+        const val = parseInt(n, 10);
+        if (!Number.isFinite(val) || val <= 0) return 8192;
+        return Math.max(MIN_OUTPUT_TOKENS, Math.min(MAX_OUTPUT_TOKENS, val));
+    }
+
+    static normalizeOpenAIUrl(rawUrl, llmType = 'custom') {
+        let raw = String(rawUrl || '').trim();
+        if (!raw) {
+            return llmType === 'openrouter' ? 'https://openrouter.ai/api/v1/chat/completions' : '';
+        }
+        if (!/^https?:\/\//i.test(raw)) {
+            const isLocal = /^(localhost(\.|:|$)|127\.|0\.0\.0\.0|::1|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|[^.\/:]+)/i.test(raw);
+            raw = (isLocal ? 'http://' : 'https://') + raw;
+        }
+        try {
+            const u = new URL(raw);
+            const path = u.pathname.replace(/\/+$/, '');
+            if (path.endsWith('/chat/completions')) {
+                u.pathname = path;
+            } else if (path.endsWith('/v1') || path.endsWith('/api/v1')) {
+                u.pathname = `${path}/chat/completions`;
+            } else if (!path) {
+                u.pathname = '/v1/chat/completions';
+            }
+            return u.toString();
+        } catch (_) {
+            const clean = raw.replace(/\/+$/, '');
+            if (clean.endsWith('/chat/completions')) return clean;
+            if (clean.endsWith('/v1') || clean.endsWith('/api/v1')) return `${clean}/chat/completions`;
+            return `${clean}/v1/chat/completions`;
+        }
+    }
+
+    static resolveModelsEndpoint(rawUrl, llmType = 'custom') {
+        if (llmType === 'gemini') {
+            return 'https://generativelanguage.googleapis.com/v1beta/models';
+        }
+        if (llmType === 'openrouter') {
+            return 'https://openrouter.ai/api/v1/models';
+        }
+        const chatUrl = LLMClient.normalizeOpenAIUrl(rawUrl, llmType);
+        if (!chatUrl) return '';
+        return chatUrl.replace(/\/chat\/completions$/i, '/models');
     }
 
     setLLMConfig(config) {
@@ -25,7 +76,12 @@ export class LLMClient {
         this.apiKey = config.apiKey || '';
         this.baseUrl = config.baseUrl || '';
         this.modelName = config.modelName || (this.llmType === 'gemini' ? 'gemini-2.5-flash' : '');
-        this.maxOutputTokens = parseInt(config.maxOutputTokens) || 8192;
+        this.maxOutputTokens = LLMClient._clampOutputTokens(config.maxOutputTokens);
+        const ctxVal = parseInt(config.tokenLimit ?? config.contextLimit, 10);
+        this.contextLimit = Number.isFinite(ctxVal) && ctxVal > 0
+            ? Math.max(MIN_CONTEXT_TOKENS, Math.min(MAX_CONTEXT_TOKENS, ctxVal))
+            : (this.llmType === 'custom' ? 8192 : 32768);
+        this.passNumCtx = config.passNumCtx === true || config.passNumCtx === 'true';
         const parsedTemp = parseFloat(config.aiTemp);
         this.temperature = Number.isFinite(parsedTemp) ? parsedTemp : 0.9;
     }
@@ -34,7 +90,7 @@ export class LLMClient {
         const parsedTemp = parseFloat(t);
         this.temperature = Number.isFinite(parsedTemp) ? parsedTemp : 0.9;
     }
-    setMaxTokens(n) { this.maxOutputTokens = parseInt(n) || 8192; }
+    setMaxTokens(n) { this.maxOutputTokens = LLMClient._clampOutputTokens(n); }
     setApiKey(key) { this.apiKey = key; }
     setBaseUrl(url) { this.baseUrl = url; }
     setModelName(name) { this.modelName = name; }
@@ -50,7 +106,78 @@ export class LLMClient {
         return this.temperature;
     }
 
+    _estimatePromptTokens(sysInstr, history, currentMessage) {
+        let total = TokenUtils.estimateTokens(sysInstr) + TokenUtils.estimateTokens(currentMessage);
+        for (const msg of history || []) {
+            total += TokenUtils.estimateTokens(msg.content) + 4;
+        }
+        return total;
+    }
+
+    _recordResult({ provider, model, estimatedPromptTokens, usage, finishReason, onMeta }) {
+        const promptTokens = Number(usage?.promptTokenCount ?? usage?.prompt_tokens ?? 0) || 0;
+        const completionTokens = Number(usage?.candidatesTokenCount ?? usage?.completion_tokens ?? 0) || 0;
+        const totalTokens = Number(usage?.totalTokenCount ?? usage?.total_tokens ?? (promptTokens + completionTokens)) || 0;
+        const reason = String(finishReason || '');
+        const truncated = reason === 'MAX_TOKENS' || reason === 'length';
+
+        this.lastResult = {
+            provider,
+            model,
+            finishReason: reason,
+            truncated,
+            usage: { promptTokens, completionTokens, totalTokens }
+        };
+
+        if (promptTokens > 0 || completionTokens > 0) {
+            TokenUtils.recordApiUsage({
+                provider,
+                model,
+                estimatedPromptTokens,
+                promptTokens,
+                completionTokens,
+                totalTokens,
+                finishReason: reason
+            });
+        }
+        if (typeof onMeta === 'function') {
+            try { onMeta(this.lastResult); } catch (_) {}
+        }
+    }
+
+    async _readSSEStream(response, onEvent) {
+        if (!response.body || typeof response.body.getReader !== 'function') {
+            throw new Error('Streaming body unavailable');
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line || line.startsWith(':')) continue;
+                if (line.startsWith('data:')) {
+                    const dataStr = line.slice(5).trim();
+                    if (!dataStr) continue;
+                    onEvent(dataStr);
+                }
+            }
+        }
+        if (buffer.trim().startsWith('data:')) {
+            const tail = buffer.trim().slice(5).trim();
+            if (tail) onEvent(tail);
+        }
+    }
+
     async sendMessage(history, currentMessage, options = {}) {
+        this.lastResult = null;
         if (this.llmType === 'gemini') {
             return this.sendGemini(history, currentMessage, options);
         } else {
@@ -68,7 +195,11 @@ export class LLMClient {
         const sysInstr = options.systemInstruction !== undefined ? options.systemInstruction : this.systemInstruction;
         const ageMode = options.ageMode || this.ageMode;
         const model = this.modelName || 'gemini-2.5-flash';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${this.apiKey}`;
+        const wantStream = typeof options.onStream === 'function';
+        const safeModel = encodeURIComponent(model);
+        const url = wantStream
+            ? `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:streamGenerateContent?alt=sse`
+            : `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent`;
 
         const contents = [];
         const pushGeminiTurn = (role, text) => {
@@ -83,7 +214,8 @@ export class LLMClient {
         history.forEach(msg => pushGeminiTurn(msg.role === 'user' ? 'user' : 'model', msg.content));
         pushGeminiTurn('user', currentMessage);
 
-        console.log(`Gemini Request: ${contents.length} blocks in payload`);
+        const estimatedPromptTokens = this._estimatePromptTokens(sysInstr, history, currentMessage);
+        console.log(`Gemini Request: ${contents.length} blocks in payload (~${estimatedPromptTokens} est. tokens, stream=${wantStream})`);
 
         const payload = {
             contents,
@@ -109,7 +241,10 @@ export class LLMClient {
 
         const res = await Network.fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': this.apiKey
+            },
             body: JSON.stringify(payload),
             signal: options.signal,
             timeoutMs: LLM_TIMEOUT_MS
@@ -124,8 +259,55 @@ export class LLMClient {
             throw new Error(errMsg || 'Gemini error');
         }
 
-        const data = await res.json();
+        const ctype = (res.headers.get('content-type') || '').toLowerCase();
+        if (wantStream && ctype.includes('text/event-stream') && res.body) {
+            let fullText = '';
+            let usage = null;
+            let finishReason = '';
+            let safetyBlocked = false;
 
+            await this._readSSEStream(res, (dataStr) => {
+                if (dataStr === '[DONE]') return;
+                let chunk;
+                try { chunk = JSON.parse(dataStr); } catch (_) { return; }
+                if (chunk.error) throw new Error(chunk.error.message || 'Gemini stream error');
+                if (chunk.usageMetadata) usage = chunk.usageMetadata;
+
+                const candidate = chunk.candidates && chunk.candidates[0];
+                if (candidate?.finishReason) finishReason = candidate.finishReason;
+                if (ageMode === 'child' && ((chunk.promptFeedback && chunk.promptFeedback.blockReason) || candidate?.finishReason === 'SAFETY')) {
+                    safetyBlocked = true;
+                }
+                const parts = candidate && candidate.content && Array.isArray(candidate.content.parts)
+                    ? candidate.content.parts
+                    : [];
+                const delta = parts
+                    .filter(p => p && !p.thought && typeof p.text === 'string')
+                    .map(p => p.text)
+                    .join('');
+                if (delta) {
+                    fullText += delta;
+                    options.onStream(fullText, delta);
+                }
+            });
+
+            this._recordResult({
+                provider: 'gemini',
+                model,
+                estimatedPromptTokens,
+                usage,
+                finishReason,
+                onMeta: options.onMeta
+            });
+
+            if (!fullText) {
+                if (safetyBlocked) return null;
+                throw new Error('Invalid response from LLM (empty stream)');
+            }
+            return fullText;
+        }
+
+        const data = await res.json();
         const candidate = data.candidates && data.candidates[0];
         const parts = candidate && candidate.content && Array.isArray(candidate.content.parts)
             ? candidate.content.parts
@@ -135,8 +317,16 @@ export class LLMClient {
             .map(p => p.text)
             .join('');
 
+        this._recordResult({
+            provider: 'gemini',
+            model,
+            estimatedPromptTokens,
+            usage: data.usageMetadata,
+            finishReason: candidate?.finishReason,
+            onMeta: options.onMeta
+        });
+
         if (!text) {
-            // Gemini blocked the prompt/response on safety grounds — handled upstream as a soft refusal
             if (ageMode === 'child' && ((data.promptFeedback && data.promptFeedback.blockReason) || candidate?.finishReason === 'SAFETY')) {
                 console.warn('Gemini safety block:', data.promptFeedback?.blockReason || candidate?.finishReason);
                 return null;
@@ -154,7 +344,7 @@ export class LLMClient {
             err.code = 'MISSING_API_KEY';
             throw err;
         }
-        const url = this.baseUrl || (this.llmType === 'openrouter' ? 'https://openrouter.ai/api/v1/chat/completions' : '');
+        const url = LLMClient.normalizeOpenAIUrl(this.baseUrl, this.llmType);
         if (!url) {
             const err = new Error('LLM Base URL missing');
             err.code = 'MISSING_API_KEY';
@@ -164,6 +354,7 @@ export class LLMClient {
 
         const sysInstr = options.systemInstruction !== undefined ? options.systemInstruction : this.systemInstruction;
         const ageMode = options.ageMode || this.ageMode;
+        const wantStream = typeof options.onStream === 'function';
 
         const messages = [];
         if (sysInstr) {
@@ -184,7 +375,8 @@ export class LLMClient {
         });
         pushOpenAITurn('user', currentMessage);
 
-        console.log(`OpenAI/OR Request: ${messages.length} messages in payload`);
+        const estimatedPromptTokens = this._estimatePromptTokens(sysInstr, history, currentMessage);
+        console.log(`OpenAI/OR Request: ${messages.length} messages in payload (~${estimatedPromptTokens} est. tokens, stream=${wantStream})`);
 
         const payload = {
             model: this.modelName,
@@ -192,6 +384,15 @@ export class LLMClient {
             temperature: this.effectiveTemperature(ageMode),
             max_tokens: this.maxOutputTokens
         };
+        if (wantStream) {
+            payload.stream = true;
+            if (this.llmType === 'openrouter') {
+                payload.stream_options = { include_usage: true };
+            }
+        }
+        if (this.llmType === 'custom' && this.passNumCtx && this.contextLimit) {
+            payload.options = { num_ctx: this.contextLimit };
+        }
 
         const headers = { 'Content-Type': 'application/json' };
         if (this.apiKey) headers['Authorization'] = `Bearer ${this.apiKey}`;
@@ -201,23 +402,67 @@ export class LLMClient {
             headers['X-Title'] = 'Aru Ai';
         }
 
+        const netContext = this.llmType === 'openrouter' ? 'cors_safe' : 'llm_api';
         const res = await Network.fetch(url, {
             method: 'POST',
             headers: headers,
             body: JSON.stringify(payload),
             signal: options.signal,
             timeoutMs: LLM_TIMEOUT_MS
-        }, 'local_api');
+        }, netContext);
 
         if (!res.ok) {
             let errorMsg = `HTTP ${res.status}`;
             try {
                 const err = await res.json();
                 errorMsg = err.error?.message || err.message || JSON.stringify(err);
-            } catch (e) {
-                // Fallback
-            }
+            } catch (e) {}
             throw new Error(errorMsg);
+        }
+
+        const ctype = (res.headers.get('content-type') || '').toLowerCase();
+        if (wantStream && ctype.includes('text/event-stream') && res.body) {
+            let fullText = '';
+            let seenReasoning = false;
+            let usage = null;
+            let finishReason = '';
+
+            await this._readSSEStream(res, (dataStr) => {
+                if (dataStr === '[DONE]') return;
+                let chunk;
+                try { chunk = JSON.parse(dataStr); } catch (_) { return; }
+                if (chunk.error) throw new Error(chunk.error.message || JSON.stringify(chunk.error));
+                if (chunk.usage) usage = chunk.usage;
+
+                const choice = chunk.choices && chunk.choices[0];
+                if (choice?.finish_reason) finishReason = choice.finish_reason;
+                const deltaObj = choice?.delta || choice?.message || {};
+                if (deltaObj.reasoning_content || deltaObj.reasoning) seenReasoning = true;
+
+                const piece = typeof deltaObj.content === 'string' ? deltaObj.content : '';
+                if (piece) {
+                    fullText += piece;
+                    options.onStream(fullText, piece);
+                }
+            });
+
+            this._recordResult({
+                provider: this.llmType,
+                model: this.modelName,
+                estimatedPromptTokens,
+                usage,
+                finishReason,
+                onMeta: options.onMeta
+            });
+
+            if (!fullText) {
+                if (seenReasoning && finishReason === 'length') {
+                    const t = (typeof window !== 'undefined' && window.aruState?.translations) || {};
+                    throw new Error(t.err_reasoning_exhausted || 'Модель потратила весь лимит ответа на внутренние рассуждения. Увеличьте макс. длину ответа в Настройках.');
+                }
+                throw new Error('Invalid response from LLM (empty stream)');
+            }
+            return fullText;
         }
 
         const data = await res.json();
@@ -226,11 +471,33 @@ export class LLMClient {
             throw new Error(data.error.message || JSON.stringify(data.error));
         }
 
-        if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+        const choice = data.choices && data.choices[0];
+        if (!choice || !choice.message) {
             console.error("LLM Provider Response Error:", data);
             throw new Error("Invalid response from LLM (missing choices)");
         }
 
-        return data.choices[0].message.content;
+        const content = choice.message.content;
+        const finishReason = choice.finish_reason || '';
+        const hasReasoning = !!(choice.message.reasoning_content || choice.message.reasoning);
+
+        this._recordResult({
+            provider: this.llmType,
+            model: this.modelName,
+            estimatedPromptTokens,
+            usage: data.usage,
+            finishReason,
+            onMeta: options.onMeta
+        });
+
+        if (!content) {
+            if (hasReasoning && finishReason === 'length') {
+                const t = (typeof window !== 'undefined' && window.aruState?.translations) || {};
+                throw new Error(t.err_reasoning_exhausted || 'Модель потратила весь лимит ответа на внутренние рассуждения. Увеличьте макс. длину ответа в Настройках.');
+            }
+            throw new Error('Empty response from LLM');
+        }
+
+        return content;
     }
 }

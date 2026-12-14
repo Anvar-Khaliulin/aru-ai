@@ -169,7 +169,11 @@ Object.assign(window.SkillsPlugin, {
     },
 
     fmtTokens(n) {
+        if (window.TokenUtils && typeof window.TokenUtils.formatCompactTokens === 'function') {
+            return window.TokenUtils.formatCompactTokens(n);
+        }
         const v = Math.round(n || 0);
+        if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
         return v >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(v);
     },
 
@@ -1173,7 +1177,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     renderRailContext(p) {
-        const quickCtx = [16384, 32768, 65536, 131072].map(v => `
+        const quickCtx = [16384, 32768, 65536, 131072, 1048576].map(v => `
             <button type="button" class="skills-final-btn${Number(p.context_limit) === v ? ' is-final' : ''}"
                 onclick="SkillsPlugin.saveContext(${v})">${this.fmtTokens(v)}</button>`).join('');
 
@@ -1185,7 +1189,7 @@ Object.assign(window.SkillsPlugin, {
             <div id="sk-estimate">${this.renderEstimateHtml(p)}</div>
             <div class="flex flex-wrap gap-1.5">${quickCtx}</div>
             <label class="skills-modal-label" for="sk-p-ctx">${this.esc(this.getT('skills_context_limit', 'Context limit (tokens)'))}</label>
-            <input type="number" id="sk-p-ctx" class="skills-modal-input" min="1024" step="1024" value="${this.esc(p.context_limit)}"
+            <input type="number" id="sk-p-ctx" class="skills-modal-input" min="1024" max="10000000" step="1024" value="${this.esc(p.context_limit)}"
                 onchange="SkillsPlugin.saveContext(this.value)">
             <button type="button" class="skills-rail-clear" onclick="SkillsPlugin.clearThread()">
                 <i data-lucide="eraser" class="w-4 h-4"></i> ${this.esc(this.getT('skills_clear_thread', 'Clear chat'))}
@@ -1489,6 +1493,7 @@ Object.assign(window.SkillsPlugin, {
 
     _tokEstimate(text) {
         if (typeof this.estTokens === 'function') return this.estTokens(text);
+        if (window.TokenUtils) return window.TokenUtils.estimateTokens(text);
         if (!text) return 0;
         const s = String(text);
         const cyr = (s.match(/[\u0400-\u04FF]/g) || []).length;
@@ -1507,43 +1512,67 @@ Object.assign(window.SkillsPlugin, {
         const skillById = {};
         this.state.skills.forEach(s => { skillById[s.id] = s; });
 
+        const stages = typeof this.buildExecutionStages === 'function'
+            ? this.buildExecutionStages(activeSteps, skillById)
+            : activeSteps.map((st, idx) => ({ stageIndex: idx, steps: [st], isParallel: false }));
+
         const providers = new Set();
         let minSkillLimit = Infinity;
         let minSkillTitle = '';
-        activeSteps.forEach(st => {
-            const sk = skillById[st.skill_id];
-            if (sk && sk.llm_type) providers.add(sk.llm_type);
-            const rawLim = Number(sk && sk.input_limit);
-            if (sk && rawLim > 0 && rawLim < minSkillLimit) {
-                minSkillLimit = rawLim;
-                minSkillTitle = sk.title || '';
-            }
-        });
+        let minRequests = 0;
+        let maxRequests = 0;
 
         const baseTokens = this._tokEstimate(input) + this._tokEstimate(materials) + this._tokEstimate(projCtx) + 350;
-
         let totalIn = 0;
-        let carried = 0;
-        activeSteps.forEach(st => {
-            const cur = skillById[st.skill_id];
-            if (!cur) return;
-            const rawLim = Number(cur.input_limit);
-            const cap = rawLim > 0 ? Math.min(p.context_limit || 65536, rawLim) : (p.context_limit || 65536);
-            totalIn += Math.min(baseTokens + carried + this._tokEstimate(cur.system_prompt), cap);
-            carried += Number(cur.max_output) || 8192;
+        let carriedCumulative = 0;
+        let prevStageOut = 0;
+
+        stages.forEach((stage, stIdx) => {
+            let stageMaxOut = 0;
+            stage.steps.forEach(st => {
+                const cur = skillById[st.skill_id];
+                if (!cur) return;
+                if (cur.llm_type) providers.add(cur.llm_type);
+                const rawLim = Number(cur.input_limit);
+                if (rawLim > 0 && rawLim < minSkillLimit) {
+                    minSkillLimit = rawLim;
+                    minSkillTitle = cur.title || '';
+                }
+
+                minRequests += 1;
+                const revs = (stage.steps.length === 1 && (st.role === 'critic' || cur.role === 'critic') && stIdx > 0)
+                    ? Math.max(0, Math.min(3, Number(st.max_revisions) || 0))
+                    : 0;
+                maxRequests += 1 + revs * 2;
+
+                const projCap = p.context_limit || 65536;
+                const cap = rawLim > 0 ? Math.min(projCap, rawLim) : projCap;
+                const prevTok = (st.input_mode === 'prev') ? prevStageOut : carriedCumulative;
+                totalIn += Math.min(baseTokens + prevTok + this._tokEstimate(cur.system_prompt), cap);
+                stageMaxOut += Number(cur.max_output) || 8192;
+            });
+            carriedCumulative += stageMaxOut;
+            prevStageOut = stageMaxOut;
         });
 
-        const limitWarning = (minSkillLimit < Infinity && minSkillLimit < (p.context_limit || 65536) && baseTokens > minSkillLimit)
+        const projectCap = p.context_limit || 65536;
+        const bottleneckLimit = minSkillLimit < Infinity ? Math.min(projectCap, minSkillLimit) : projectCap;
+        const limitWarning = (minSkillLimit < Infinity && minSkillLimit < projectCap && baseTokens > minSkillLimit)
             ? this.getT('skills_limit_warning', 'Active skill "%s" has a lower input limit (%s tok) and may clip context.')
                 .replace('%s', minSkillTitle)
                 .replace('%s', this.fmtTokens(minSkillLimit))
             : '';
 
+        const requestsLabel = maxRequests > minRequests ? `${minRequests}-${maxRequests}` : String(minRequests);
+
         return {
             batonTokens: baseTokens,
+            effectiveLimit: bottleneckLimit,
             materialsTokens: this._tokEstimate(materials),
             inputTokens: this._tokEstimate(input),
-            requests: activeSteps.length,
+            requests: minRequests,
+            maxRequests,
+            requestsLabel,
             providers: providers.size,
             totalIn,
             minSkillLimit: minSkillLimit < Infinity ? minSkillLimit : null,
@@ -1554,16 +1583,17 @@ Object.assign(window.SkillsPlugin, {
 
     renderEstimateHtml(p) {
         const est = this.computeEstimate(p);
-        const pct = Math.min(100, Math.round(est.batonTokens / Math.max(1, p.context_limit) * 100));
-        const over = est.batonTokens > p.context_limit;
+        const effCap = Math.max(1, est.effectiveLimit || p.context_limit || 65536);
+        const pct = Math.min(100, Math.round(est.batonTokens / effCap * 100));
+        const over = est.batonTokens > effCap;
         return `
         <div class="skills-estimate">
             <div class="skills-est-bar"><span class="${over ? 'over' : ''}" style="width:${pct}%"></span></div>
             <div class="skills-est-line">
-                <span class="${over ? 'skills-est-over' : ''}">${this.fmtTokens(est.batonTokens)} / ${this.fmtTokens(p.context_limit)}</span>
+                <span class="${over ? 'skills-est-over' : ''}">${this.fmtTokens(est.batonTokens)} / ${this.fmtTokens(effCap)}</span>
                 <span class="skills-est-chips">
                     <span class="skills-chip" title="${this.esc(this.getT('skills_est_materials', 'Project materials'))}"><i data-lucide="paperclip" class="w-3 h-3"></i> ${this.fmtTokens(est.materialsTokens)}</span>
-                    <span class="skills-chip" title="${this.esc(this.getT('skills_est_requests', 'requests'))}"><i data-lucide="zap" class="w-3 h-3"></i> ${est.requests}</span>
+                    <span class="skills-chip" title="${this.esc(this.getT('skills_est_requests', 'requests'))}"><i data-lucide="zap" class="w-3 h-3"></i> ${this.esc(est.requestsLabel)}</span>
                     <span class="skills-chip" title="${this.esc(this.getT('skills_est_providers', 'providers'))}"><i data-lucide="server" class="w-3 h-3"></i> ${est.providers}</span>
                 </span>
             </div>
@@ -1579,9 +1609,10 @@ Object.assign(window.SkillsPlugin, {
         const mini = document.getElementById('skills-composer-estimate');
         if (mini) {
             const est = this.computeEstimate(p);
-            const over = est.batonTokens > p.context_limit || !!est.limitWarning;
+            const effCap = est.effectiveLimit || p.context_limit || 65536;
+            const over = est.batonTokens > effCap || !!est.limitWarning;
             mini.innerHTML = `
-                <span class="skills-chip" title="${this.esc(this.getT('skills_est_requests', 'requests'))}"><i data-lucide="workflow" class="w-3 h-3"></i> ${est.requests}</span>
+                <span class="skills-chip" title="${this.esc(this.getT('skills_est_requests', 'requests'))}"><i data-lucide="workflow" class="w-3 h-3"></i> ${this.esc(est.requestsLabel)}</span>
                 <span class="skills-chip${over ? ' over' : ''}" title="${this.esc(this.getT('skills_est_tokens_in', 'input tokens'))}"><i data-lucide="arrow-down-to-line" class="w-3 h-3"></i> ~${this.fmtTokens(est.totalIn)}</span>`;
         }
         if (window.lucide) lucide.createIcons();

@@ -22,6 +22,7 @@
     <meta name="twitter:title" content="Aru AI туралы">
     <meta name="twitter:description" content="Дашборды, жұмыс үстелі виджеттері, жадысы, артефакттар құралдары, тапсырмалар менеджері және PWA режимі бар жергілікті AI-көмекші.">
     <meta name="twitter:image" content="https://chat.aru-lab.space/media/int/web-app-manifest-512x512.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="application/ld+json">
         {
@@ -44,12 +45,28 @@
             theme: {
                 extend: {
                     colors: {
+                        aru: {
+                            50: '#fff7ed',
+                            100: '#ffedd5',
+                            200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
+                            500: '#f97316',
+                            600: '#ea580c',
+                            700: '#c2410c',
+                            800: '#9a3412',
+                            900: '#7c2d12',
+                        },
                         orange: {
                             50: '#fff7ed',
                             100: '#ffedd5',
                             200: '#fed7aa',
+                            300: '#fdba74',
+                            400: '#fb923c',
                             500: '#f97316',
                             600: '#ea580c',
+                            700: '#c2410c',
+                            800: '#9a3412',
                             900: '#7c2d12',
                         }
                     },
@@ -60,356 +77,445 @@
             }
         }
     </script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
     <style>
         html { scroll-behavior: smooth; }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        @media (prefers-color-scheme: dark) { ::-webkit-scrollbar-thumb { background: #374151; } }
-        ::-webkit-scrollbar-thumb:hover { background: #f97316; }
+        ::-webkit-scrollbar-thumb { background: #c7c7cc; border-radius: 999px; }
+        .dark ::-webkit-scrollbar-thumb { background: #45454b; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 dark:bg-gray-950 dark:text-gray-200 font-sans antialiased selection:bg-orange-200 selection:text-orange-900">
+<body class="bg-[#f2f2f4] text-[#1c1c1e] dark:bg-[#131315] dark:text-[#f5f5f7] font-sans antialiased selection:bg-orange-200 selection:text-orange-950 dark:selection:bg-orange-900 dark:selection:text-orange-50">
 
-    <div class="not-prose bg-orange-500 text-white shadow-md rounded-2xl md:rounded-none">
-        <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-col sm:flex-row justify-center items-center gap-2 sm:gap-6 text-sm font-medium">
-            <div class="flex items-center gap-2">
-                <i data-lucide="heart" class="w-4 h-4 fill-white animate-pulse"></i>
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-8 space-y-6">
+
+        <div class="not-prose bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-2xl px-4 py-3 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3 text-sm font-medium text-[#1c1c1e] dark:text-[#f5f5f7]">
+                <div class="w-8 h-8 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                    <i data-lucide="heart" class="w-4 h-4 fill-current"></i>
+                </div>
                 <span>Aru Ai - тегін жоба.</span>
             </div>
-            <a href="#support" class="bg-white/20 hover:bg-white/30 text-white no-underline transition-colors px-4 py-1 rounded-full whitespace-nowrap backdrop-blur-sm flex items-center gap-2">
+            <a href="#support" class="inline-flex items-center gap-2 bg-[#f97316] hover:bg-[#ea580c] text-white text-xs sm:text-sm font-semibold no-underline px-4 py-2 rounded-xl transition-colors whitespace-nowrap">
                 Жобаны қолдау <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </a>
         </div>
+
+        <main class="space-y-6">
+
+            <header class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden shadow-sm">
+                <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full bg-orange-500/[0.07] dark:bg-orange-500/[0.12] blur-3xl"></div>
+                <div class="relative z-10 max-w-2xl mx-auto space-y-4">
+                    <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-[#fff3e8] dark:bg-[#2a1a10] border border-orange-200/70 dark:border-orange-500/20 p-2 flex items-center justify-center shadow-sm">
+                        <img src="../media/int/aru.png" alt="Aru AI" class="w-full h-full object-contain">
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">
+                        Aru Ai <span class="text-[#f97316]">жобасы</span>
+                    </h1>
+                    <p class="text-lg sm:text-xl text-[#1c1c1e]/90 dark:text-[#f5f5f7]/90 max-w-2xl mx-auto leading-relaxed">
+                        <strong class="font-semibold text-[#1c1c1e] dark:text-[#f5f5f7]">Aru</strong> (қаз.: <span class="italic">сұлулық, әсемдік</span>) - бұл "жасанды сана"* бар жеке ЖИ-серігі.
+                    </p>
+                    <p class="text-sm sm:text-base text-[#6e6e73] dark:text-[#a1a1a8] max-w-2xl mx-auto leading-relaxed mt-3">
+                        Құрылғыңызда өмір сүретін, сізбен бірге өсетін және өзіндік мінезі бар сандық тұлға ретінде жасалған.
+                    </p>
+                </div>
+            </header>
+
+            <section class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                        <i data-lucide="leaf" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Aru философиясы</h2>
+                </div>
+                <div class="space-y-4 text-[15px] leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]">
+                    <p>Aru философиясы параноя немесе барлығынан жасырыну туралы емес. Бұл - <strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">сенім, бақылау, жеке таңдау және жауапкершілік</strong>. Қандай модельдерді қосу, қай іздеу жүйесін пайдалану және қай режимді таңдау - бәрі сізге байланысты.</p>
+                    <div class="bg-[#fff8f1] dark:bg-[#241811] border border-orange-200/80 dark:border-orange-500/25 rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                        <div class="w-8 h-8 rounded-lg bg-[#f97316]/15 text-[#f97316] flex items-center justify-center shrink-0 mt-0.5">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        </div>
+                        <div class="space-y-1.5">
+                            <p class="font-semibold text-[#9a3412] dark:text-orange-200">
+                                Деректер жиналмайды. Телеметрия мен мінез-құлық талдауы жоқ.
+                            </p>
+                            <p class="text-sm leading-relaxed text-[#9a3412]/85 dark:text-orange-200/80">
+                                Aru-ның өз серверлері жоқ, сондықтан ақпаратты сақтау немесе өңдеу үшін ешқайда жібермейді. Aru үйдегі компьютерде немесе $1 хостингте жұмыс істей алатындай жасалған.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <div class="pt-2 text-center space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Aru қалай жұмыс істейді?</h2>
+                    <p class="text-sm sm:text-base text-[#6e6e73] dark:text-[#a1a1a8] max-w-2xl mx-auto">Жоба үш тәуелсіз модульге негізделген, олар бірге тірі сөйлесудің әсерін жасайды.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-6 shadow-sm transition-colors flex flex-col">
+                        <div class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4 shrink-0">
+                            <i data-lucide="cpu" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold mb-2 text-[#1c1c1e] dark:text-[#f5f5f7]">1. LLM модулі</h3>
+                        <p class="text-[#6e6e73] dark:text-[#a1a1a8] text-sm leading-relaxed">Бұл Aru-ның интеллектуалдық өзегі. Қандай модельді қосу - сіздің таңдауыңыз: Gemini, OpenRouter немесе жергілікті Ollama. Aru әңгіме контекстін жоғалтпай миын ауыстыра алады.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-6 shadow-sm transition-colors flex flex-col">
+                        <div class="w-11 h-11 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-4 shrink-0">
+                            <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold mb-2 text-[#1c1c1e] dark:text-[#f5f5f7]">2. Семантика</h3>
+                        <p class="text-[#6e6e73] dark:text-[#a1a1a8] text-sm leading-relaxed">Триггерлер арқылы әр хабарламаны талдайды. Қолданушы туралы фактілерді (аллергиялар, әдеттер) сақтайды және командаларды тез түсінеді, токендерді үнемдейді.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-6 shadow-sm transition-colors flex flex-col">
+                        <div class="w-11 h-11 rounded-xl bg-orange-500/10 text-[#f97316] dark:text-orange-400 flex items-center justify-center mb-4 shrink-0">
+                            <i data-lucide="smile" class="w-5 h-5"></i>
+                        </div>
+                        <h3 class="text-lg font-bold mb-2 text-[#1c1c1e] dark:text-[#f5f5f7]">3. Эвристика</h3>
+                        <p class="text-[#6e6e73] dark:text-[#a1a1a8] text-sm leading-relaxed">Көңіл-күйге жауапты. Aru-ның реакциясы оған қалай қарайтыныңызға байланысты: сыпайылық шабыттандырады, дөрекілік жауаптарды қысқартады. Сезімдер тірі стикерлер арқылы көрсетіледі**.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Қауіпсіздік және жеке өмір</h2>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center justify-center shrink-0">
+                                <i data-lucide="database" class="w-4 h-4"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Жергілікті сақтау</h4>
+                                <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Барлық деректер құрылғыңыздағы жергілікті SQLite дерекқорында сақталады және Aru серверлеріне ешқашан түспейді***. Бұлтқа тек өзіңіз Google Drive немесе WebDAV қоссаңыз ғана барады.</p>
+                            </div>
+                        </div>
+                        <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center justify-center shrink-0">
+                                <i data-lucide="lock" class="w-4 h-4"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Құпия сөз арқылы қолжетімділік</h4>
+                                <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Мастер-құпия сөз PBKDF2 хэші түрінде сақталады және интерфейс пен баптауларға кіруді қорғайды. Жергілікті SQLite файлының өзі жылдамдық пен деректерге еркін қол жеткізу үшін шифрланбаған күйде қалады.</p>
+                            </div>
+                        </div>
+                        <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 sm:p-5 flex gap-3.5 items-start">
+                            <div class="w-9 h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] text-[#1c1c1e] dark:text-[#f5f5f7] flex items-center justify-center shrink-0">
+                                <i data-lucide="key-round" class="w-4 h-4"></i>
+                            </div>
+                            <div class="space-y-1">
+                                <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Бұлт сіздің бақылауда</h4>
+                                <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Синхрондау тек қолмен және тек өз Google Drive-ыңызға (өз Client ID арқылы) немесе WebDAV серверіне қосылады. База көшірмелері құрылғыда end-to-end AES-GCM арқылы шифрланып, үш жақты біріктірумен (Sync v2) алмасады, ал жергілікті кілттер мастер-құпия сөзбен (PBKDF2 + AES-GCM) шифрланады және база файлында сақталмайды.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-5 bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-5 flex flex-col justify-between space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                            </div>
+                            <h4 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Отбасылық режимдер</h4>
+                        </div>
+                        <ul class="space-y-3">
+                            <li class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-xl p-3.5 flex gap-3 items-start">
+                                <div class="w-2.5 h-2.5 mt-1.5 rounded-full bg-emerald-500 shrink-0"></div>
+                                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]"><strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Балаларға арналған:</strong> Дана тәрбиеші. Жергілікті детерминирленген сүзгі мен модель нұсқаулары қауіпті тақырыптарды бұғаттайды, үй тапсырмасының дайын шешімін бермейді және Fit &amp; Care мен Aru Skills плагиндерін өшіреді.</p>
+                            </li>
+                            <li class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-xl p-3.5 flex gap-3 items-start">
+                                <div class="w-2.5 h-2.5 mt-1.5 rounded-full bg-amber-500 shrink-0"></div>
+                                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]"><strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Жасөспірім:</strong> Көбірек еркіндік, бірақ қауіпті тақырыптар шектелген күйде қалады; Fit &amp; Care интимдік күнделіксіз және зиянды калория тапшылығынан қорғаумен қолжетімді.</p>
+                            </li>
+                            <li class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-xl p-3.5 flex gap-3 items-start">
+                                <div class="w-2.5 h-2.5 mt-1.5 rounded-full bg-rose-500 shrink-0"></div>
+                                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]"><strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Ересек:</strong> Aru Skills пен Fit &amp; Care-дегі жабық бөлімді қоса толық қолжетімділік; шектеулер тек таңдалған тілдік модельге байланысты.</p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <div class="pt-2">
+                    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1c1c1e] dark:text-[#f5f5f7]">Мүмкіндіктер және артефактілер</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="ghost" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Жеке чат</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Aru сіз туралы жаңа ақпараттарды сақтамайды және есте сақтамайды. Тек бұрын сақталған фактілер қолданылады. Жаңа деректер оқуға арналған режимде өңделеді.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="folder-heart" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Чаттарды ұйымдастыру</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Папкалар, жұлдызшамен белгіленген таңдаулылар және сүйреп реттеу: папкалар әрқашан жоғарыда, содан кейін таңдаулылар, соңында қалғандары. Чат ішінде хабарламаларға бекітілген бөлімдер мен тараулар ұзақ диалогтарды шарлауды жеңілдетеді.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-orange-500/10 text-[#f97316] dark:text-orange-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="layout-panel-left" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Вкладкалар мен Холст</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Десктопта да, мобильдіде де көптапсырмашылық. Әртүрлі чаттар, құжат холсттары, канбан тақталары - бәрі жеке вкладкаларда қатар жұмыс істейді.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Тапсырмалар менеджері</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Trello стиліндегі канбан-тақта және тізім режимі: басымдықтар, тегтер, прогресі бар ішкі тапсырмалар, 1 рет басып аяқтау, жылдам қосу, сүзгілер, жоба түстері, Markdown/JSON экспорты мен JSON импорты, ИИ жоспарлаушы - бәрі чатпен және дашбордпен синхрондалады.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="library" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Артефакттар кітапханасы</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Интерактивті ойындар, қосымшалар мен құжаттар (HTML/PDF) жасап сақтаңыз. Кіріктірілген оқшау қойма (sandbox storage) ойын мен қосымша прогресін жергілікті SQLite базасында сақтап, құрылғылар арасында синхрондайды.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Дашборд</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Ауа райы (Open-Meteo), тапсырмалар мен жаттығулар күнтізбесі, тапсырма фокусы, Fit &amp; Care түйіндемесі және RSS жаңалықтары бар бапталатын басты экран. Іске қосуда, бос қойындыларда, тақырыпшадағы батырмамен және жұмыс үстелінде 2 бағанды виджет тақтасы түрінде көрсетіледі.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="sparkles" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Чат виджеттері</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Артефакт карточкалары, 1 рет басып орындауға болатын тапсырмалар тақтасы, ауа райы және RSS жаңалықтары тікелей диалог ішінде интерактивті виджет түрінде шығады.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="blocks" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Aru Skills</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Көп сатылы ИИ сценарийлер студиясы: реттік эстафета, параллель тармақтар (Parallel Council), сыншымен авто-қайта тексеру циклі, адам түзету нүктелері, сәтсіз кезеңнен қайта қосу, веб-сілтемелерді оқу, дайын пресеттер және әр қадамға модель таңдау. Тек ересек режимде.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Aru Fit &amp; Care</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Денсаулық, тамақтану және жаттығулардың жеке журналы: Миффлин-Сент-Джор және Кэтч-МакАрдл есептері, жүктеме талдауы (көлем, e1RM, MET, sRPE/ACWR), үзіліске төзімді цикл күнтізбесі, дәрі кестесі және кез келген чаттан жазу. Медициналық құрал емес.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="search" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Интернет іздеу</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Tavily қолдауы (айына 1000 тегін сұрау) немесе ашық SearXNG - оны өз желіңізге орналастыруға болады.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-zinc-500/10 text-zinc-700 dark:text-zinc-300 flex items-center justify-center shrink-0">
+                                <i data-lucide="smartphone" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">PWA қосымша</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Нативті қосымша сияқты орнатылады (Progressive Web App). Қайта орнатуды қажет етпейтін таза интерфейс және жаңартулар.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="monitor" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Жұмыс үстелі режимі</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Толыққанды жұмыс кеңістігі: терезелер, тапсырмалар тақтасы, жазбалар және macOS стиліндегі 2 бағанды виджеттер панелі (сол жақта ауа райы мен жаңалықтар, оң жақта күнтізбе, тапсырмалар мен денсаулық), ол белсенді терезенің артында бәсеңдейді.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="qr-code" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Құрылғылар арасында тасымалдау</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Чаттарды, баптауларды, артефакттарды және тапсырмаларды WebRTC арқылы құрылғылар арасында тікелей тасымалдау. QR арқылы жұптау, деректерді таңдау және merge не overwrite режимдері бар.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="cloud" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Бұлт: Drive және WebDAV</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">End-to-end AES-GCM шифрлауы мен үш жақты біріктіруі (Sync v2) бар бұлттық синхрондау - өз Google Drive немесе WebDAV серверіңіз (Nextcloud, ownCloud, Synology) арқылы автоматты және қолмен жұмыс істейді.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="fingerprint" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Биометрия арқылы кіру</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Құпия сөзді қайта терудің орнына Touch ID, Face ID немесе саусақ ізін оқу (WebAuthn). Биометрия тек өз құрылғыңызда жұмыс істейді және кез келген уақытта өшіріледі, ал мастер-құпия сөз деректердің негізгі кілті болып қалады.</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 rounded-2xl p-5 shadow-sm transition-colors md:col-span-2 lg:col-span-3">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-9 h-9 rounded-xl bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0">
+                                <i data-lucide="settings-2" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="font-semibold text-[15px] text-[#1c1c1e] dark:text-[#f5f5f7]">Икемді баптаулар және Желілік мүмкіндіктер</h3>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">
+                            LLM, температура, токендер шегін таңдау, сіз туралы сақталған фактілерді басқару. Прокси баптауы (CORS айналып өту). Aru жергілікті желіге қосыла алады: Ollama немесе LMStudio бар қуатты серверді HTTPS/SSLсіз қосыңыз. Дашборд виджеттерін, RSS пен стикерлерді баптаңыз.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-7 shadow-sm space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                        <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                    </div>
+                    <h4 class="font-bold text-base sm:text-lg text-[#1c1c1e] dark:text-[#f5f5f7]">Дисклеймер және Шарттар</h4>
+                </div>
+                <p class="text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]">
+                    Қазіргі кезеңде Aru Ai ерте қолжетімділікте (ашық бета). Барлық функциялар жұмыс істейді, бірақ қателер болуы мүмкін. Бастапқы код <a href="../LICENSE" target="_blank" rel="noopener" class="text-[#ea580c] dark:text-orange-400 underline underline-offset-2 font-medium">GNU GPL v3</a> лицензиясы бойынша ашық, ал «Aru AI», «Aru-Lab» атаулары мен «Ару түлкісі» маскотының визуалды материалдары <strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Aru-Lab</strong> меншігі болып табылады. <strong class="text-[#1c1c1e] dark:text-[#f5f5f7]">Fit &amp; Care</strong> плагині тек өзін-өзі бақылауға арналған және медициналық бұйым немесе контрацепция әдісі емес. Деректерді сақтау, сыртқы сервистер және қауіпсіздік туралы толық ақпаратты <a href="../rules.html" target="_blank" rel="noopener" class="text-[#ea580c] dark:text-orange-400 underline underline-offset-2 font-medium">Пайдалану туралы ақпарат</a> бөлімінен қараңыз.
+                </p>
+                <div class="bg-[#f4f4f6] dark:bg-[#232326] rounded-2xl p-4 text-sm leading-relaxed text-[#4a4a4f] dark:text-[#c7c7cc]">
+                    <strong class="text-[#ea580c] dark:text-orange-400">iOS және iPadOS ерекшеліктері:</strong> Aru iPhone мен iPad-та жұмыс істейді - дерекқорды браузер кэшінде сақтауға (PWA-ны «Басты экранға» қосу ұсынылады) немесе Google Drive пен WebDAV арқылы синхрондауға болады. Apple Safari шектеулері себепті дискідегі жергілікті файлға тікелей автосақтау қолжетімсіз, ал HTTPS-нұсқадан үйдегі Ollama/LM Studio серверіне қосылу үшін серверде HTTPS (мысалы, Tailscale не кері прокси арқылы) немесе Aru-ды жергілікті желіде іске қосу қажет.
+                </div>
+                <div class="h-px bg-[#e9e9ec] dark:bg-[#2b2b2f]"></div>
+                <div class="text-xs text-[#6e6e73] dark:text-[#a1a1a8] space-y-1">
+                    <p>* Арнайы модульдер арқылы сана мен көңіл-күйді имитациялау.</p>
+                    <p>** Стикерлер барлық мүмкін эмоцияларды көрсетпейді, оларды баптаулардан өшіруге болады.</p>
+                    <p>*** Хабарламалар тек сұрау кезінде модельге жіберіледі. Тегін модельдер анонимді деректерді оқыту үшін пайдалана алады.</p>
+                </div>
+            </section>
+
+        </main>
+
+        <footer id="support" class="not-prose bg-white dark:bg-[#1c1c1e] border border-[#e9e9ec] dark:border-[#2b2b2f] rounded-3xl p-6 sm:p-10 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-10">
+                <div class="space-y-5">
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-[#fff3e8] dark:bg-[#2a1a10] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="flame" class="w-5 h-5"></i>
+                            </div>
+                            <h2 class="text-2xl font-bold text-[#1c1c1e] dark:text-[#f5f5f7]">Жобаны қолдау</h2>
+                        </div>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Aru Ai коммерциялық емес, тегін және ашық жоба. Дамуға қолдау көрсетіңіз - онда жаңартулар мен жаңа модульдер тезірек шығады!</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <a href="https://ko-fi.com/aru_ai" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-[#f4f4f6] hover:bg-[#fff3e8] dark:bg-[#232326] dark:hover:bg-[#2a1a10] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 text-[#1c1c1e] dark:text-[#f5f5f7] no-underline transition-colors group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                                    <i data-lucide="coffee" class="w-5 h-5"></i>
+                                </div>
+                                <span class="font-semibold text-[#1c1c1e] dark:text-[#f5f5f7]">Ko-fi (Карталар)</span>
+                            </div>
+                            <i data-lucide="external-link" class="w-4 h-4 text-[#6e6e73] group-hover:text-[#f97316] transition-colors"></i>
+                        </a>
+
+                        <a href="https://paypal.me/sudoibot" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 rounded-2xl bg-[#f4f4f6] hover:bg-[#fff3e8] dark:bg-[#232326] dark:hover:bg-[#2a1a10] border border-[#e9e9ec] dark:border-[#2b2b2f] hover:border-orange-300 dark:hover:border-orange-500/40 text-[#1c1c1e] dark:text-[#f5f5f7] no-underline transition-colors group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                                </div>
+                                <span class="font-semibold text-[#1c1c1e] dark:text-[#f5f5f7]">PayPal</span>
+                            </div>
+                            <i data-lucide="external-link" class="w-4 h-4 text-[#6e6e73] group-hover:text-[#f97316] transition-colors"></i>
+                        </a>
+                    </div>
+                </div>
+                <div class="space-y-5">
+                    <div class="space-y-2">
+                        <h2 class="text-2xl font-bold text-[#1c1c1e] dark:text-[#f5f5f7]">Байланыс</h2>
+                        <p class="text-sm leading-relaxed text-[#6e6e73] dark:text-[#a1a1a8]">Сұрақтарыңыз немесе ұсыныстарыңыз бар ма? Келіссөзге қуаныштымын.</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <a href="mailto:contact@aru-lab.space" class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#f4f4f6] hover:bg-[#e9e9ed] dark:bg-[#232326] dark:hover:bg-[#2d2d31] border border-[#e9e9ec] dark:border-[#2b2b2f] no-underline transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-white dark:bg-[#1c1c1e] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="mail" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-[#6e6e73] dark:text-[#a1a1a8]">Кез келген сұрақтарға электрондық пошта</p>
+                                <p class="font-semibold text-sm text-[#1c1c1e] dark:text-[#f5f5f7]">contact@aru-lab.space</p>
+                            </div>
+                        </a>
+
+                        <a href="https://t.me/mnebezluka" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#f4f4f6] hover:bg-[#e9e9ed] dark:bg-[#232326] dark:hover:bg-[#2d2d31] border border-[#e9e9ec] dark:border-[#2b2b2f] no-underline transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-white dark:bg-[#1c1c1e] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="send" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-[#6e6e73] dark:text-[#a1a1a8]">Жеке канал</p>
+                                <p class="font-semibold text-sm text-[#1c1c1e] dark:text-[#f5f5f7]">t.me/mnebezluka</p>
+                            </div>
+                        </a>
+
+                        <a href="https://t.me/purplecoon" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3.5 p-3 rounded-2xl bg-[#f4f4f6] hover:bg-[#e9e9ed] dark:bg-[#232326] dark:hover:bg-[#2d2d31] border border-[#e9e9ec] dark:border-[#2b2b2f] no-underline transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-white dark:bg-[#1c1c1e] text-[#f97316] flex items-center justify-center shrink-0">
+                                <i data-lucide="message-circle" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-[#6e6e73] dark:text-[#a1a1a8]">Тікелей жазу</p>
+                                <p class="font-semibold text-sm text-[#1c1c1e] dark:text-[#f5f5f7]">@purplecoon</p>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </footer>
+
     </div>
 
-    <main class="max-w-5xl mx-auto px-4 py-12 space-y-16">
-
-        <header class="text-center space-y-6 max-w-3xl mx-auto mt-8">
-            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-                Aru Ai <span class="text-orange-500">жобасы</span>
-            </h1>
-            <p class="text-xl text-gray-600 dark:text-gray-400 leading-relaxed">
-                <strong class="text-gray-900 dark:text-gray-200">Aru</strong> (қаз.: <span class="italic">сұлулық, әсемдік</span>) - бұл "жасанды сана"* бар жеке ЖИ-серігі.
-            </p>
-            <p class="text-gray-500 dark:text-gray-400">
-                Құрылғыңызда өмір сүретін, сізбен бірге өсетін және өзіндік мінезі бар сандық тұлға ретінде жасалған.
-            </p>
-        </header>
-
-        <section class="bg-white dark:bg-gray-900 rounded-2xl p-6 md:p-10 shadow-sm border-l-4 border-orange-500 relative overflow-hidden">
-            <i data-lucide="quote" class="absolute top-4 right-4 w-24 h-24 text-gray-100 dark:text-gray-800 opacity-50 z-0 pointer-events-none transform rotate-12"></i>
-            <h2 class="text-2xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-                <i data-lucide="leaf" class="text-orange-500 w-6 h-6"></i> Aru философиясы
-            </h2>
-            <div class="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed z-10 relative">
-                <p>Aru философиясы параноя немесе барлығынан жасырыну туралы емес. Бұл - <strong>сенім, бақылау, жеке таңдау және жауапкершілік</strong>. Қандай модельдерді қосу, қай іздеу жүйесін пайдалану және қай режимді таңдау - бәрі сізге байланысты.</p>
-                <div class="bg-orange-50 dark:bg-orange-950/20 p-4 rounded-xl border border-orange-100 dark:border-orange-900/30">
-                    <p class="font-medium text-orange-800 dark:text-orange-200">
-                        Деректер жиналмайды. Телеметрия мен мінез-құлық талдауы жоқ.
-                    </p>
-                    <p class="text-sm mt-2 text-orange-700 dark:text-orange-300">
-                        Aru-ның өз серверлері жоқ, сондықтан ақпаратты сақтау немесе өңдеу үшін ешқайда жібермейді. Aru үйдегі компьютерде немесе $1 хостингте жұмыс істей алатындай жасалған.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <section class="space-y-8">
-            <h2 class="text-3xl font-bold text-center text-gray-900 dark:text-white">Aru қалай жұмыс істейді?</h2>
-            <p class="text-center text-gray-500 max-w-2xl mx-auto">Жоба үш тәуелсіз модульге негізделген, олар бірге тірі сөйлесудің әсерін жасайды.</p>
-            
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
- 
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:border-orange-200 transition-colors">
-                    <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center mb-4">
-                        <i data-lucide="cpu" class="w-6 h-6"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 dark:text-white">1. LLM модулі</h3>
-                    <p class="text-gray-600 dark:text-gray-400 text-sm">Бұл Aru-ның интеллектуалдық өзегі. Қандай модельді қосу - сіздің таңдауыңыз: Gemini, OpenRouter немесе жергілікті Ollama. Aru әңгіме контекстін жоғалтпай миын ауыстыра алады.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:border-orange-200 transition-colors">
-                    <div class="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl flex items-center justify-center mb-4">
-                        <i data-lucide="brain-circuit" class="w-6 h-6"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 dark:text-white">2. Семантика</h3>
-                    <p class="text-gray-600 dark:text-gray-400 text-sm">Триггерлер арқылы әр хабарламаны талдайды. Қолданушы туралы фактілерді (аллергиялар, әдеттер) сақтайды және командаларды тез түсінеді, токендерді үнемдейді.</p>
-                </div>
-  
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 hover:border-orange-200 transition-colors">
-                    <div class="w-12 h-12 bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400 rounded-xl flex items-center justify-center mb-4">
-                        <i data-lucide="smile" class="w-6 h-6"></i>
-                    </div>
-                    <h3 class="text-xl font-bold mb-2 dark:text-white">3. Эвристика</h3>
-                    <p class="text-gray-600 dark:text-gray-400 text-sm">Көңіл-күйге жауапты. Aru-ның реакциясы оған қалай қарайтыныңызға байланысты: сыпайылық шабыттандырады, дөрекілік жауаптарды қысқартады. Сезімдер тірі стикерлер арқылы көрсетіледі**.</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="bg-gray-100 dark:bg-gray-800/50 rounded-3xl p-8 space-y-8">
-            <div class="flex items-center gap-3">
-                <i data-lucide="shield-check" class="w-8 h-8 text-green-500"></i>
-                <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Қауіпсіздік және жеке өмір</h2>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div class="space-y-6">
-                    <div>
-                        <h4 class="font-bold flex items-center gap-2 mb-2 dark:text-white"><i data-lucide="database" class="w-5 h-5 text-gray-400"></i> Жергілікті сақтау</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400">Барлық деректер құрылғыңыздағы жергілікті SQLite дерекқорында сақталады және Aru серверлеріне ешқашан түспейді***. Бұлтқа тек өзіңіз Google Drive немесе WebDAV қоссаңыз ғана барады.</p>
-                    </div>
-                    <div>
-                        <h4 class="font-bold flex items-center gap-2 mb-2 dark:text-white"><i data-lucide="lock" class="w-5 h-5 text-gray-400"></i> Құпия сөз арқылы қолжетімділік</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400">Мастер-құпия сөз PBKDF2 хэші түрінде сақталады және интерфейс пен баптауларға кіруді қорғайды. Жергілікті SQLite файлының өзі жылдамдық пен деректерге еркін қол жеткізу үшін шифрланбаған күйде қалады.</p>
-                    </div>
-                    <div>
-                        <h4 class="font-bold flex items-center gap-2 mb-2 dark:text-white"><i data-lucide="key-round" class="w-5 h-5 text-gray-400"></i> Бұлт сіздің бақылауда</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400">Синхрондау тек қолмен және тек өз Google Drive-ыңызға (өз Client ID арқылы) немесе WebDAV серверіне қосылады. База көшірмелері құрылғыда end-to-end AES-GCM арқылы шифрланып, үш жақты біріктірумен (Sync v2) алмасады, ал жергілікті кілттер мастер-құпия сөзбен (PBKDF2 + AES-GCM) шифрланады және база файлында сақталмайды.</p>
-                    </div>
-                </div>
-                <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
-                    <h4 class="font-bold flex items-center gap-2 mb-4 dark:text-white"><i data-lucide="users" class="w-5 h-5 text-orange-500"></i> Отбасылық режимдер</h4>
-                    <ul class="space-y-4">
-                        <li class="flex gap-3">
-                            <div class="w-2 h-2 mt-2 rounded-full bg-green-500 shrink-0"></div>
-                            <p class="text-sm"><strong class="dark:text-gray-200">Балаларға арналған:</strong> Дана тәрбиеші. Жергілікті детерминирленген сүзгі мен модель нұсқаулары қауіпті тақырыптарды бұғаттайды, үй тапсырмасының дайын шешімін бермейді және Fit &amp; Care мен Aru Skills плагиндерін өшіреді.</p>
-                        </li>
-                        <li class="flex gap-3">
-                            <div class="w-2 h-2 mt-2 rounded-full bg-yellow-500 shrink-0"></div>
-                            <p class="text-sm"><strong class="dark:text-gray-200">Жасөспірім:</strong> Көбірек еркіндік, бірақ қауіпті тақырыптар шектелген күйде қалады; Fit &amp; Care интимдік күнделіксіз және зиянды калория тапшылығынан қорғаумен қолжетімді.</p>
-                        </li>
-                        <li class="flex gap-3">
-                            <div class="w-2 h-2 mt-2 rounded-full bg-red-500 shrink-0"></div>
-                            <p class="text-sm"><strong class="dark:text-gray-200">Ересек:</strong> Aru Skills пен Fit &amp; Care-дегі жабық бөлімді қоса толық қолжетімділік; шектеулер тек таңдалған тілдік модельге байланысты.</p>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <section class="space-y-8">
-            <h2 class="text-3xl font-bold text-gray-900 dark:text-white">Мүмкіндіктер және артефактілер</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="ghost" class="w-6 h-6 text-gray-500"></i>
-                        <h3 class="font-bold dark:text-white">Жеке чат</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Aru сіз туралы жаңа ақпараттарды сақтамайды және есте сақтамайды. Тек бұрын сақталған фактілер қолданылады. Жаңа деректер оқуға арналған режимде өңделеді.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="folder-heart" class="w-6 h-6 text-rose-500"></i>
-                        <h3 class="font-bold dark:text-white">Чаттарды ұйымдастыру</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Папкалар, жұлдызшамен белгіленген таңдаулылар және сүйреп реттеу: папкалар әрқашан жоғарыда, содан кейін таңдаулылар, соңында қалғандары. Чат ішінде хабарламаларға бекітілген бөлімдер мен тараулар ұзақ диалогтарды шарлауды жеңілдетеді.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="layout-panel-left" class="w-6 h-6 text-orange-500"></i>
-                        <h3 class="font-bold dark:text-white">Вкладкалар мен Холст</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Десктопта да, мобильдіде де көптапсырмашылық. Әртүрлі чаттар, құжат холсттары, канбан тақталары - бәрі жеке вкладкаларда қатар жұмыс істейді.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="clipboard-check" class="w-6 h-6 text-violet-500"></i>
-                        <h3 class="font-bold dark:text-white">Тапсырмалар менеджері</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Trello стиліндегі канбан-тақта және тізім режимі: басымдықтар, тегтер, прогресі бар ішкі тапсырмалар, 1 рет басып аяқтау, жылдам қосу, сүзгілер, жоба түстері, Markdown/JSON экспорты мен JSON импорты, ИИ жоспарлаушы - бәрі чатпен және дашбордпен синхрондалады.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="library" class="w-6 h-6 text-indigo-500"></i>
-                        <h3 class="font-bold dark:text-white">Артефакттар кітапханасы</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Интерактивті ойындар, қосымшалар мен құжаттар (HTML/PDF) жасап сақтаңыз. Кіріктірілген оқшау қойма (sandbox storage) ойын мен қосымша прогресін жергілікті SQLite базасында сақтап, құрылғылар арасында синхрондайды.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="layout-dashboard" class="w-6 h-6 text-emerald-500"></i>
-                        <h3 class="font-bold dark:text-white">Дашборд</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Ауа райы (Open-Meteo), тапсырмалар мен жаттығулар күнтізбесі, тапсырма фокусы, Fit &amp; Care түйіндемесі және RSS жаңалықтары бар бапталатын басты экран. Іске қосуда, бос қойындыларда, тақырыпшадағы батырмамен және жұмыс үстелінде 2 бағанды виджет тақтасы түрінде көрсетіледі.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="sparkles" class="w-6 h-6 text-amber-500"></i>
-                        <h3 class="font-bold dark:text-white">Чат виджеттері</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Артефакт карточкалары, 1 рет басып орындауға болатын тапсырмалар тақтасы, ауа райы және RSS жаңалықтары тікелей диалог ішінде интерактивті виджет түрінде шығады.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="blocks" class="w-6 h-6 text-indigo-500"></i>
-                        <h3 class="font-bold dark:text-white">Aru Skills</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Көп сатылы ИИ сценарийлер студиясы: реттік эстафета, параллель тармақтар (Parallel Council), сыншымен авто-қайта тексеру циклі, адам түзету нүктелері, сәтсіз кезеңнен қайта қосу, веб-сілтемелерді оқу, дайын пресеттер және әр қадамға модель таңдау. Тек ересек режимде.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="heart-pulse" class="w-6 h-6 text-rose-500"></i>
-                        <h3 class="font-bold dark:text-white">Aru Fit &amp; Care</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Денсаулық, тамақтану және жаттығулардың жеке журналы: Миффлин-Сент-Джор және Кэтч-МакАрдл есептері, жүктеме талдауы (көлем, e1RM, MET, sRPE/ACWR), үзіліске төзімді цикл күнтізбесі, дәрі кестесі және кез келген чаттан жазу. Медициналық құрал емес.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="search" class="w-6 h-6 text-blue-500"></i>
-                        <h3 class="font-bold dark:text-white">Интернет іздеу</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Tavily қолдауы (айына 1000 тегін сұрау) немесе ашық SearXNG - оны өз желіңізге орналастыруға болады.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="smartphone" class="w-6 h-6 text-gray-700 dark:text-gray-300"></i>
-                        <h3 class="font-bold dark:text-white">PWA қосымша</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Нативті қосымша сияқты орнатылады (Progressive Web App). Қайта орнатуды қажет етпейтін таза интерфейс және жаңартулар.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="monitor" class="w-6 h-6 text-indigo-500"></i>
-                        <h3 class="font-bold dark:text-white">Жұмыс үстелі режимі</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Толыққанды жұмыс кеңістігі: терезелер, тапсырмалар тақтасы, жазбалар және macOS стиліндегі 2 бағанды виджеттер панелі (сол жақта ауа райы мен жаңалықтар, оң жақта күнтізбе, тапсырмалар мен денсаулық), ол белсенді терезенің артында бәсеңдейді.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="qr-code" class="w-6 h-6 text-sky-500"></i>
-                        <h3 class="font-bold dark:text-white">Құрылғылар арасында тасымалдау</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Чаттарды, баптауларды, артефакттарды және тапсырмаларды WebRTC арқылы құрылғылар арасында тікелей тасымалдау. QR арқылы жұптау, деректерді таңдау және merge не overwrite режимдері бар.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="cloud" class="w-6 h-6 text-cyan-500"></i>
-                        <h3 class="font-bold dark:text-white">Бұлт: Drive және WebDAV</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">End-to-end AES-GCM шифрлауы мен үш жақты біріктіруі (Sync v2) бар бұлттық синхрондау - өз Google Drive немесе WebDAV серверіңіз (Nextcloud, ownCloud, Synology) арқылы автоматты және қолмен жұмыс істейді.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="fingerprint" class="w-6 h-6 text-teal-500"></i>
-                        <h3 class="font-bold dark:text-white">Биометрия арқылы кіру</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Құпия сөзді қайта терудің орнына Touch ID, Face ID немесе саусақ ізін оқу (WebAuthn). Биометрия тек өз құрылғыңызда жұмыс істейді және кез келген уақытта өшіріледі, ал мастер-құпия сөз деректердің негізгі кілті болып қалады.</p>
-                </div>
-
-                <div class="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 md:col-span-2 lg:col-span-3">
-                    <div class="flex items-center gap-3 mb-3">
-                        <i data-lucide="settings-2" class="w-6 h-6 text-gray-500"></i>
-                        <h3 class="font-bold dark:text-white">Икемді баптаулар және Желілік мүмкіндіктер</h3>
-                    </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-400">
-                        LLM, температура, токендер шегін таңдау, сіз туралы сақталған фактілерді басқару. Прокси баптауы (CORS айналып өту). Aru жергілікті желіге қосыла алады: Ollama немесе LMStudio бар қуатты серверді HTTPS/SSLсіз қосыңыз. Дашборд виджеттерін, RSS пен стикерлерді баптаңыз.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <section class="border-t border-gray-200 dark:border-gray-800 pt-8 pb-4">
-            <h4 class="font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-                <i data-lucide="alert-circle" class="w-5 h-5 text-orange-500"></i> Дисклеймер және Шарттар
-            </h4>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                Қазіргі кезеңде Aru Ai ерте қолжетімділікте (ашық бета). Барлық функциялар жұмыс істейді, бірақ қателер болуы мүмкін. Бастапқы код <a href="../LICENSE" target="_blank" rel="noopener" class="text-orange-600 dark:text-orange-400 underline font-medium">GNU GPL v3</a> лицензиясы бойынша ашық, ал «Aru AI», «Aru-Lab» атаулары мен «Ару түлкісі» маскотының визуалды материалдары <strong>Aru-Lab</strong> меншігі болып табылады. <strong>Fit &amp; Care</strong> плагині тек өзін-өзі бақылауға арналған және медициналық бұйым немесе контрацепция әдісі емес. Деректерді сақтау, сыртқы сервистер және қауіпсіздік туралы толық ақпаратты <a href="../rules.html" target="_blank" rel="noopener" class="text-orange-600 dark:text-orange-400 underline font-medium">Пайдалану туралы ақпарат</a> бөлімінен қараңыз.<br><br>
-                <strong class="text-orange-600 dark:text-orange-400">iOS және iPadOS ерекшеліктері:</strong> Aru iPhone мен iPad-та жұмыс істейді - дерекқорды браузер кэшінде сақтауға (PWA-ны «Басты экранға» қосу ұсынылады) немесе Google Drive пен WebDAV арқылы синхрондауға болады. Apple Safari шектеулері себепті дискідегі жергілікті файлға тікелей автосақтау қолжетімсіз, ал HTTPS-нұсқадан үйдегі Ollama/LM Studio серверіне қосылу үшін серверде HTTPS (мысалы, Tailscale не кері прокси арқылы) немесе Aru-ды жергілікті желіде іске қосу қажет.
-            </p>
-            <div class="text-xs text-gray-500 dark:text-gray-500 space-y-1">
-                <p>* Арнайы модульдер арқылы сана мен көңіл-күйді имитациялау.</p>
-                <p>** Стикерлер барлық мүмкін эмоцияларды көрсетпейді, оларды баптаулардан өшіруге болады.</p>
-                <p>*** Хабарламалар тек сұрау кезінде модельге жіберіледі. Тегін модельдер анонимді деректерді оқыту үшін пайдалана алады.</p>
-            </div>
-        </section>
-
-    </main>
-
-    <footer id="support" class="not-prose bg-slate-900 text-white py-12 md:py-16 mt-8 rounded-3xl border border-slate-800">
-        <div class="max-w-5xl mx-auto px-6 md:px-10 grid grid-cols-1 md:grid-cols-2 gap-12">
-            <div class="space-y-6">
-                <div>
-                    <h2 class="text-3xl font-bold mb-2 flex items-center gap-3 text-white">
-                        Жобаны қолдау <i data-lucide="flame" class="text-orange-400 w-8 h-8"></i>
-                    </h2>
-                    <p class="text-slate-300">Aru Ai коммерциялық емес, тегін және ашық жоба. Дамуға қолдау көрсетіңіз - онда жаңартулар мен жаңа модульдер тезірек шығады!</p>
-                </div>
-                
-                <div class="space-y-3">
-                    <a href="https://ko-fi.com/aru_ai" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-white no-underline rounded-xl transition-colors group">
-                        <div class="flex items-center gap-3">
-                            <i data-lucide="coffee" class="text-pink-400 w-6 h-6"></i>
-                            <span class="font-semibold text-white">Ko-fi (Карталар)</span>
-                        </div>
-                        <i data-lucide="external-link" class="w-4 h-4 text-slate-300 group-hover:text-white transition-colors"></i>
-                    </a>
-                    
-                    <a href="https://paypal.me/sudoibot" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-white no-underline rounded-xl transition-colors group">
-                        <div class="flex items-center gap-3">
-                            <i data-lucide="wallet" class="text-blue-400 w-6 h-6"></i>
-                            <span class="font-semibold text-white">PayPal</span>
-                        </div>
-                        <i data-lucide="external-link" class="w-4 h-4 text-slate-300 group-hover:text-white transition-colors"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="space-y-6">
-                <div>
-                    <h2 class="text-3xl font-bold mb-2 text-white">Байланыс</h2>
-                    <p class="text-slate-300">Сұрақтарыңыз немесе ұсыныстарыңыз бар ма? Келіссөзге қуаныштымын.</p>
-                </div>
-
-                <div class="space-y-4 pt-2">
-                    <a href="mailto:contact@aru-lab.space" class="flex items-center gap-4 text-white hover:text-orange-300 transition-colors no-underline">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700/80 text-slate-100 flex items-center justify-center shrink-0">
-                            <i data-lucide="mail" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-300">Кез келген сұрақтарға электрондық пошта</p>
-                            <p class="font-semibold text-white">contact@aru-lab.space</p>
-                        </div>
-                    </a>
-
-                    <a href="https://t.me/mnebezluka" target="_blank" rel="noopener noreferrer" class="flex items-center gap-4 text-white hover:text-sky-300 transition-colors no-underline">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700/80 text-slate-100 flex items-center justify-center shrink-0">
-                            <i data-lucide="send" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-300">Жеке канал</p>
-                            <p class="font-semibold text-white">t.me/mnebezluka</p>
-                        </div>
-                    </a>
-
-                    <a href="https://t.me/purplecoon" target="_blank" rel="noopener noreferrer" class="flex items-center gap-4 text-white hover:text-sky-300 transition-colors no-underline">
-                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700/80 text-slate-100 flex items-center justify-center shrink-0">
-                            <i data-lucide="message-circle" class="w-5 h-5"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm text-slate-300">Тікелей жазу</p>
-                            <p class="font-semibold text-white">@purplecoon</p>
-                        </div>
-                    </a>
-                </div>
-            </div>
-
-        </div>
-    </footer>
     <script>
         lucide.createIcons();
     </script>

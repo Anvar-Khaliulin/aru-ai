@@ -40,11 +40,13 @@ export const Triggers = {
             if (!DB.db || DB.query("SELECT 1 FROM memory_facts LIMIT 1").length === 0) {
                 return '';
             }
-            // Initiates dimensional semantic text extraction and mapping arrays
-            const vector = await semanticCore.getEmbedding(userQuery);
-
-            // Retrieves highest-proximity matching embeddings from persistent vector libraries
-            const facts = await DB.searchFacts(vector);
+            if (!semanticCore.isReady) {
+                const lexical = DB.searchFactsLexical ? DB.searchFactsLexical(userQuery, 5) : [];
+                return lexical.length > 0 ? lexical.map(f => f.content).join("; ") : null;
+            }
+            const vector = await semanticCore.getEmbedding(userQuery, 'query');
+            const thresholds = semanticCore.getThresholds ? semanticCore.getThresholds() : { search: 0.4 };
+            const facts = await DB.searchFacts(vector, thresholds.search, 5, semanticCore.modelName);
 
             if (facts.length > 0) {
                 console.log("RAG Found facts:", facts);
@@ -112,6 +114,8 @@ export const Triggers = {
                 setTimeout(() => {
                     if (!state.tabs.includes(tab)) return;
                     tab.artifact = { type: match.type, title: match.name, code: match.content, source: 'module', storageScope };
+                    tab.canvasDetached = false;
+                    tab.includeCanvasInPrompt = true;
                     tab.isCanvasOpen = true;
                     if (state.tabs[state.activeTabIndex] === tab) {
                         CanvasManager.renderArtifact(match.type, match.name, match.content, { source: 'module', storageScope });
@@ -260,33 +264,30 @@ export const Triggers = {
         for (const fact of facts) {
             try {
                 console.debug('Triggers.saveMemories: processing fact', fact);
-                // Executes neural transformation compiling standard string properties into mapped numerical lists
-                const vector = await semanticCore.getEmbedding(fact);
+                const vector = await semanticCore.getEmbedding(fact, 'passage');
                 const vecArr = Array.isArray(vector) ? vector : (vector && vector.data ? Array.from(vector.data) : (vector && vector[0] ? vector[0] : []));
+                const thresholds = semanticCore.getThresholds ? semanticCore.getThresholds() : { duplicate: this.DUPLICATE_SIMILARITY, exact: 0.995 };
                 console.debug('Triggers.saveMemories: embedding length', vecArr && vecArr.length);
 
-                // Verifies exactness preventing memory clutter via dimensional spatial duplication mapping
                 try {
-                    const similar = await DB.searchFacts(vecArr, this.DUPLICATE_SIMILARITY, 3);
+                    const similar = await DB.searchFacts(vecArr, thresholds.duplicate, 3, semanticCore.modelName);
                     if (similar && similar.length > 0) {
-                        const best = similar[0]; // sorted by similarity desc
+                        const best = similar[0];
                         const sameText = String(best.content || '').trim().toLowerCase() === String(fact || '').trim().toLowerCase();
-                        if (sameText || best.similarity >= 0.995) {
+                        if (sameText || best.similarity >= thresholds.exact) {
                             console.log('Triggers.saveMemories: duplicate memory already stored, skipping', { fact, id: best.id, similarity: best.similarity });
                         } else {
-                            // Related fact with updated value (e.g. age 25 -> 26): update in place.
                             console.log('Triggers.saveMemories: updating related memory in place', { fact, id: best.id, similarity: best.similarity });
-                            await DB.updateFact(best.id, fact, vecArr);
+                            await DB.updateFact(best.id, fact, vecArr, semanticCore.modelName);
                             this.showMemoryToast();
                         }
-                        continue; // Cancels write transaction maintaining dataset cleanliness
+                        continue;
                     }
                 } catch (e) {
                     console.warn('Triggers.saveMemories: duplicate check failed, proceeding to save', e);
                 }
 
-                // Persists extracted data targets committing them securely to local database instances
-                if (DB.saveFact) await DB.saveFact(fact, 'auto', vecArr);
+                if (DB.saveFact) await DB.saveFact(fact, 'auto', vecArr, semanticCore.modelName);
 
                 // Initiates subtle feedback layer confirming runtime state executions visually
                 this.showMemoryToast();
@@ -582,6 +583,8 @@ export const Triggers = {
             setTimeout(() => {
                 if (!state.tabs.includes(tab)) return;
                 tab.artifact = { type: last.type, title: last.title, code: last.code, source: 'chat', storageScope };
+                tab.canvasDetached = false;
+                tab.includeCanvasInPrompt = true;
                 tab.isCanvasOpen = true;
                 if (state.tabs[state.activeTabIndex] === tab) {
                     CanvasManager.renderArtifact(last.type, last.title, last.code, { source: 'chat', storageScope });
@@ -670,7 +673,7 @@ export const Triggers = {
             .map(title => ({ id: uidFn('s'), title: title.slice(0, 160), done: false }));
     },
 
-    processResponseForTasks(llmResponse, isPrivate = false) {
+    async processResponseForTasks(llmResponse, isPrivate = false, options = {}) {
         if (!llmResponse) return llmResponse;
         let cleanResponse = llmResponse;
         this.PATTERNS.TASK.lastIndex = 0;
@@ -1076,6 +1079,12 @@ export const Triggers = {
                                 notices.push(this.taskT('task_notice_task_not_found', { title: args.title || args.id || '' }, `Task "${args.title || args.id || ''}" was not found.`));
                                 break;
                             }
+                            if (options && options.untrustedExternal) {
+                                const curT = (window.aruState && window.aruState.translations) || {};
+                                const msg = (curT.confirm_external_delete_task || 'Модель на основе внешнего веб-контента предлагает удалить задачу «{title}». Разрешить?')
+                                    .replace('{title}', found.task.title || '');
+                                if (!(await UI.confirm(msg))) break;
+                            }
                             found.column.tasks = found.column.tasks.filter(t => t !== found.task);
                             taskPlugin.saveState();
                             taskPlugin.renderProjects();
@@ -1270,7 +1279,7 @@ export const Triggers = {
             return wantDetails ? { text: String(llmResponse), wrote: false, actions: [], notices: [] } : llmResponse;
         }
         let clean = String(llmResponse);
-        if ((state.userSettings?.user_mode || 'adult') === 'child') {
+        if ((state.userSettings?.user_mode || 'adult') === 'child' || (options && options.untrustedExternal)) {
             for (const match of matches) clean = clean.replace(match[0], '');
             return wantDetails ? { text: clean.trim(), wrote: false, actions: [], notices: [] } : clean.trim();
         }

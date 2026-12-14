@@ -65,7 +65,7 @@ export const TABLE_BY_NAME = Object.fromEntries(SYNC_TABLES.map(t => [t.name, t]
 export const SYNC_META_COLUMNS = new Set(['id', 'uid', 'rev', 'rev_device']);
 
 // Device-specific settings must not travel between devices.
-export const LOCAL_ONLY_SETTINGS = new Set(['last_save_ts', 'biometrics_enabled']);
+export const LOCAL_ONLY_SETTINGS = new Set(['last_save_ts', 'biometrics_enabled', 'semantic_model_override']);
 
 export function rowIdentity(tableName, row) {
     const reg = TABLE_BY_NAME[tableName];

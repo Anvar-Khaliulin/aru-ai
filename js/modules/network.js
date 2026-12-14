@@ -54,20 +54,21 @@ export const Network = {
             return this._fetchWrapped(this._buildProxyUrl(customProxy, url), requestOptions, timeout);
         }
 
-        // 4. Context 'local_api' under auto strategy: try direct first so that
-        // credentials never leak through public proxies. Fall back to public
-        // proxies ONLY when the request has no credentials.
-        if (context === 'local_api') {
+        // 4. Contexts 'llm_api' and 'local_api': try direct first.
+        // Private LLM prompts, local LAN servers, non-GET requests, and requests with credentials
+        // NEVER fall back to public third-party CORS proxies.
+        if (context === 'llm_api' || context === 'local_api') {
             const hasCredentials = this._hasCredentials(url, requestOptions);
+            const method = String(requestOptions.method || 'GET').toUpperCase();
             try {
-                console.log(`Network: Direct route for API ${this._redactUrl(url)}`);
+                console.log(`Network: Direct route for API ${this._redactUrl(url)} (${context})`);
                 return await this._fetchDirect(url, this._withAddressSpace(requestOptions, isLocal, isLoopback), timeout);
             } catch (e) {
                 if (e instanceof TypeError || (e && e.isNetworkError)) {
-                    if (hasCredentials) {
-                        throw new Error(`Direct request to ${this._redactUrl(url)} failed (CORS or network). For your safety, Aru never sends API keys through public proxies. Options: enable CORS on the server, run the app on the same machine/network, or configure a trusted custom proxy in Settings → Network.`);
+                    if (context === 'llm_api' || isLocal || hasCredentials || method !== 'GET') {
+                        throw new Error(`Direct request to ${this._redactUrl(url)} failed (CORS or network). For your privacy, Aru never routes LLM prompts, local network servers, or API keys through public proxies. Enable CORS on the server (e.g. OLLAMA_ORIGINS="*") or configure your own trusted proxy in Settings → Network.`);
                     }
-                    console.warn('Network: local_api direct request failed, falling back to public proxies (request has no credentials)');
+                    console.warn('Network: local_api GET request failed, falling back to public proxies (request has no credentials)');
                     return this._fetchAutoProxy(url, requestOptions);
                 }
                 throw e;
@@ -81,20 +82,26 @@ export const Network = {
     },
 
     _hasCredentials(url, options) {
+        const secretHeaders = new Set(['authorization', 'x-api-key', 'api-key', 'x-goog-api-key', 'cookie']);
         const headers = options && options.headers;
         if (headers) {
             if (typeof Headers !== 'undefined' && headers instanceof Headers) {
-                if (headers.has('authorization') || headers.has('x-api-key')) return true;
+                for (const h of secretHeaders) {
+                    if (headers.has(h)) return true;
+                }
             } else if (typeof headers === 'object') {
                 for (const key of Object.keys(headers)) {
-                    const lower = key.toLowerCase();
-                    if ((lower === 'authorization' || lower === 'x-api-key') && headers[key]) {
+                    if (secretHeaders.has(key.toLowerCase()) && headers[key]) {
                         return true;
                     }
                 }
             }
         }
-        return /[?&](?:key|api_key|apikey|token)=[^&\s]+/i.test(String(url || ''));
+        try {
+            const parsed = new URL(url);
+            if (parsed.username || parsed.password) return true;
+        } catch (_) {}
+        return /[?&](?:key|api_key|apikey|token|access_token)=[^&\s]+/i.test(String(url || ''));
     },
 
     _hostname(url) {
@@ -123,7 +130,11 @@ export const Network = {
         if (!hostname) return false;
         const bare = hostname.replace(/^\[|\]$/g, '').toLowerCase();
         // mDNS / LAN hostnames and IPv6 ULA / link-local
-        if (bare.endsWith('.local') || bare.endsWith('.internal') || bare.endsWith('.home.arpa')) return true;
+        if (!bare.includes('.')) return true; // Single-label LAN hostnames (e.g. http://home-pc:11434)
+        if (bare.endsWith('.local') || bare.endsWith('.internal') || bare.endsWith('.home.arpa') ||
+            bare.endsWith('.lan') || bare.endsWith('.home') || bare.endsWith('.corp') || bare.endsWith('.ts.net')) {
+            return true;
+        }
         if (/^(fd[0-9a-f]{2}|fe80):/i.test(bare)) return true;
         // RFC1918 + CGNAT range 100.64.0.0/10 (Tailscale, corporate VPNs)
         if (/^10\.\d+\.\d+\.\d+$/.test(bare)) return true;

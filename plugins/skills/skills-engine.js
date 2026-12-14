@@ -17,6 +17,9 @@ Object.assign(window.SkillsPlugin, {
     estTokens(text) {
         if (!text) return 0;
         const s = String(text);
+        if (window.TokenUtils && typeof window.TokenUtils.estimateTokens === 'function') {
+            return window.TokenUtils.estimateTokens(s);
+        }
         if (window.app && typeof window.app.tokenEstimator === 'function') {
             return window.app.tokenEstimator(s);
         }
@@ -386,7 +389,9 @@ Object.assign(window.SkillsPlugin, {
         const limitTokens = rawSkillLimit > 0 ? Math.min(projectLimit, rawSkillLimit) : projectLimit;
 
         const sysTokens = opts.systemInstruction ? this.estTokens(opts.systemInstruction) : 350;
-        const avail = Math.max(1500, limitTokens - sysTokens - 250);
+        const isLocalShared = skill && skill.llm_type === 'custom';
+        const outReserve = isLocalShared ? Math.min(Number(skill.max_output) || 2048, Math.floor(limitTokens * 0.4)) : 0;
+        const avail = Math.max(1500, limitTokens - sysTokens - outReserve - 250);
 
         const hasPrev = Array.isArray(prevStages) && prevStages.length > 0;
         const isRevision = !!opts.isRevision;
