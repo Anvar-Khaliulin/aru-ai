@@ -552,6 +552,7 @@ export const CanvasManager = {
         const activeTab = st && st.tabs[st.activeTabIndex];
         if (activeTab && (!activeTab.type || activeTab.type === 'chat')) {
             activeTab.canvasDetached = false;
+            activeTab.canvasSessionActive = true;
             if (activeTab.includeCanvasInPrompt === undefined) activeTab.includeCanvasInPrompt = true;
         }
         this.switchTab('preview');
@@ -1067,6 +1068,7 @@ export const CanvasManager = {
             if (tab) {
                 tab.artifact = null;
                 tab.includeCanvasInPrompt = false;
+                tab.canvasSessionActive = false;
                 tab.canvasDetached = true;
             }
         }

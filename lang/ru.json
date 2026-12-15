@@ -644,5 +644,21 @@
     "toast_semantic_switching": "Переключение и переиндексация памяти ИИ…",
     "toast_semantic_ready": "Семантическая модель готова!",
     "confirm_discard_settings": "Есть несохранённые изменения. Закрыть настройки без сохранения?",
-    "confirm_external_delete_task": "Модель на основе внешнего веб-контента предлагает удалить задачу «{title}». Разрешить?"
+    "confirm_external_delete_task": "Модель на основе внешнего веб-контента предлагает удалить задачу «{title}». Разрешить?",
+    "canvas_ctx_hint_on": "Содержимое холста в контексте чата",
+    "canvas_ctx_hint_off": "Холст работает, содержимое не в контексте чата",
+    "action_regenerate": "Перегенерировать ответ",
+    "token_popover_title": "Контекст и токены",
+    "token_popover_used": "Текущее потребление",
+    "token_popover_purpose": "На что используется контекст",
+    "token_popover_system": "Система и личность Ару",
+    "token_popover_history": "История диалога",
+    "token_popover_canvas": "Холст (артефакт)",
+    "token_popover_canvas_off": "не в контексте",
+    "token_popover_draft": "Черновик и файлы",
+    "token_popover_output_reserve": "Резерв под ответ",
+    "token_popover_output_separate": "Лимит ответа (отдельно)",
+    "token_popover_remaining": "Свободно в окне",
+    "token_popover_last_api": "Последний запрос API",
+    "token_popover_settings": "Настройки лимитов"
 }

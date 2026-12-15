@@ -318,8 +318,11 @@ export const ChatController = {
         const activeTab = state.tabs[state.activeTabIndex];
         if (activeTab) {
             activeTab.isCanvasOpen = open;
-            if (open && activeTab.artifact && activeTab.includeCanvasInPrompt === undefined) {
-                activeTab.includeCanvasInPrompt = true;
+            if (open && activeTab.artifact) {
+                activeTab.canvasSessionActive = true;
+                if (activeTab.includeCanvasInPrompt === undefined) {
+                    activeTab.includeCanvasInPrompt = true;
+                }
             }
         }
         ChatController.syncComposerContextBar();
@@ -328,72 +331,302 @@ export const ChatController = {
     toggleCanvasPromptContext: () => {
         const activeTab = state.tabs[state.activeTabIndex];
         if (!activeTab || !activeTab.artifact) return;
+        activeTab.canvasSessionActive = true;
         activeTab.includeCanvasInPrompt = activeTab.includeCanvasInPrompt === false;
         ChatController.syncComposerContextBar();
+
+        const t = state.translations || {};
+        const inPrompt = activeTab.includeCanvasInPrompt !== false;
+        const hintText = inPrompt
+            ? (t.canvas_ctx_hint_on || 'Содержимое холста в контексте чата')
+            : (t.canvas_ctx_hint_off || 'Холст работает, содержимое не в контексте чата');
+        UI.showToast(hintText, inPrompt ? 'palette' : 'eye-off');
+    },
+
+    _tokenPopoverOpen: false,
+    _tokenOutsideBound: false,
+
+    closeTokenPopover: () => {
+        ChatController._tokenPopoverOpen = false;
+        const pop = document.getElementById('token-usage-popover');
+        if (pop) pop.classList.add('hidden');
+        const btn = document.getElementById('composer-tokens-btn');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    },
+
+    toggleTokenPopover: (event) => {
+        if (event) event.stopPropagation();
+        const nextOpen = !ChatController._tokenPopoverOpen;
+        if (nextOpen) {
+            Chapters.close?.(true);
+        }
+        ChatController._tokenPopoverOpen = nextOpen;
+        ChatController.syncComposerContextBar();
+
+        if (nextOpen && !ChatController._tokenOutsideBound) {
+            ChatController._tokenOutsideBound = true;
+            document.addEventListener('click', (e) => {
+                if (!ChatController._tokenPopoverOpen) return;
+                const slot = document.getElementById('composer-tokens-slot');
+                if (slot && slot.contains(e.target)) return;
+                ChatController.closeTokenPopover();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && ChatController._tokenPopoverOpen) {
+                    ChatController.closeTokenPopover();
+                }
+            });
+        }
+    },
+
+    _computeLiveTokenBreakdown: (tab) => {
+        const TU = window.TokenUtils;
+        const s = state.userSettings || {};
+        const limits = TU ? TU.resolveEffectiveLimits(s) : { llmType: s.llm_type || 'gemini', tokenLimit: parseInt(s.token_limit, 10) || 32768, maxOutputTokens: 8192, sharedWindow: false };
+        const modelRaw = limits.llmType === 'gemini'
+            ? (s.gemini_model || 'gemini-2.5-flash')
+            : (limits.llmType === 'openrouter' ? (s.openrouter_model || 'OpenRouter') : (s.custom_model || 'Local API'));
+        const modelShort = String(modelRaw).split('/').pop() || modelRaw;
+        const modelKey = modelRaw ? `${limits.llmType}:${modelRaw}` : '';
+
+        const est = (txt) => TU
+            ? TU.estimateTokens(txt, modelKey)
+            : (ChatController.app.tokenEstimator ? ChatController.app.tokenEstimator(txt) : Math.ceil(String(txt || '').length / 3.5));
+
+        let sysTokens = 0;
+        try {
+            const sysRes = ChatController.app.updateSystemPrompt ? ChatController.app.updateSystemPrompt(tab) : null;
+            sysTokens = sysRes && sysRes.prompt ? est(sysRes.prompt) : 0;
+        } catch (_) {
+            sysTokens = 0;
+        }
+
+        const draftInput = document.getElementById('prompt-input');
+        let draftTokens = draftInput && draftInput.value ? est(draftInput.value) : 0;
+        if (Array.isArray(tab.attachments) && tab.attachments.length > 0) {
+            tab.attachments.forEach(f => {
+                draftTokens += est(f && f.content ? f.content : '');
+            });
+        }
+
+        const canvasActive = !!(tab.artifact && (tab.isCanvasOpen || tab.canvasSessionActive || tab.includeCanvasInPrompt === true));
+        const canvasIncluded = canvasActive && tab.includeCanvasInPrompt !== false;
+        const canvasTokens = tab.artifact ? est(tab.artifact.code || '') : 0;
+
+        const budget = TU
+            ? TU.computeContextBudget({
+                llmType: limits.llmType,
+                tokenLimit: limits.tokenLimit,
+                maxOutputTokens: limits.maxOutputTokens,
+                systemTokens: sysTokens,
+                currentMsgTokens: draftTokens + (canvasIncluded ? canvasTokens : 0),
+                canvasTokens: canvasIncluded ? canvasTokens : 0
+            })
+            : {
+                availableInput: limits.tokenLimit,
+                historyBudget: Math.max(512, limits.tokenLimit - sysTokens),
+                outputReserve: 0
+            };
+
+        const rawMessages = tab.isPrivate
+            ? (Array.isArray(tab.messages) ? tab.messages : [])
+            : (tab.chatId ? DB.getMessages(tab.chatId) : []);
+
+        let historyTokens = 0;
+        let historyCount = 0;
+        for (let i = rawMessages.length - 1; i >= 0; i--) {
+            const m = rawMessages[i];
+            let txt = String((m && m.content) || '');
+            if (m && (m.is_html || m.isHTML)) {
+                txt = txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            }
+            const tks = est(txt);
+            if (historyTokens + tks > budget.historyBudget) {
+                const room = budget.historyBudget - historyTokens;
+                if (room >= 60) {
+                    historyTokens += room;
+                    historyCount++;
+                }
+                break;
+            }
+            historyTokens += tks;
+            historyCount++;
+        }
+
+        const usedTotal = sysTokens + historyTokens + (canvasIncluded ? canvasTokens : 0) + draftTokens;
+        const availableInput = Math.max(1, budget.availableInput || limits.tokenLimit);
+        const remaining = Math.max(0, availableInput - usedTotal);
+        const pct = Math.min(100, Math.round((usedTotal / availableInput) * 100));
+
+        return {
+            llmType: limits.llmType,
+            modelShort,
+            tokenLimit: limits.tokenLimit,
+            maxOutputTokens: limits.maxOutputTokens,
+            sharedWindow: !!limits.sharedWindow,
+            outputReserve: budget.outputReserve || 0,
+            availableInput,
+            sysTokens,
+            historyTokens,
+            historyCount,
+            totalMessages: rawMessages.length,
+            canvasActive,
+            canvasIncluded,
+            canvasTokens,
+            draftTokens,
+            usedTotal,
+            remaining,
+            pct,
+            lastReq: state.tokenTelemetry?.lastRequest || null
+        };
+    },
+
+    updateTokenBadgeCount: () => {
+        const countEl = document.getElementById('composer-tokens-count');
+        const tab = state.tabs[state.activeTabIndex];
+        if (!countEl || !tab || tab.type === 'plugin') return;
+        if (ChatController._tokenPopoverOpen) {
+            ChatController.syncComposerContextBar();
+            return;
+        }
+        const info = ChatController._computeLiveTokenBreakdown(tab);
+        const TU = window.TokenUtils;
+        countEl.textContent = TU ? TU.formatCompactTokens(info.usedTotal) : String(info.usedTotal);
+    },
+
+    _renderTokenPopoverHTML: (info) => {
+        const t = state.translations || {};
+        const TU = window.TokenUtils;
+        const fmt = (n) => TU ? TU.formatCompactTokens(n) : String(n);
+        const usedStr = fmt(info.usedTotal);
+        const availStr = fmt(info.availableInput);
+        const fillColor = info.pct >= 90 ? 'bg-rose-500' : (info.pct >= 75 ? 'bg-amber-500' : 'bg-aru-500');
+
+        const row = (label, value, muted = false) => `
+            <div class="flex items-center justify-between gap-2 text-[11px] ${muted ? 'text-gray-400 dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'}">
+                <span class="truncate">${UI.escapeHTML(label)}</span>
+                <span class="font-mono font-semibold shrink-0">${UI.escapeHTML(value)}</span>
+            </div>`;
+
+        const canvasRow = info.canvasActive
+            ? row(
+                t.token_popover_canvas || 'Холст (артефакт)',
+                info.canvasIncluded ? fmt(info.canvasTokens) : (t.token_popover_canvas_off || 'не в контексте'),
+                !info.canvasIncluded
+            )
+            : '';
+
+        const draftRow = info.draftTokens > 0
+            ? row(t.token_popover_draft || 'Черновик и файлы', fmt(info.draftTokens))
+            : '';
+
+        const outRow = info.sharedWindow
+            ? row(t.token_popover_output_reserve || 'Резерв под ответ', fmt(info.outputReserve), true)
+            : row(t.token_popover_output_separate || 'Лимит ответа (отдельно)', fmt(info.maxOutputTokens), true);
+
+        const lastApiRow = info.lastReq && info.lastReq.promptTokens > 0
+            ? `<div class="pt-2 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 text-[10px] text-gray-400 dark:text-gray-500">
+                    <span>${UI.escapeHTML(t.token_popover_last_api || 'Последний запрос API')}</span>
+                    <span class="font-mono">${fmt(info.lastReq.promptTokens)} / ${fmt(info.lastReq.completionTokens)}</span>
+               </div>`
+            : '';
+
+        return `
+            <div id="token-usage-popover" class="token-usage-popover ${ChatController._tokenPopoverOpen ? '' : 'hidden'} p-3.5 space-y-2.5" onclick="event.stopPropagation()">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-gray-800 dark:text-gray-100 truncate">${UI.escapeHTML(t.token_popover_title || 'Контекст и токены')}</div>
+                        <div class="text-[10px] text-gray-400 truncate">${UI.escapeHTML(info.modelShort)}</div>
+                    </div>
+                    <button type="button" onclick="window.ChatController?.closeTokenPopover(); app.openSettings('general')" class="p-1.5 rounded-lg text-gray-400 hover:text-aru-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0" title="${UI.escapeHTML(t.token_popover_settings || 'Настройки лимитов')}">
+                        <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-gray-500 dark:text-gray-400">${UI.escapeHTML(t.token_popover_used || 'Текущее потребление')}</span>
+                        <span class="font-mono font-bold text-gray-800 dark:text-gray-100">${usedStr} / ${availStr} (${info.pct}%)</span>
+                    </div>
+                    <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                        <div class="h-full ${fillColor} transition-all duration-200" style="width: ${info.pct}%"></div>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 pt-1 border-t border-gray-100 dark:border-gray-800">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">${UI.escapeHTML(t.token_popover_purpose || 'На что используется контекст')}</div>
+                    ${row(t.token_popover_system || 'Система и личность Ару', fmt(info.sysTokens))}
+                    ${row(`${t.token_popover_history || 'История диалога'} (${info.historyCount}/${info.totalMessages})`, fmt(info.historyTokens))}
+                    ${canvasRow}
+                    ${draftRow}
+                    ${outRow}
+                    ${row(t.token_popover_remaining || 'Свободно в окне', fmt(info.remaining), true)}
+                </div>
+                ${lastApiRow}
+            </div>`;
     },
 
     syncComposerContextBar: () => {
         const bar = document.getElementById('composer-context-bar');
-        if (!bar) return;
+        const tokensSlot = document.getElementById('composer-tokens-slot');
+        const canvasSlot = document.getElementById('composer-canvas-slot');
+        if (!bar || !tokensSlot || !canvasSlot) return;
 
         const tab = state.tabs[state.activeTabIndex];
-        if (!tab || tab.type === 'plugin') {
+        if (!tab || tab.type === 'plugin' || window.Dashboard?.isOpen?.()) {
             bar.classList.add('hidden');
-            bar.replaceChildren();
+            ChatController.closeTokenPopover();
+            tokensSlot.replaceChildren();
+            canvasSlot.replaceChildren();
             return;
         }
 
         const t = state.translations || {};
         const TU = window.TokenUtils;
-        const s = state.userSettings || {};
-        const limits = TU ? TU.resolveEffectiveLimits(s) : { llmType: s.llm_type || 'gemini', tokenLimit: parseInt(s.token_limit, 10) || 32768 };
-        const modelRaw = limits.llmType === 'gemini'
-            ? (s.gemini_model || 'gemini-2.5-flash')
-            : (limits.llmType === 'openrouter' ? (s.openrouter_model || 'OpenRouter') : (s.custom_model || 'Local API'));
-        const modelShort = String(modelRaw).split('/').pop() || modelRaw;
-        const ctxFmt = TU ? TU.formatCompactTokens(limits.tokenLimit) : String(limits.tokenLimit);
+        const info = ChatController._computeLiveTokenBreakdown(tab);
+        const usedCompact = TU ? TU.formatCompactTokens(info.usedTotal) : String(info.usedTotal);
+        const cpuTone = info.pct >= 90
+            ? 'text-rose-500'
+            : (info.pct >= 75 ? 'text-amber-500' : 'text-aru-500');
 
-        let leftChip = '<span></span>';
-        if (tab.artifact) {
-            const artTokens = TU ? TU.estimateTokens(tab.artifact.code, `${limits.llmType}:${modelRaw}`) : Math.ceil((tab.artifact.code || '').length / 3.5);
-            const tokStr = TU ? TU.formatCompactTokens(artTokens) : String(artTokens);
-            const inPrompt = tab.includeCanvasInPrompt !== false;
-            const titleEsc = UI.escapeHTML(tab.artifact.title || 'Canvas');
-            const tip = UI.escapeHTML(t.canvas_ctx_tooltip || 'Код Холста передаётся Ару для правок. Нажмите, чтобы не тратить токены — сам Холст продолжит работать.');
+        tokensSlot.innerHTML = `
+            <button type="button" id="composer-tokens-btn"
+                onclick="window.ChatController?.toggleTokenPopover(event)"
+                aria-expanded="${ChatController._tokenPopoverOpen ? 'true' : 'false'}"
+                title="${UI.escapeHTML(t.token_popover_title || 'Контекст и токены')}"
+                class="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-full bg-gray-100/90 dark:bg-gray-800/90 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700/80 hover:border-aru-300 dark:hover:border-aru-700 transition">
+                <i data-lucide="cpu" class="w-3.5 h-3.5 shrink-0 ${cpuTone}"></i>
+                <span id="composer-tokens-count" class="font-mono font-semibold text-[11px]">${UI.escapeHTML(usedCompact)}</span>
+            </button>
+            ${ChatController._renderTokenPopoverHTML(info)}`;
 
-            if (inPrompt) {
-                const label = (t.canvas_ctx_active || 'В контексте ИИ: {title} (~{tokens} ток.)')
-                    .replace('{title}', titleEsc)
-                    .replace('{tokens}', tokStr);
-                leftChip = `
-                    <button type="button" onclick="window.ChatController?.toggleCanvasPromptContext()" title="${tip}"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-aru-50 dark:bg-aru-900/30 text-aru-700 dark:text-aru-300 border border-aru-200 dark:border-aru-800/60 hover:bg-aru-100 dark:hover:bg-aru-900/50 transition max-w-full">
-                        <i data-lucide="palette" class="w-3 h-3 shrink-0"></i>
-                        <span class="truncate max-w-[230px]">${label}</span>
-                        <i data-lucide="x" class="w-3 h-3 shrink-0 opacity-75"></i>
-                    </button>`;
-            } else {
-                const label = (t.canvas_ctx_muted || 'Холст работает отдельно: {title} (+ в контекст)')
-                    .replace('{title}', titleEsc);
-                leftChip = `
-                    <button type="button" onclick="window.ChatController?.toggleCanvasPromptContext()" title="${tip}"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 hover:border-aru-300 hover:text-aru-600 transition max-w-full">
-                        <i data-lucide="play" class="w-3 h-3 shrink-0 text-emerald-500"></i>
-                        <span class="truncate max-w-[240px]">${label}</span>
-                    </button>`;
-            }
+        if (info.canvasActive) {
+            const inPrompt = info.canvasIncluded;
+            const switchCls = inPrompt
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300';
+            const trackCls = inPrompt
+                ? 'bg-emerald-500 justify-end'
+                : 'bg-rose-300 dark:bg-rose-800/80 justify-start';
+            const hintText = inPrompt
+                ? (t.canvas_ctx_hint_on || 'Содержимое холста в контексте чата')
+                : (t.canvas_ctx_hint_off || 'Холст работает, содержимое не в контексте чата');
+
+            canvasSlot.innerHTML = `
+                <button type="button" role="switch" aria-checked="${inPrompt ? 'true' : 'false'}"
+                    onclick="window.ChatController?.toggleCanvasPromptContext()"
+                    title="${UI.escapeHTML(hintText)}"
+                    aria-label="${UI.escapeHTML(hintText)}"
+                    class="h-7 inline-flex items-center gap-2 px-2.5 rounded-full border transition ${switchCls}">
+                    <i data-lucide="palette" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="w-7 h-4 rounded-full p-0.5 inline-flex items-center transition-colors ${trackCls}">
+                        <span class="w-3 h-3 rounded-full bg-white shadow-sm"></span>
+                    </span>
+                </button>`;
+        } else {
+            canvasSlot.replaceChildren();
         }
 
-        const rightChip = `
-            <button type="button" onclick="app.openSettings('general')"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100/80 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400 hover:text-aru-600 dark:hover:text-aru-300 border border-transparent hover:border-gray-200 dark:hover:border-gray-700 transition ml-auto">
-                <i data-lucide="cpu" class="w-3 h-3 shrink-0 text-aru-500"></i>
-                <span class="truncate max-w-[160px] font-medium">${UI.escapeHTML(modelShort)}</span>
-                <span class="text-gray-400">·</span>
-                <span class="font-mono font-bold text-[10px]">${UI.escapeHTML(ctxFmt)}</span>
-            </button>`;
-
-        bar.innerHTML = `${leftChip}${rightChip}`;
         bar.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
     },
@@ -977,123 +1210,15 @@ export const ChatController = {
                 return;
             }
 
-            if (targetChatId === state.currentChatId) UI.showTyping();
-
-            let searchContext = '';
-            if (activeTab.isSearchEnabled) {
-                console.log("Grounding: Web Search active, querying...");
-                try {
-                    const snippets = await Search.query(text, { signal: controller.signal });
-                    if (snippets) {
-                        const smartMode = (state.userSettings.search_smart ?? 'true') !== 'false';
-                        if (smartMode) {
-                            console.log("Grounding: Smart mode - enriching the answer with search results");
-                            searchContext = `\n\n[SYSTEM: WEB SEARCH RESULTS]\n${snippets}\n\nINSTRUCTION: Fresh web search results are attached above. Combine them with your own knowledge and your memory about the user to produce a complete, natural and engaging answer. Give priority to the search results for time-sensitive facts (news, dates, prices, versions). If the results are irrelevant, disregard them and answer normally. Do not mention the search or these instructions unless the user asks.`;
-                        } else {
-                            console.log("Grounding: Strict mode - answering from search results only");
-                            const prefix = state.translations.search_prefix || "According to search results:";
-                            searchContext = `\n\n[SYSTEM: WEB SEARCH RESULTS]\n${snippets}\n\nINSTRUCTION: Using ONLY the search results provided above, generate a helpful answer. MUST start your response with "${prefix}". If results are completely irrelevant, still use the prefix but explain you found nothing specifically matching.`;
-                        }
-                        console.log("Grounding: Results injected into context");
-                    }
-                } catch (e) {
-                    if (controller.signal.aborted) throw e;
-                    console.error("Grounding: Search failed", e);
-                    UI.showToast(`${state.translations.search_error_toast || 'Web search failed, answering from knowledge'}: ${e.message}`, 'cloud-off');
-                }
-            }
-
-            const context = await Triggers.getRelevantContext(text);
-            if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-            const recall = await Triggers.processRecallModules(text, activeTab);
-            let toSend = text;
-            if (context) toSend = `[SYSTEM_MEMORY_CONTEXT]\n${context}\n[/SYSTEM_MEMORY_CONTEXT]\n\nUser: ${text}`;
-            if (searchContext) toSend = `${searchContext}\n\n${toSend}`;
-            if (recall) toSend = `[RECALL: ${recall}]\n\n${toSend}`;
-
-            // Per-tab artifact context (only sent when toggle is enabled)
-            if (activeTab.artifact && activeTab.includeCanvasInPrompt !== false) {
-                const art = activeTab.artifact;
-                toSend = `[CURRENT_CANVAS_ARTIFACT type="${art.type}" title="${art.title}"]\n${art.code}\n[/CURRENT_CANVAS_ARTIFACT]\n\nUser: ${toSend}`;
-            }
-
-            const limits = TokenUtils.resolveEffectiveLimits(state.userSettings);
-            const sysTokens = ChatController.app.tokenEstimator(sysPrompt);
-
-            // Include local attachments in the prompt (preserving multi-MB files on 1M+ windows;
-            // only truncating if the user's configured window cannot fit the whole payload).
-            if (attachments && attachments.length > 0) {
-                let attachmentPayload = "";
-                attachments.forEach(file => {
-                    attachmentPayload += `[ATTACHED_FILE: ${file.name}]\n${file.content}\n[/ATTACHED_FILE]\n`;
-                });
-                const availForFiles = Math.max(
-                    1024,
-                    TokenUtils.computeContextBudget({
-                        llmType: limits.llmType,
-                        tokenLimit: limits.tokenLimit,
-                        maxOutputTokens: limits.maxOutputTokens,
-                        systemTokens: sysTokens,
-                        currentMsgTokens: ChatController.app.tokenEstimator(toSend)
-                    }).availableInput - sysTokens - ChatController.app.tokenEstimator(toSend) - 256
-                );
-                if (ChatController.app.tokenEstimator(attachmentPayload) > availForFiles) {
-                    attachmentPayload = TokenUtils.truncateToTokenBudget(attachmentPayload, availForFiles);
-                    const t = state.translations || {};
-                    UI.showToast(t.toast_file_clipped_context || 'Вложения обрезаны под текущий лимит контекста. Для больших файлов выберите пресет 128K / 1M в Настройках.', 'scissors');
-                }
-                toSend = `${attachmentPayload}\n${toSend}`;
-            }
-
-            const allMessages = activeTab.isPrivate ? activeTab.messages : DB.getMessages(targetChatId);
-            const history = ChatController.app.buildContextHistory(
-                allMessages.slice(0, -1),
-                sysTokens,
-                ChatController.app.tokenEstimator(toSend),
-                limits.tokenLimit,
-                limits.maxOutputTokens
-            );
-
-            const { raw, isRefusal, truncated, partialOnStop } = await ChatController._executeStreamingCall({
+            await ChatController._generateAndAppendReply({
                 targetChatId,
-                history,
-                toSend,
+                activeTab,
+                text,
+                attachments,
                 sysPrompt,
                 sysMode,
                 controller
             });
-
-            if (raw === null && partialOnStop) return;
-
-            const extracted = Triggers.extractSuggestions(raw);
-            const triggerOpts = activeTab.isSearchEnabled ? { untrustedExternal: true } : {};
-            const responseAfterMemoryCheck = await Triggers.processResponseForMemory(extracted.cleanResponse, activeTab.isPrivate);
-            const responseAfterTasks = await Triggers.processResponseForTasks(responseAfterMemoryCheck, activeTab.isPrivate, triggerOpts);
-            const responseAfterFitCare = await Triggers.processResponseForFitCare(responseAfterTasks, activeTab.isPrivate, null, triggerOpts);
-            const emotion = Heuristics.determineEmotion(responseAfterFitCare, { userText: text });
-            const artifactsProcessed = await Triggers.processResponseForArtifacts(responseAfterFitCare, targetChatId, activeTab.isPrivate, text);
-            const finalHtml = await Triggers.processResponseForTools(UI.parseMarkdownWithMath(artifactsProcessed), { skipFallback: isRefusal });
-            if (controller.signal.aborted && !partialOnStop) throw new DOMException('Aborted', 'AbortError');
-
-            let modelMsgId = null;
-            if (!activeTab.isPrivate) {
-                modelMsgId = DB.saveMessage(targetChatId, 'model', finalHtml, emotion, 1);
-            } else {
-                activeTab.messages.push({ role: 'model', content: finalHtml, emotion: emotion, isHTML: true });
-            }
-
-            if (targetChatId === state.currentChatId) {
-                UI.hideTyping();
-                UI.appendMessage({
-                    role: 'model',
-                    content: finalHtml,
-                    emotion: emotion,
-                    isHTML: true,
-                    id: modelMsgId,
-                    suggestions: extracted.suggestions,
-                    truncated: !!truncated
-                });
-            }
 
             const titleSource = text || (fileNames[0] || state.translations?.sidebar_new_chat || 'Chat');
             if (!activeTab.isPrivate) {
@@ -1130,6 +1255,232 @@ export const ChatController = {
             const currentTab = state.tabs.find(t => t.chatId == state.currentChatId);
             UI.setComposerSending(!!(currentTab && currentTab.isSending));
             ChatController.renderTabs();
+            ChatController.syncComposerContextBar();
+        }
+    },
+
+    _generateAndAppendReply: async ({ targetChatId, activeTab, text, attachments = [], sysPrompt, sysMode, controller }) => {
+        if (targetChatId === state.currentChatId) UI.showTyping();
+
+        let searchContext = '';
+        if (activeTab.isSearchEnabled) {
+            console.log("Grounding: Web Search active, querying...");
+            try {
+                const snippets = await Search.query(text, { signal: controller.signal });
+                if (snippets) {
+                    const smartMode = (state.userSettings.search_smart ?? 'true') !== 'false';
+                    if (smartMode) {
+                        console.log("Grounding: Smart mode - enriching the answer with search results");
+                        searchContext = `\n\n[SYSTEM: WEB SEARCH RESULTS]\n${snippets}\n\nINSTRUCTION: Fresh web search results are attached above. Combine them with your own knowledge and your memory about the user to produce a complete, natural and engaging answer. Give priority to the search results for time-sensitive facts (news, dates, prices, versions). If the results are irrelevant, disregard them and answer normally. Do not mention the search or these instructions unless the user asks.`;
+                    } else {
+                        console.log("Grounding: Strict mode - answering from search results only");
+                        const prefix = state.translations.search_prefix || "According to search results:";
+                        searchContext = `\n\n[SYSTEM: WEB SEARCH RESULTS]\n${snippets}\n\nINSTRUCTION: Using ONLY the search results provided above, generate a helpful answer. MUST start your response with "${prefix}". If results are completely irrelevant, still use the prefix but explain you found nothing specifically matching.`;
+                    }
+                    console.log("Grounding: Results injected into context");
+                }
+            } catch (e) {
+                if (controller.signal.aborted) throw e;
+                console.error("Grounding: Search failed", e);
+                UI.showToast(`${state.translations.search_error_toast || 'Web search failed, answering from knowledge'}: ${e.message}`, 'cloud-off');
+            }
+        }
+
+        const context = await Triggers.getRelevantContext(text);
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const recall = await Triggers.processRecallModules(text, activeTab);
+        let toSend = text;
+        if (context) toSend = `[SYSTEM_MEMORY_CONTEXT]\n${context}\n[/SYSTEM_MEMORY_CONTEXT]\n\nUser: ${text}`;
+        if (searchContext) toSend = `${searchContext}\n\n${toSend}`;
+        if (recall) toSend = `[RECALL: ${recall}]\n\n${toSend}`;
+
+        // Per-tab artifact context (only sent when toggle is enabled)
+        if (activeTab.artifact && activeTab.includeCanvasInPrompt !== false) {
+            const art = activeTab.artifact;
+            toSend = `[CURRENT_CANVAS_ARTIFACT type="${art.type}" title="${art.title}"]\n${art.code}\n[/CURRENT_CANVAS_ARTIFACT]\n\nUser: ${toSend}`;
+        }
+
+        const limits = TokenUtils.resolveEffectiveLimits(state.userSettings);
+        const sysTokens = ChatController.app.tokenEstimator(sysPrompt);
+
+        if (attachments && attachments.length > 0) {
+            let attachmentPayload = "";
+            attachments.forEach(file => {
+                attachmentPayload += `[ATTACHED_FILE: ${file.name}]\n${file.content}\n[/ATTACHED_FILE]\n`;
+            });
+            const availForFiles = Math.max(
+                1024,
+                TokenUtils.computeContextBudget({
+                    llmType: limits.llmType,
+                    tokenLimit: limits.tokenLimit,
+                    maxOutputTokens: limits.maxOutputTokens,
+                    systemTokens: sysTokens,
+                    currentMsgTokens: ChatController.app.tokenEstimator(toSend)
+                }).availableInput - sysTokens - ChatController.app.tokenEstimator(toSend) - 256
+            );
+            if (ChatController.app.tokenEstimator(attachmentPayload) > availForFiles) {
+                attachmentPayload = TokenUtils.truncateToTokenBudget(attachmentPayload, availForFiles);
+                const t = state.translations || {};
+                UI.showToast(t.toast_file_clipped_context || 'Вложения обрезаны под текущий лимит контекста. Для больших файлов выберите пресет 128K / 1M+ в Настройках.', 'scissors');
+            }
+            toSend = `${attachmentPayload}\n${toSend}`;
+        }
+
+        const allMessages = activeTab.isPrivate ? activeTab.messages : DB.getMessages(targetChatId);
+        const history = ChatController.app.buildContextHistory(
+            allMessages.slice(0, -1),
+            sysTokens,
+            ChatController.app.tokenEstimator(toSend),
+            limits.tokenLimit,
+            limits.maxOutputTokens
+        );
+
+        const { raw, isRefusal, truncated, partialOnStop } = await ChatController._executeStreamingCall({
+            targetChatId,
+            history,
+            toSend,
+            sysPrompt,
+            sysMode,
+            controller
+        });
+
+        if (raw === null && partialOnStop) return;
+
+        const extracted = Triggers.extractSuggestions(raw);
+        const triggerOpts = activeTab.isSearchEnabled ? { untrustedExternal: true } : {};
+        const responseAfterMemoryCheck = await Triggers.processResponseForMemory(extracted.cleanResponse, activeTab.isPrivate);
+        const responseAfterTasks = await Triggers.processResponseForTasks(responseAfterMemoryCheck, activeTab.isPrivate, triggerOpts);
+        const responseAfterFitCare = await Triggers.processResponseForFitCare(responseAfterTasks, activeTab.isPrivate, null, triggerOpts);
+        const emotion = Heuristics.determineEmotion(responseAfterFitCare, { userText: text });
+        const artifactsProcessed = await Triggers.processResponseForArtifacts(responseAfterFitCare, targetChatId, activeTab.isPrivate, text);
+        const finalHtml = await Triggers.processResponseForTools(UI.parseMarkdownWithMath(artifactsProcessed), { skipFallback: isRefusal });
+        if (controller.signal.aborted && !partialOnStop) throw new DOMException('Aborted', 'AbortError');
+
+        let modelMsgId = null;
+        if (!activeTab.isPrivate) {
+            modelMsgId = DB.saveMessage(targetChatId, 'model', finalHtml, emotion, 1);
+        } else {
+            activeTab.messages.push({ role: 'model', content: finalHtml, emotion: emotion, isHTML: true });
+        }
+
+        if (targetChatId === state.currentChatId) {
+            UI.hideTyping();
+            UI.appendMessage({
+                role: 'model',
+                content: finalHtml,
+                emotion: emotion,
+                isHTML: true,
+                id: modelMsgId,
+                suggestions: extracted.suggestions,
+                truncated: !!truncated
+            });
+        }
+    },
+
+    regenerateLastMessage: async () => {
+        const targetChatId = state.currentChatId;
+        const activeTab = state.tabs.find(t => t.chatId == targetChatId);
+        if (!activeTab || activeTab.type === 'plugin' || activeTab.isSending) return;
+
+        const allMessages = activeTab.isPrivate
+            ? [...(activeTab.messages || [])]
+            : DB.getMessages(targetChatId);
+
+        const container = UI.container || document.getElementById('messages-container');
+        let lastUserMsg = null;
+
+        if (allMessages.length >= 2 && allMessages[allMessages.length - 1].role === 'model' && allMessages[allMessages.length - 2].role === 'user') {
+            const lastModelMsg = allMessages[allMessages.length - 1];
+            lastUserMsg = allMessages[allMessages.length - 2];
+
+            if (!activeTab.isPrivate) {
+                DB.deleteMessage(lastModelMsg.id);
+                if (Chapters._open) Chapters.render();
+            } else {
+                activeTab.messages.pop();
+            }
+
+            if (container) {
+                container.querySelectorAll(':scope > [data-msg-error="1"]').forEach(el => el.remove());
+                if (lastModelMsg.id !== undefined && lastModelMsg.id !== null) {
+                    const targetEl = container.querySelector(`:scope > [data-msg-id="${lastModelMsg.id}"]`);
+                    if (targetEl) targetEl.remove();
+                } else {
+                    const modelEls = container.querySelectorAll(':scope > [data-msg-role="model"]');
+                    if (modelEls.length > 0) modelEls[modelEls.length - 1].remove();
+                }
+            }
+        } else if (allMessages.length >= 1 && allMessages[allMessages.length - 1].role === 'user' && container && container.querySelector(':scope > [data-msg-error="1"]')) {
+            lastUserMsg = allMessages[allMessages.length - 1];
+            container.querySelectorAll(':scope > [data-msg-error="1"]').forEach(el => el.remove());
+        } else {
+            return;
+        }
+
+        UI.syncLastRegenerateButton();
+        ChatController.syncComposerContextBar();
+
+        let text = String(lastUserMsg.content || '');
+        if (lastUserMsg.is_html || lastUserMsg.isHTML) {
+            try {
+                const tmp = document.createElement('div');
+                tmp.innerHTML = text;
+                text = (tmp.innerText || tmp.textContent || '').trim();
+            } catch (_) {}
+        }
+
+        const controller = new AbortController();
+        activeTab.abortController = controller;
+        activeTab.isSending = true;
+        UI.setComposerSending(true);
+        ChatController.renderTabs();
+
+        try {
+            const { prompt: sysPrompt, mode: sysMode } = ChatController.app.updateSystemPrompt(activeTab);
+
+            const safetyHit = Safety.checkInput(text);
+            if (safetyHit) {
+                const refusal = Safety.getRefusal(safetyHit);
+                let refusalMsgId = null;
+                if (!activeTab.isPrivate) {
+                    refusalMsgId = DB.saveMessage(targetChatId, 'model', refusal, '', 1);
+                } else {
+                    activeTab.messages.push({ role: 'model', content: refusal, emotion: '', isHTML: true });
+                }
+                if (targetChatId === state.currentChatId) {
+                    UI.appendMessage({ role: 'model', content: refusal, emotion: '', isHTML: true, id: refusalMsgId });
+                }
+                return;
+            }
+
+            await ChatController._generateAndAppendReply({
+                targetChatId,
+                activeTab,
+                text,
+                attachments: [],
+                sysPrompt,
+                sysMode,
+                controller
+            });
+        } catch (err) {
+            const aborted = controller.signal.aborted;
+            if (targetChatId === state.currentChatId) {
+                UI.hideTyping();
+                if (aborted) {
+                    UI.showToast(state.translations?.btn_stop || 'Generation stopped', 'square');
+                } else {
+                    ChatController._renderChatError(err);
+                }
+            }
+            if (aborted) console.info('Generation stopped by the user');
+            else console.error(err);
+        } finally {
+            activeTab.isSending = false;
+            activeTab.abortController = null;
+            const currentTab = state.tabs.find(t => t.chatId == state.currentChatId);
+            UI.setComposerSending(!!(currentTab && currentTab.isSending));
+            ChatController.renderTabs();
+            ChatController.syncComposerContextBar();
         }
     },
 
@@ -1244,10 +1595,10 @@ export const ChatController = {
         if (err && err.code === 'MISSING_API_KEY') {
             const notice = state.translations?.chat_no_ai_key_notice
                 || 'ИИ-провайдер пока не настроен. Откройте Настройки - Общие, выберите провайдера и укажите API-ключ (или адрес локального сервера), чтобы начать общение.';
-            UI.appendMessage({ role: 'model', content: notice, emotion: 'normal' });
+            UI.appendMessage({ role: 'model', content: notice, emotion: 'normal', isError: true });
             return;
         }
-        UI.appendMessage({ role: 'model', content: `**Error:** ${err.message}`, emotion: 'sad' });
+        UI.appendMessage({ role: 'model', content: `**Error:** ${err.message}`, emotion: 'sad', isError: true });
     },
 
     stopGeneration: () => {
@@ -1410,6 +1761,7 @@ export const ChatController = {
             const currentTab = state.tabs.find(t => t.chatId == state.currentChatId);
             UI.setComposerSending(!!(currentTab && currentTab.isSending));
             ChatController.renderTabs();
+            ChatController.syncComposerContextBar();
         }
     },
     searchChats: (query) => {

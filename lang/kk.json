@@ -644,5 +644,21 @@
     "toast_semantic_switching": "ЖИ жадысы ауыстырылуда және қайта индекстелуде…",
     "toast_semantic_ready": "Семантикалық модель дайын!",
     "confirm_discard_settings": "Сақталмаған өзгерістер бар. Сақтамай жабу керек пе?",
-    "confirm_external_delete_task": "Сыртқы веб-мазмұн негізінде модель «{title}» тапсырмасын жоюды ұсынады. Рұқсат беру керек пе?"
+    "confirm_external_delete_task": "Сыртқы веб-мазмұн негізінде модель «{title}» тапсырмасын жоюды ұсынады. Рұқсат беру керек пе?",
+    "canvas_ctx_hint_on": "Холст мазмұны чат контекстінде",
+    "canvas_ctx_hint_off": "Холст жұмыс істеп тұр, мазмұны чат контекстінде емес",
+    "action_regenerate": "Жауапты қайта жасау",
+    "token_popover_title": "Контекст және токендер",
+    "token_popover_used": "Ағымдағы тұтыну",
+    "token_popover_purpose": "Контекст не үшін қолданылады",
+    "token_popover_system": "Жүйе және Ару тұлғасы",
+    "token_popover_history": "Диалог тарихы",
+    "token_popover_canvas": "Холст (артефакт)",
+    "token_popover_canvas_off": "контекстте емес",
+    "token_popover_draft": "Жоба және файлдар",
+    "token_popover_output_reserve": "Жауап резерві",
+    "token_popover_output_separate": "Жауап шегі (бөлек)",
+    "token_popover_remaining": "Бос контекст",
+    "token_popover_last_api": "Соңғы API сұрауы",
+    "token_popover_settings": "Шектерді баптау"
 }

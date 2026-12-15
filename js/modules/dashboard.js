@@ -222,8 +222,11 @@ export const Dashboard = {
         document.getElementById('plugin-viewport')?.classList.add('hidden');
         document.getElementById('chat-input-area')?.classList.remove('hidden');
         document.getElementById('btn-tools-trigger')?.classList.remove('hidden');
+        document.getElementById('composer-chapters-slot')?.classList.add('hidden');
+        document.getElementById('composer-context-bar')?.classList.add('hidden');
         document.getElementById('chapters-fab')?.classList.add('hidden');
         document.getElementById('chapters-panel')?.classList.add('hidden');
+        window.ChatController?.closeTokenPopover?.();
 
         // Visually hide Canvas without overwriting activeTab.isCanvasOpen.
         window.ChatController?.syncCanvasChrome?.(false);

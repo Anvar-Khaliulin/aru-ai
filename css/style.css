@@ -1524,21 +1524,21 @@ body.chats-dragging .folder-dropzone:hover {
 
 /* --- Sections & Chapters (in-chat navigation) --- */
 .chapters-fab {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 30;
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: 20;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
     padding: 0;
-    border: 0 !important;
+    border: 1px solid var(--aru-border-subtle) !important;
     border-radius: 999px;
-    background: var(--aru-surface) !important;
+    background: var(--aru-surface-muted) !important;
     color: var(--aru-text-muted);
-    box-shadow: var(--aru-shadow-sm);
+    box-shadow: none;
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
@@ -1546,11 +1546,11 @@ body.chats-dragging .folder-dropzone:hover {
 .chapters-fab:hover {
     color: var(--aru-accent-strong);
     background: var(--aru-surface-hover) !important;
-    border: 0 !important;
+    border: 1px solid var(--aru-border) !important;
 }
 
 .dark .chapters-fab {
-    background: var(--aru-surface) !important;
+    background: var(--aru-surface-muted) !important;
 }
 
 .dark .chapters-fab:hover {
@@ -1559,19 +1559,36 @@ body.chats-dragging .folder-dropzone:hover {
 
 .chapters-panel {
     position: absolute;
-    top: 52px;
-    right: 10px;
-    z-index: 40;
+    bottom: calc(100% + 8px);
+    top: auto;
+    left: 0;
+    right: auto;
+    z-index: 50;
     display: flex;
     flex-direction: column;
     width: min(84vw, 300px);
-    max-height: min(62dvh, 480px);
-    border: 0 !important;
+    max-height: min(55dvh, 420px);
+    border: 1px solid var(--aru-border-subtle) !important;
     border-radius: var(--aru-radius);
     background: var(--aru-surface) !important;
     box-shadow: var(--aru-shadow-lg);
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    overflow: hidden;
+}
+
+.token-usage-popover {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    top: auto;
+    left: 0;
+    z-index: 50;
+    width: min(88vw, 310px);
+    border: 1px solid var(--aru-border-subtle);
+    border-radius: var(--aru-radius);
+    background: var(--aru-surface);
+    color: var(--aru-text);
+    box-shadow: var(--aru-shadow-lg);
     overflow: hidden;
 }
 
@@ -1880,18 +1897,6 @@ body.chapters-picking [data-msg-id] {
 
     .chapters-row {
         min-height: 34px;
-    }
-}
-
-@media (min-width: 768px) {
-    .chapters-fab {
-        top: 62px;
-        right: 14px;
-    }
-
-    .chapters-panel:not(.msg-files-popover) {
-        top: 104px;
-        right: 14px;
     }
 }
 

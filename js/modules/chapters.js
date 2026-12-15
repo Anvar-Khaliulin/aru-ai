@@ -91,10 +91,12 @@ export const Chapters = {
 
     refreshVisibility() {
         const fab = document.getElementById('chapters-fab');
+        const slot = document.getElementById('composer-chapters-slot');
         if (!fab) return;
         const tab = Chapters._activeTab();
         const show = !!tab;
         fab.classList.toggle('hidden', !show);
+        if (slot) slot.classList.toggle('hidden', !show);
         if (!show) {
             if (Chapters._pickChapterId) Chapters.cancelPick();
             Chapters.close(true);
@@ -115,6 +117,7 @@ export const Chapters = {
         if (!Chapters._activeTab()) return;
         const panel = document.getElementById('chapters-panel');
         if (!panel) return;
+        window.ChatController?.closeTokenPopover?.();
         Chapters._open = true;
         panel.classList.remove('hidden');
         Chapters.render();

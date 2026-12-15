@@ -1486,14 +1486,6 @@ body.aru-desktop-mode #canvas-panel.canvas-fullscreen {
     z-index: 9999 !important;
 }
 
-body.aru-desktop-mode .chapters-fab {
-    top: 12px;
-}
-
-body.aru-desktop-mode .chapters-panel:not(.msg-files-popover) {
-    top: 54px;
-}
-
 .wd-chat-snapshot {
     pointer-events: none;
     user-select: none;

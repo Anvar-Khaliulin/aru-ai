@@ -305,6 +305,14 @@ const app = {
         });
 
 
+        let _tokenDraftTimer = null;
+        document.getElementById('prompt-input').addEventListener('input', () => {
+            clearTimeout(_tokenDraftTimer);
+            _tokenDraftTimer = setTimeout(() => {
+                ChatController.updateTokenBadgeCount?.();
+            }, 120);
+        });
+
         document.getElementById('prompt-input').addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();

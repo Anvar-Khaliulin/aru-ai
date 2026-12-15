@@ -188,6 +188,7 @@ export const UI = {
             setTimeout(() => toast.remove(), 500);
         }, 3500);
         if (typeof lucide !== 'undefined') lucide.createIcons();
+        window.ChatController?.syncComposerContextBar?.();
     },
 
     scrollToBottom() {
@@ -280,6 +281,11 @@ export const UI = {
                         setTimeout(() => msgBtn.classList.remove('text-emerald-500'), 1200);
                     }).catch(() => {});
                 }
+                return;
+            }
+            const regenBtn = e.target.closest ? e.target.closest('[data-regen-msg]') : null;
+            if (regenBtn) {
+                window.ChatController?.regenerateLastMessage?.();
             }
         });
     },
@@ -358,6 +364,7 @@ export const UI = {
         btn.setAttribute('aria-label', label);
         btn.dataset.sending = isSending ? 'true' : 'false';
         if (typeof lucide !== 'undefined') lucide.createIcons();
+        window.ChatController?.syncComposerContextBar?.();
     },
 
     appendMessage(msg) {
@@ -405,6 +412,7 @@ export const UI = {
         }
 
         const dbIdAttr = (msg.id !== undefined && msg.id !== null) ? ` data-msg-id="${msg.id}"` : '';
+        const errAttr = msg.isError ? ' data-msg-error="1"' : '';
 
         let html = '';
 
@@ -438,7 +446,7 @@ export const UI = {
             }
 
             html = `
-            <div class="flex gap-3 mb-6 flex-row-reverse animate-fade-in-up group${filesBadgeHTML ? ' relative z-10' : ''}"${dbIdAttr}>
+            <div class="flex gap-3 mb-6 flex-row-reverse animate-fade-in-up group${filesBadgeHTML ? ' relative z-10' : ''}" data-msg-role="user"${dbIdAttr}>
                 <div class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-500 overflow-hidden">
                     <i data-lucide="user" class="w-5 h-5"></i>
                 </div>
@@ -496,7 +504,7 @@ export const UI = {
             }
 
             html = `
-            <div class="flex flex-col mb-8 animate-fade-in-up group"${dbIdAttr}>
+            <div class="flex flex-col mb-8 animate-fade-in-up group" data-msg-role="model"${dbIdAttr}${errAttr}>
                 <div class="flex gap-4">
                     <div class="flex flex-col items-center">
                         <div class="w-10 h-10 rounded-full bg-aru-50 dark:bg-aru-900/50 flex items-center justify-center border border-aru-100 dark:border-aru-800 shadow-sm relative text-xl">
@@ -529,9 +537,29 @@ export const UI = {
             if (typeof hljs !== 'undefined' && addedEl) {
                 addedEl.querySelectorAll('pre code:not(.hljs):not([data-highlighted])').forEach((el) => hljs.highlightElement(el));
             }
+            this.syncLastRegenerateButton();
             if (typeof lucide !== 'undefined') lucide.createIcons();
             this.scrollToBottom();
         }
+    },
+
+    syncLastRegenerateButton() {
+        const container = this.container || document.getElementById('messages-container');
+        if (!container) return;
+        container.querySelectorAll('.aru-regen-btn').forEach((btn) => btn.remove());
+        const msgs = container.querySelectorAll(':scope > [data-msg-role]');
+        if (!msgs || msgs.length === 0) return;
+        const lastEl = msgs[msgs.length - 1];
+        if (lastEl.getAttribute('data-msg-role') !== 'model') return;
+        const actions = lastEl.querySelector('.msg-actions');
+        if (!actions) return;
+        const t = (aruGlobalState && aruGlobalState.translations) || {};
+        const regenTitle = t.action_regenerate || 'Перегенерировать ответ';
+        actions.insertAdjacentHTML('beforeend', `
+            <button type="button" class="aru-regen-btn text-xs text-gray-400 hover:text-aru-500 flex items-center gap-1 transition-colors" data-regen-msg="1" title="${this.escapeHTML(regenTitle)}" aria-label="${this.escapeHTML(regenTitle)}">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>`);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
     },
 
     /**
@@ -707,6 +735,7 @@ export const UI = {
         `).join('');
 
         if (typeof lucide !== 'undefined') lucide.createIcons();
+        window.ChatController?.syncComposerContextBar?.();
     },
 
     clearAttachments() {
@@ -796,29 +825,35 @@ export const UI = {
 
         if (pct >= 100) {
             if (overlay) {
-                overlay.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => overlay?.remove(), 400);
+                overlay.classList.add('opacity-0');
+                setTimeout(() => overlay?.remove(), 350);
             }
             return;
         }
 
         if (!overlay) {
             const html = `
-            <div id="model-loading-overlay" role="status" aria-live="polite" class="fixed top-4 right-4 z-[90] max-w-xs w-[280px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-2xl shadow-xl px-4 py-3 flex items-center gap-3 transition-all duration-300">
-                <div class="relative w-9 h-9 shrink-0">
-                    <div class="absolute inset-0 rounded-full border-2 border-aru-100 dark:border-aru-900/60"></div>
-                    <div class="absolute inset-0 rounded-full border-2 border-aru-500 border-t-transparent animate-spin"></div>
-                    <div class="absolute inset-0 flex items-center justify-center text-sm">🦊</div>
-                </div>
-                <div class="min-w-0 flex-1 space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-gray-800 dark:text-gray-100 truncate">${this.escapeHTML(t.model_loading_title || 'Загрузка памяти ИИ')}</span>
-                        <span id="model-progress-text" class="text-[10px] font-mono font-bold text-aru-500 shrink-0">${pct}%</span>
+            <div id="model-loading-overlay" role="status" aria-live="polite"
+                class="fixed inset-0 z-[180] flex items-center justify-center bg-black/45 p-4 transition-opacity duration-300">
+                <div class="w-full max-w-xs bg-white dark:bg-[#1c1c1e] rounded-2xl shadow-2xl p-6 text-center space-y-4 border border-gray-100 dark:border-[#2b2b2f]">
+                    <div class="relative w-16 h-16 mx-auto">
+                        <div class="absolute inset-0 rounded-full border-4 border-aru-100 dark:border-aru-900/50"></div>
+                        <div class="absolute inset-0 rounded-full border-4 border-aru-500 border-t-transparent animate-spin"></div>
+                        <div class="absolute inset-0 flex items-center justify-center text-xl">🦊</div>
                     </div>
-                    <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                        <div id="model-progress-bar" class="h-full bg-aru-500 transition-all duration-300" style="width: ${pct}%"></div>
+                    <div class="space-y-1.5">
+                        <h3 class="text-base font-bold text-gray-900 dark:text-white">${this.escapeHTML(t.model_loading_title || 'Загрузка мозга ИИ')}</h3>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">${this.escapeHTML(t.model_loading_desc || 'Семантическое ядро обеспечивает долгосрочную память Ару. Это происходит только один раз.')}</p>
+                        <div id="model-progress-sub" class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-[#232326] text-gray-500 dark:text-gray-400">${this.escapeHTML(badgeLabel)}</div>
                     </div>
-                    <div id="model-progress-sub" class="text-[10px] text-gray-400 truncate">${this.escapeHTML(badgeLabel)}</div>
+                    <div class="space-y-1.5">
+                        <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                            <div id="model-progress-bar" class="h-full bg-aru-500 transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                        <div id="model-progress-text" class="text-[11px] font-bold text-aru-500 tracking-wide">
+                            ${this.escapeHTML((t.model_loading_progress || 'Загрузка модели: {p}%').replace('{p}', pct))}
+                        </div>
+                    </div>
                 </div>
             </div>`;
             document.body.insertAdjacentHTML('beforeend', html);
@@ -830,7 +865,7 @@ export const UI = {
         const sub = document.getElementById('model-progress-sub');
 
         if (bar) bar.style.width = `${pct}%`;
-        if (text) text.textContent = `${pct}%`;
+        if (text) text.textContent = (t.model_loading_progress || 'Загрузка модели: {p}%').replace('{p}', pct);
         if (sub && modelName) sub.textContent = badgeLabel;
     }
 };

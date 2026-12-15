@@ -475,19 +475,6 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
                     </button>
                 </div>
 
-                <!-- Sections & Chapters (in-chat navigation) -->
-                <button type="button" id="chapters-fab" class="chapters-fab hidden" data-i18n-title="chapters_button"
-                    title="Разделы и главы" aria-label="Sections & chapters">
-                    <i data-lucide="list" class="w-4 h-4"></i>
-                </button>
-                <div id="chapters-panel" class="chapters-panel hidden">
-                    <div id="chapters-list" class="chapters-list"></div>
-                    <div class="chapters-footer">
-                        <button type="button" id="chapters-add-section" class="chapters-add-section"
-                            data-i18n="chapters_add_section">+ Раздел</button>
-                    </div>
-                </div>
-
                 <!-- Messages List -->
                 <div id="messages-container" class="chat-stream flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth z-10 relative">
                     <!-- Messages will be injected here -->
@@ -512,8 +499,31 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
                 <!-- Input Area -->
                 <div id="chat-input-area" class="composer-area p-4 bg-white dark:bg-gray-900 z-20">
                     <div id="prompt-input-container" class="max-w-4xl mx-auto relative">
-                        <!-- Active Context & Canvas Bar -->
-                        <div id="composer-context-bar" class="hidden flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-xs"></div>
+                        <!-- Active Context Bar: Chapters, Token Chip & Canvas Switch -->
+                        <div id="composer-context-bar" class="hidden flex flex-col gap-1.5 mb-2 px-1 text-xs relative">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <!-- Chapters & Sections (bottom-left, opens upward) -->
+                                <div id="composer-chapters-slot" class="relative shrink-0 hidden">
+                                    <button type="button" id="chapters-fab" class="chapters-fab hidden" data-i18n-title="chapters_button"
+                                        title="Разделы и главы" aria-label="Sections & chapters">
+                                        <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <div id="chapters-panel" class="chapters-panel chapters-panel-up hidden">
+                                        <div id="chapters-list" class="chapters-list"></div>
+                                        <div class="chapters-footer">
+                                            <button type="button" id="chapters-add-section" class="chapters-add-section"
+                                                data-i18n="chapters_add_section">+ Раздел</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Token Chip & Usage Popover -->
+                                <div id="composer-tokens-slot" class="relative shrink-0"></div>
+
+                                <!-- Canvas Context Switch (when artifact canvas is active) -->
+                                <div id="composer-canvas-slot" class="relative shrink-0"></div>
+                            </div>
+                        </div>
 
                         <!-- Attachments Preview -->
                         <div id="attachments-preview"

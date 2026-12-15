@@ -981,6 +981,13 @@ export const DB = {
         return id;
     },
 
+    deleteMessage(id) {
+        if (id === null || id === undefined) return false;
+        this.run("UPDATE chat_chapters SET anchor_message_id = NULL WHERE anchor_message_id = ?", [id], false);
+        this.run("DELETE FROM messages WHERE id = ?", [id]);
+        return true;
+    },
+
     updateChatTitle(id, title) {
         this.run("UPDATE chats SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [title, id]);
         this.save();

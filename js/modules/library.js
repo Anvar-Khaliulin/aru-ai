@@ -34,10 +34,26 @@ export const Library = {
     renderModal() {
         const appState = window.aruState || {};
         const t = appState.translations || {};
-        const ft = this.state.filterType || 'all';
-        const activeTabCls = 'px-2.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white transition';
-        const idleTabCls = 'px-2.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap text-gray-500 hover:text-gray-700 dark:text-gray-400 transition';
+        const allowedFilters = ['all', 'game', 'app', 'doc', 'analytics'];
+        const ft = allowedFilters.includes(this.state.filterType) ? this.state.filterType : 'all';
+        this.state.filterType = ft;
         const viewIcon = this.state.viewMode === 'list' ? 'layout-grid' : 'list';
+        const filterTypes = [
+            { id: 'game', icon: 'gamepad-2', activeColor: 'text-orange-600 dark:text-orange-400', label: t.lib_type_game || t.lib_label_game || 'Aru Game' },
+            { id: 'app', icon: 'layout', activeColor: 'text-purple-600 dark:text-purple-400', label: t.lib_type_app || t.lib_label_app || 'Aru App' },
+            { id: 'doc', icon: 'file-text', activeColor: 'text-emerald-600 dark:text-emerald-400', label: t.lib_type_doc || t.lib_label_doc || 'Aru Doc' },
+            { id: 'analytics', icon: 'bar-chart-3', activeColor: 'text-blue-600 dark:text-blue-400', label: t.lib_type_analytics || t.lib_label_analytics || 'AnDoc' }
+        ];
+        const allBtnCls = ft === 'all'
+            ? 'px-2.5 h-8 text-xs font-medium rounded-lg whitespace-nowrap bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white transition'
+            : 'px-2.5 h-8 text-xs font-medium rounded-lg whitespace-nowrap text-gray-500 hover:text-gray-700 dark:text-gray-400 transition';
+        const typeButtonsHtml = filterTypes.map(item => {
+            const isActive = ft === item.id;
+            const cls = isActive
+                ? `w-8 h-8 flex items-center justify-center rounded-lg bg-white dark:bg-gray-700 shadow-sm ${item.activeColor} transition`
+                : 'w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 transition';
+            return `<button type="button" onclick="window.Library.setFilter('${item.id}')" id="lib-filter-${item.id}" class="${cls}" title="${UI.escapeHTML(item.label)}" aria-label="${UI.escapeHTML(item.label)}" aria-pressed="${isActive}"><i data-lucide="${item.icon}" class="w-4 h-4"></i></button>`;
+        }).join('');
         const html = `
         <div id="modal-library-overlay" class="fixed top-[60px] md:top-[72px] inset-x-0 bottom-0 z-[100] flex items-center justify-center bg-white/5 dark:bg-black/5 backdrop-blur-md fade-in p-2 md:p-4" onclick="if (event.target === this) document.getElementById('modal-container').innerHTML=''">
             <div class="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-3xl h-[80dvh] flex flex-col shadow-2xl relative overflow-hidden" role="dialog" aria-modal="true">
@@ -54,10 +70,9 @@ export const Library = {
                 <!-- Toolbar -->
                 <div id="lib-toolbar" class="p-3 md:p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col md:flex-row md:flex-wrap md:items-center gap-2.5 md:gap-3 bg-white dark:bg-gray-900">
                     <div class="flex items-center justify-start gap-2 w-full md:w-auto">
-                        <div class="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1 shrink-0">
-                            <button type="button" onclick="window.Library.setFilter('all')" id="lib-filter-all" class="${ft === 'all' ? activeTabCls : idleTabCls}">${t.lib_filter_all || 'All'}</button>
-                            <button type="button" onclick="window.Library.setFilter('apps')" id="lib-filter-apps" class="${ft === 'apps' ? activeTabCls : idleTabCls}">${t.lib_filter_apps || 'Apps'}</button>
-                            <button type="button" onclick="window.Library.setFilter('docs')" id="lib-filter-docs" class="${ft === 'docs' ? activeTabCls : idleTabCls}">${t.lib_filter_docs || 'Docs'}</button>
+                        <div class="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-800 rounded-xl p-1 shrink-0">
+                            <button type="button" onclick="window.Library.setFilter('all')" id="lib-filter-all" class="${allBtnCls}" aria-pressed="${ft === 'all'}">${t.lib_filter_all || 'All'}</button>
+                            ${typeButtonsHtml}
                         </div>
                         <button type="button" onclick="window.Library.toggleViewMode()" id="lib-view-toggle" class="w-9 h-9 flex shrink-0 items-center justify-center bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-500 rounded-xl transition-all shadow-sm active:scale-95" title="${t.lib_toggle_view || 'Toggle View'}">
                             <i data-lucide="${viewIcon}" class="w-4 h-4"></i>
@@ -154,17 +169,33 @@ export const Library = {
     },
 
     setFilter(type) {
-        this.state.filterType = type;
-        // Updates the visual tab states for filtering interaction
-        ['all', 'apps', 'docs'].forEach(t => {
-            const btn = document.getElementById(`lib-filter-${t}`);
+        const activeColors = {
+            all: ['text-gray-900', 'dark:text-white'],
+            game: ['text-orange-600', 'dark:text-orange-400'],
+            app: ['text-purple-600', 'dark:text-purple-400'],
+            doc: ['text-emerald-600', 'dark:text-emerald-400'],
+            analytics: ['text-blue-600', 'dark:text-blue-400']
+        };
+        const normalized = Object.prototype.hasOwnProperty.call(activeColors, type) ? type : 'all';
+        this.state.filterType = normalized;
+        Object.keys(activeColors).forEach(k => {
+            const btn = document.getElementById(`lib-filter-${k}`);
             if (!btn) return;
-            if (t === type) {
-                btn.classList.add('bg-white', 'dark:bg-gray-700', 'shadow-sm', 'text-gray-900', 'dark:text-white');
-                btn.classList.remove('text-gray-500', 'dark:text-gray-400');
+            const isActive = k === normalized;
+            btn.setAttribute('aria-pressed', String(isActive));
+            btn.classList.remove(
+                'bg-white', 'dark:bg-gray-700', 'shadow-sm',
+                'text-gray-500', 'hover:text-gray-700', 'dark:text-gray-400',
+                'text-gray-900', 'dark:text-white',
+                'text-orange-600', 'dark:text-orange-400',
+                'text-purple-600', 'dark:text-purple-400',
+                'text-emerald-600', 'dark:text-emerald-400',
+                'text-blue-600', 'dark:text-blue-400'
+            );
+            if (isActive) {
+                btn.classList.add('bg-white', 'dark:bg-gray-700', 'shadow-sm', ...activeColors[k]);
             } else {
-                btn.classList.remove('bg-white', 'dark:bg-gray-700', 'shadow-sm', 'text-gray-900', 'dark:text-white');
-                btn.classList.add('text-gray-500', 'dark:text-gray-400');
+                btn.classList.add('text-gray-500', 'hover:text-gray-700', 'dark:text-gray-400');
             }
         });
         this.loadModules();
@@ -332,6 +363,8 @@ export const Library = {
             if (activeTab) {
                 activeTab.artifact = { type: m.type, title: m.name, code: m.content, source: 'module', storageScope };
                 activeTab.isCanvasOpen = true;
+                activeTab.canvasSessionActive = true;
+                activeTab.includeCanvasInPrompt = true;
             }
             CanvasManager.renderArtifact(m.type, m.name, m.content, { source: 'module', storageScope });
         }
