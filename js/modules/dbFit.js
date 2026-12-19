@@ -299,6 +299,8 @@ export const DBFitMethods = {
         if (!d.log_date) return null;
         const exercises = Array.isArray(d.exercises) ? JSON.stringify(d.exercises) : (d.exercises || '[]');
         let id = Number(d.id) || null;
+        const prev = id ? this.getFitWorkout(id) : null;
+        const prevDate = prev && prev.log_date ? prev.log_date : null;
         if (id) {
             this.run(`UPDATE fit_workouts SET log_date = ?, log_time = ?, plan_day_id = ?, title = ?, exercises = ?,
                 duration_min = ?, volume_kg = ?, rpe = ?, status = ?, note = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
@@ -312,6 +314,9 @@ export const DBFitMethods = {
             id = this._lastInsertId('fit_workouts');
         }
         this._fitSyncWorkoutStatus(d.log_date, false);
+        if (prevDate && prevDate !== d.log_date) {
+            this._fitSyncWorkoutStatus(prevDate, false);
+        }
         if (autoSave) {
             this.save();
             this._emitFitUpdate();
@@ -1063,12 +1068,16 @@ export const DBFitMethods = {
                 [d.log_date, d.protection || '', d.note || '', d.log_time || ''], false);
             id = this._lastInsertId('fit_intimacy_logs');
         }
-        if (autoSave) this.save();
+        if (autoSave) {
+            this.save();
+            this._emitFitUpdate();
+        }
         return id;
     },
 
     deleteFitIntimacyLog(id) {
         this.run("DELETE FROM fit_intimacy_logs WHERE id = ?", [Number(id)]);
+        this._emitFitUpdate();
     },
 
     getFitLatestWeight() {
@@ -1322,7 +1331,9 @@ export const DBFitMethods = {
             if (p.goal) {
                 profileBits.push(`goal: ${teenSafe && p.goal === 'lose' ? 'healthy growth & maintenance (teen mode)' : (goalLabels[p.goal] || p.goal)}`);
             }
-            if (p.target_weight != null && !(teenSafe && p.goal === 'lose')) {
+            const latestWeight = this.getFitLatestWeight?.()?.weight ?? null;
+            const hideTargetForTeen = teenSafe && (p.goal === 'lose' || (latestWeight !== null && Number(p.target_weight) < Number(latestWeight)));
+            if (p.target_weight != null && !hideTargetForTeen) {
                 profileBits.push(`target weight: ${p.target_weight} kg${p.target_date ? ` by ${p.target_date}` : ''}`);
             }
             if (p.height_cm) profileBits.push(`height: ${p.height_cm} cm`);
@@ -1332,7 +1343,10 @@ export const DBFitMethods = {
             const toneLabels = { supportive: 'supportive', neutral: 'neutral and factual', coach: 'concise coaching' };
             if (p.aru_tone && p.aru_tone !== 'supportive') profileBits.push(`preferred Aru tone: ${toneLabels[p.aru_tone] || p.aru_tone}`);
             if (p.calorie_min != null || p.calorie_max != null) {
-                profileBits.push(`calorie corridor: ${p.calorie_min != null ? p.calorie_min : '—'}–${p.calorie_max != null ? p.calorie_max : '—'} kcal`);
+                const teenFloor = p.sex === 'male' ? 1800 : 1600;
+                const calMin = p.calorie_min != null ? (teenSafe ? Math.max(teenFloor, Number(p.calorie_min)) : Number(p.calorie_min)) : null;
+                const calMax = p.calorie_max != null ? (teenSafe ? Math.max(calMin ?? teenFloor, Math.max(teenFloor, Number(p.calorie_max))) : Number(p.calorie_max)) : null;
+                profileBits.push(`calorie corridor: ${calMin != null ? calMin : '-'}-${calMax != null ? calMax : '-'} kcal`);
             }
             const macroTargets = [];
             if (p.protein_target != null) macroTargets.push(`P ${p.protein_target}g`);

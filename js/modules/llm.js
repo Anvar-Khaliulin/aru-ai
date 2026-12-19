@@ -99,11 +99,13 @@ export class LLMClient {
 
     // Child/teen profiles get a hard temperature ceiling: high temperature degrades
     // instruction-following on weak local models, which is exactly where mode rules fail.
-    effectiveTemperature(ageMode = this.ageMode) {
+    effectiveTemperature(ageMode = this.ageMode, overrideTemp = undefined) {
+        const parsedOverride = overrideTemp !== undefined ? parseFloat(overrideTemp) : NaN;
+        const base = Number.isFinite(parsedOverride) ? parsedOverride : this.temperature;
         if (ageMode === 'child' || ageMode === 'teen') {
-            return Math.min(this.temperature, 0.5);
+            return Math.min(base, 0.5);
         }
-        return this.temperature;
+        return base;
     }
 
     _estimatePromptTokens(sysInstr, history, currentMessage) {
@@ -145,7 +147,7 @@ export class LLMClient {
         }
     }
 
-    async _readSSEStream(response, onEvent) {
+    async _readSSEStream(response, onEvent, { idleTimeoutMs = 60000, signal = null } = {}) {
         if (!response.body || typeof response.body.getReader !== 'function') {
             throw new Error('Streaming body unavailable');
         }
@@ -153,26 +155,51 @@ export class LLMClient {
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
 
-        while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
+        const readChunkWithIdleTimeout = async () => {
+            if (!idleTimeoutMs || idleTimeoutMs <= 0) return reader.read();
+            let timer = null;
+            const timeoutPromise = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    try { reader.cancel('Stream idle timeout'); } catch (_) {}
+                    const err = new Error('Stream timed out while waiting for next chunk.');
+                    err.isNetworkError = true;
+                    reject(err);
+                }, idleTimeoutMs);
+            });
+            try {
+                return await Promise.race([reader.read(), timeoutPromise]);
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        };
 
-            const lines = buffer.split(/\r?\n/);
-            buffer = lines.pop() || '';
-            for (const rawLine of lines) {
-                const line = rawLine.trim();
-                if (!line || line.startsWith(':')) continue;
-                if (line.startsWith('data:')) {
-                    const dataStr = line.slice(5).trim();
-                    if (!dataStr) continue;
-                    onEvent(dataStr);
+        try {
+            while (true) {
+                if (signal && signal.aborted) {
+                    throw new DOMException('Aborted', 'AbortError');
+                }
+                const { value, done } = await readChunkWithIdleTimeout();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+
+                const lines = buffer.split(/\r?\n/);
+                buffer = lines.pop() || '';
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+                    if (!line || line.startsWith(':')) continue;
+                    if (line.startsWith('data:')) {
+                        const dataStr = line.slice(5).trim();
+                        if (!dataStr) continue;
+                        onEvent(dataStr);
+                    }
                 }
             }
-        }
-        if (buffer.trim().startsWith('data:')) {
-            const tail = buffer.trim().slice(5).trim();
-            if (tail) onEvent(tail);
+            if (buffer.trim().startsWith('data:')) {
+                const tail = buffer.trim().slice(5).trim();
+                if (tail) onEvent(tail);
+            }
+        } finally {
+            try { reader.releaseLock?.(); } catch (_) {}
         }
     }
 
@@ -220,8 +247,10 @@ export class LLMClient {
         const payload = {
             contents,
             generationConfig: {
-                temperature: this.effectiveTemperature(ageMode),
-                maxOutputTokens: this.maxOutputTokens,
+                temperature: this.effectiveTemperature(ageMode, options.temperature),
+                maxOutputTokens: options.maxOutputTokens !== undefined
+                    ? LLMClient._clampOutputTokens(options.maxOutputTokens)
+                    : this.maxOutputTokens,
             }
         };
 
@@ -229,13 +258,14 @@ export class LLMClient {
             payload.systemInstruction = { parts: [{ text: sysInstr }] };
         }
 
-        // Native Google safety filters as a backstop for child profiles (no cost, server-side)
-        if (ageMode === 'child') {
+        // Native Google safety filters as a backstop for child/teen profiles (no cost, server-side)
+        if (ageMode === 'child' || ageMode === 'teen') {
+            const threshold = ageMode === 'child' ? 'BLOCK_LOW_AND_ABOVE' : 'BLOCK_MEDIUM_AND_ABOVE';
             payload.safetySettings = [
-                { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-                { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-                { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-                { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }
+                { category: 'HARM_CATEGORY_HARASSMENT', threshold },
+                { category: 'HARM_CATEGORY_HATE_SPEECH', threshold },
+                { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold },
+                { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold }
             ];
         }
 
@@ -289,7 +319,7 @@ export class LLMClient {
                     fullText += delta;
                     options.onStream(fullText, delta);
                 }
-            });
+            }, { signal: options.signal });
 
             this._recordResult({
                 provider: 'gemini',
@@ -300,8 +330,8 @@ export class LLMClient {
                 onMeta: options.onMeta
             });
 
+            if (safetyBlocked) return null;
             if (!fullText) {
-                if (safetyBlocked) return null;
                 throw new Error('Invalid response from LLM (empty stream)');
             }
             return fullText;
@@ -381,8 +411,10 @@ export class LLMClient {
         const payload = {
             model: this.modelName,
             messages: messages,
-            temperature: this.effectiveTemperature(ageMode),
-            max_tokens: this.maxOutputTokens
+            temperature: this.effectiveTemperature(ageMode, options.temperature),
+            max_tokens: options.maxOutputTokens !== undefined
+                ? LLMClient._clampOutputTokens(options.maxOutputTokens)
+                : this.maxOutputTokens
         };
         if (wantStream) {
             payload.stream = true;
@@ -444,7 +476,7 @@ export class LLMClient {
                     fullText += piece;
                     options.onStream(fullText, piece);
                 }
-            });
+            }, { signal: options.signal });
 
             this._recordResult({
                 provider: this.llmType,

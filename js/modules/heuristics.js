@@ -6,6 +6,19 @@ Heuristic engine analyzing user sentiment and calculating dynamic emotional resp
 import { aruGlobalState as state } from './aruState.js';
 import { DB } from './db.js';
 
+export const ALLOWED_EMOTIONS = new Set([
+    'normal', 'happy', 'love', 'cool', 'crazy', 'angry',
+    'sad', 'cry', 'please', 'oh', 'thinking', 'geek', 'rock', 'sleep', 'wow'
+]);
+
+export const ALLOWED_REACTIONS = new Set([
+    '😮', '😊', '🔥', '👍', '💪', '😔', '😢', '😂', '❤️', '🎉', '🤔', '👏', '✨', '🫂'
+]);
+
+const HEAVY_SAFE_REACTIONS = new Set(['😔', '😢', '🫂']);
+
+const DONE_COL_RX = /готов|done|выполнен(?:о|ы|а|ные|ный|ная)|заверш|сделан|дайын|аяқтал|complete|finish/i;
+
 export const Heuristics = {
 
     // Tuning configuration parameters for emotional state calculation algorithms
@@ -28,14 +41,14 @@ export const Heuristics = {
     // Topic dictionaries reused by both mood calculation and sticker selection
     _keywords: {
         geeky: [
-            'код', 'программиров', 'скрипт', 'функция', 'баг', 'фича', 'алгоритм', 'запрос',
+            'код', 'программиров', 'скрипт', 'функция', 'баг', 'фича', 'алгоритм', 'sql-запрос', 'http-запрос',
             'code', 'debug', 'script', 'function', 'python', 'javascript', 'sql', 'query', 'api', 'backend',
-            'бағдарлама', 'скрипт', 'функция', 'алгоритм', 'деректер', 'жүйе', 'сұрау'
+            'бағдарлама', 'скрипт', 'функция', 'алгоритм', 'дерекқор', 'кодтау'
         ],
         musical: [
-            'музыка', 'песня', 'рок', 'метал', 'рэп',
-            'music', 'song', 'rock', 'metal', 'guitar',
-            'ән', 'әуен', 'күй', 'рок', 'метал'
+            'музыка', 'песня', 'рок-музык', 'рок музык', 'метал', 'рэп',
+            'music', 'song', 'rock music', 'rock band', 'metal', 'guitar',
+            'ән', 'әуен', 'күйші', 'домбыра', 'күй тарт', 'рок', 'метал'
         ]
     },
 
@@ -46,42 +59,43 @@ export const Heuristics = {
             /\b(?:ты|ару)\s+(?:молодец|умница|лучшая|супер|классная|гений|красава)\b/i,
             /\b(?:thank you|thanks)\b/i,
             /\b(?:you(?:'re| are)|aru(?: is|'s)?)\s+(?:great|awesome|amazing|brilliant|helpful|the best|smart)\b/i,
-            /\b(?:рахмет|алғыс)\b/i,
-            /\b(?:сен|ару)\s+(?:кереметсің|жарайсың|ақылдысың|ең жақсысың)\b/i
+            /\b(?:рахмет(?:ім|ің|іміз)?|алғыс(?:ым|ың)?)\b/i,
+            /\b(?:сен|сіз|ару)\s+(?:кереметсің|жарайсың|ақылдысың|ең жақсысың)\b/i
         ],
         negativeFeedback: [
-            /\b(?:дура|тупая|глупая|отстой|бесишь|заткнись|ненавижу)\b/i,
-            /\b(?:ты|ару)\s+(?:тупая|бесполезная|ужасная|глупая|дура)\b/i,
-            /\b(?:idiot|stupid|useless|shut up|hate you|worst|annoying)\b/i,
-            /\b(?:you(?:'re| are)|aru(?: is|'s)?)\s+(?:stupid|useless|awful|terrible|annoying)\b/i,
-            /\b(?:ақымақ|топас|мисыз|жек көрем|кет|жоғал)\b/i,
-            /\b(?:сен|ару)\s+(?:жамансың|ақымақсың|топассың|пайдасызсың)\b/i
+            /\b(?:ты|ару|бот|ии)\s+(?:дура|тупая|глупая|отстой|бесишь|бесполезная|ужасная)\b/i,
+            /\b(?:заткнись|ненавижу тебя)\b/i,
+            /\b(?:you(?:'re| are)|aru(?: is|'s)?)\s+(?:stupid|useless|awful|terrible|annoying|idiot|the worst)\b/i,
+            /\b(?:shut up|hate you)\b/i,
+            /\b(?:сен|сіз|ару)\s+(?:жамансың|ақымақсың|топассың|пайдасызсың|мисызсың)\b/i,
+            /\b(?:ақымақсың|топассың|жексұрын|жек көрем сені)\b/i
         ],
         affection: [
             /\b(?:люблю|обожаю)\b/i,
             /\b(?:love you|with love)\b/i,
             /❤️|🥰/i,
-            /\b(?:сүйемін|ғашықпын)\b/i
+            /\b(?:сүйем(?:ін)?|ғашықпын|жақсы көрем(?:ін)?)\b/i
         ],
         apology: [
-            /\b(?:извини|прости|простите)\b/i,
+            /\b(?:извини(?:те)?|прости(?:те)?)\b/i,
             /\b(?:sorry|apolog(?:ize|ise))\b/i,
-            /\b(?:кешір|кешіріңіз|өкінішті)\b/i
+            /\b(?:кешір(?:ші|іңіз|іңізші)?)\b/i
         ],
         request: [
-            /\b(?:пожалуйста|прошу|умоляю)\b/i,
+            /\b(?:прошу|умоляю)\b/i,
+            /\bпожалуйста\s*,/i,
             /\b(?:please|kindly)\b/i,
             /\b(?:өтінемін|өтініп|сұраймын)\b/i
         ],
         humor: [
             /\b(?:ха-ха|ахаха|хаха|лол|смешно)\b/i,
             /\b(?:haha|funny|lol|lmao)\b/i,
-            /\b(?:күлкілі|әзіл|жынды)\b/i
+            /\b(?:күлкілі|әзіл|хаха)\b/i
         ],
         positive: [
             /\b(?:ура|круто|отлично|супер|замечательно|прекрасно|поздравляю)\b/i,
             /\b(?:awesome|great|amazing|wonderful|excellent|congrats|congratulations)\b/i,
-            /\b(?:қуаныш|алақай|керемет|тамаша|құттықтаймын)\b/i
+            /\b(?:алақай|керемет|тамаша|құттықтаймын|қуаныш(?:ты|тымын)?)\b/i
         ],
         surprise: [
             /\b(?:ого|вау|ничего себе)\b/i,
@@ -89,25 +103,24 @@ export const Heuristics = {
             /\b(?:мәссаған|паһ)\b/i
         ],
         grief: [
-            /\b(?:соболезную|жаль|скорб|погиб|погибли|умер|умерла|трагед|увы|печаль)/i,
-            /\b(?:condolence|grief|mourning|tragic|died|dead|sadly|unfortunately)/i,
-            /\b(?:қайғы|қаза|қайтыс|өкініш|көңіл айтам)/i
+            /\b(?:соболезную|скорб[а-яё]*|погиб(?:ла|ли|ло)?|умер(?:ла|ли|ло|ший|шая)?|трагед[а-яё]*|печал[а-яё]*)\b/i,
+            /\b(?:condolence|grief|mourning|tragic|died|dead|bereavement)\b/i,
+            /\b(?:қайғы(?:рамын|лы)?|қаза(?:сы|ға|дан|да|сына)?|қайтыс|көңіл айтам(?:ын)?)\b/i
         ],
         heavy: [
-            /\b(?:войн|конфликт|обстрел|бомб|ракет|дрон|убит|жертв|теракт|катастроф|трагед|насили|геноцид|заложник|беженц|армия|военн)/i,
-            /\b(?:war|conflict|shelling|bomb|missile|drone|killed|casualt|terror|attack|disaster|traged|violence|massacre|genocide|hostage|refugee|military|army)/i,
-            /\b(?:соғыс|қақтығыс|бомб|зымыран|дрон|өлім|қаза|құрбан|теракт|апат|қайғы|зорлық|геноцид|әскер|босқын)/i
+            /\b(?:войн[а-яё]*|военн[а-яё]+\s+конфликт|вооруженн[а-яё]+|обстрел[а-яё]*|бомбеж[а-яё]*|ракетн[а-яё]+\s+удар|теракт[а-яё]*|катастроф[а-яё]*|насили[а-яё]*|геноцид[а-яё]*|заложник[а-яё]*|беженц[а-яё]*)\b/i,
+            /\b(?:war(?:s|fare)?|armed conflict|shelling|bombing|missile strike|airstrike|terrorist attack|casualt(?:y|ies)|tragedy|violence|massacre|genocide|hostage|refugee)\b/i,
+            /\b(?:соғыс(?:тар|қа|та)?|қарулы қақтығыс|бомбалау|зымыран шабуыл|теракт|апат(?:тар|қа|тан|ы)?|құрбан(?:дар|ы)?|зорлық|геноцид|босқын(?:дар)?)\b/i
         ],
         sleep: [
-            /\b(?:спать|устал|устала|сонный|ночь)\b/i,
+            /\b(?:спать|устал|устала|сонный|сонная|пора спать)\b/i,
             /\b(?:sleep|sleepy|tired|late night)\b/i,
-            /\b(?:ұйқы|ұйықтай|шаршадым)\b/i
+            /\b(?:ұйқы(?:м|ң|да)?|ұйықтай(?:мын|сың)?|ұйықтағым|шарша(?:дым|п|ған))\b/i
         ],
         thinking: [
             /\b(?:хм+|хмм+|думаю|наверное|вероятно|возможно)\b/i,
             /\b(?:hm+|hmm+|thinking|maybe|perhaps|likely|consider)\b/i,
-            /\b(?:ойлап|ойлаймын|мүмкін|бәлкім)\b/i,
-            /\.\.\./
+            /\b(?:ойлап|ойлаймын|мүмкін|бәлкім)\b/i
         ],
         sarcasm: [
             /\b(?:подмиг|ирони|сарказм)/i,
@@ -179,6 +192,44 @@ export const Heuristics = {
         return patterns.some(pattern => this._preparePattern(pattern).test(text));
     },
 
+    _isMatchNegated(text, match) {
+        if (!match) return false;
+        const start = match.index;
+        const end = start + match[0].length;
+        const leadNonWord = /^[^a-zа-яёәіңөұүқғһ0-9]/i.test(match[0]) ? 1 : 0;
+        const before = text.slice(Math.max(0, start - 32), start + leadNonWord);
+        if (/(?:^|[^a-zа-яёәіңөұүқғһ0-9])(?:не|нет|ни|нельзя|not|don't|dont|never|no)\s+(?:[a-zа-яёәіңөұүқғһ'-]+\s+){0,2}$/i.test(before)) {
+            return true;
+        }
+        const after = text.slice(end, end + 18);
+        if (/^\s*(?:емес|жоқ)(?![a-zа-яёәіңөұүқғһ0-9])/i.test(after)) {
+            return true;
+        }
+        return false;
+    },
+
+    _countAffirmativeMatches(text, patterns = []) {
+        let count = 0;
+        for (const pattern of patterns) {
+            const prepared = this._preparePattern(pattern);
+            const gFlags = prepared.flags.includes('g') ? prepared.flags : `${prepared.flags}g`;
+            const rx = new RegExp(prepared.source, gFlags);
+            let m;
+            while ((m = rx.exec(text)) !== null) {
+                if (!this._isMatchNegated(text, m)) {
+                    count++;
+                    break;
+                }
+                if (m.index === rx.lastIndex) rx.lastIndex++;
+            }
+        }
+        return count;
+    },
+
+    _matchesAffirmative(text, patterns = []) {
+        return this._countAffirmativeMatches(text, patterns) > 0;
+    },
+
     _countMatches(text, patterns = []) {
         return patterns.reduce((count, pattern) => count + (this._preparePattern(pattern).test(text) ? 1 : 0), 0);
     },
@@ -195,15 +246,16 @@ export const Heuristics = {
             isLongForm: response.length > 260,
             technical: this._hasKeyword(combined, this._keywords.geeky) || String(responseText || '').includes('```'),
             musical: this._hasKeyword(combined, this._keywords.musical) || combined.includes('🎸'),
-            affection: this._matchesAny(combined, this._patterns.affection),
+            affection: this._matchesAffirmative(combined, this._patterns.affection),
             apology: this._matchesAny(response, this._patterns.apology),
             request: this._matchesAny(response, this._patterns.request),
-            humor: this._matchesAny(combined, this._patterns.humor),
-            positive: this._matchesAny(combined, this._patterns.positive),
+            humor: this._matchesAffirmative(combined, this._patterns.humor),
+            positive: this._matchesAffirmative(combined, this._patterns.positive),
             surprise: this._matchesAny(response, this._patterns.surprise),
             grief: this._matchesAny(combined, this._patterns.grief),
             heavy: this._matchesAny(combined, this._patterns.heavy),
-            sleep: this._matchesAny(combined, this._patterns.sleep),
+            sleep: this._matchesAffirmative(combined, this._patterns.sleep),
+            userSleep: this._matchesAffirmative(user, this._patterns.sleep),
             thinking: this._matchesAny(response, this._patterns.thinking),
             sarcasm: this._matchesAny(response, this._patterns.sarcasm),
             anger: this._matchesAny(response, this._patterns.anger),
@@ -212,11 +264,14 @@ export const Heuristics = {
     },
 
     adjustMood(userText, { skipPersist = false } = {}) {
-        if (skipPersist) return;
+        if (skipPersist) {
+            try { this.evaluateLifeEvents({ skipPersist: true }); } catch (_) {}
+            return;
+        }
         const text = this._normalizeText(userText);
 
-        const posCount = this._countMatches(text, this._patterns.positiveFeedback);
-        const negCount = this._countMatches(text, this._patterns.negativeFeedback);
+        const posCount = this._countAffirmativeMatches(text, this._patterns.positiveFeedback);
+        const negCount = this._countAffirmativeMatches(text, this._patterns.negativeFeedback);
 
         // Normalizes sentiment score to a continuous range of [-1, 1]
         let s = 0;
@@ -260,10 +315,11 @@ export const Heuristics = {
         moodNew = Math.max(0, Math.min(100, moodNew));
         sarcasmNew = Math.max(0, Math.min(100, sarcasmNew));
 
-        // Executes topic-specific humor corrections
+        // Executes gentle topic-specific humor nudge without pinning at 100 forever
         let humorNew = humorOld;
-        if (this._hasKeyword(text, this._keywords.geeky)) humorNew = Math.min(100, humorNew + 5);
-        if (this._hasKeyword(text, this._keywords.musical)) humorNew = Math.min(100, humorNew + 2);
+        if (humorNew < 75 && (this._hasKeyword(text, this._keywords.geeky) || this._hasKeyword(text, this._keywords.musical))) {
+            humorNew = Math.min(75, humorNew + 1);
+        }
 
         const changed = (moodNew !== moodOld) || (sarcasmNew !== sarcasmOld) || (humorNew !== humorOld) || (affinityNew !== affinityOld);
 
@@ -277,6 +333,252 @@ export const Heuristics = {
                 console.warn('Failed to persist personality state', e);
             }
         }
+
+        try {
+            this.evaluateLifeEvents({ skipPersist });
+        } catch (e) {
+            console.warn('Heuristics.evaluateLifeEvents failed', e);
+        }
+    },
+
+    _lifeState: {
+        absenceChecked: false,
+        absenceDays: 0,
+        absenceAnnounced: false,
+        tasksDoneToday: 0,
+        tasksBoostDate: '',
+        fitStreakDays: 0,
+        workoutDoneToday: false,
+        fitBoostDate: '',
+        isLateNight: false
+    },
+
+    _localIsoDate(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    },
+
+    _parseDbTimestamp(raw) {
+        if (!raw) return NaN;
+        const s = String(raw).trim();
+        if (!s) return NaN;
+        if (s.includes('T')) return Date.parse(s);
+        return Date.parse(`${s.replace(' ', 'T')}Z`);
+    },
+
+    _loadBoostDates() {
+        try {
+            if (typeof localStorage === 'undefined') return {};
+            const key = `aru_life_boosts_${(DB && DB.dbPath) || 'default'}`;
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+            return {};
+        }
+    },
+
+    _saveBoostDates(obj) {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            const key = `aru_life_boosts_${(DB && DB.dbPath) || 'default'}`;
+            localStorage.setItem(key, JSON.stringify(obj));
+        } catch (_) {}
+    },
+
+    applySessionDecay() {
+        if (!DB || !DB.db) return false;
+        try {
+            const row = DB.query("SELECT mood, sarcasm, humor, affinity, updated_at FROM personality_state WHERE key = 'global' LIMIT 1")[0];
+            if (!row || !row.updated_at) return false;
+            const ts = this._parseDbTimestamp(row.updated_at);
+            if (!Number.isFinite(ts) || (Date.now() - ts) < 6 * 3600000) return false;
+
+            const curMood = Number.isFinite(Number(row.mood)) ? Number(row.mood) : 50;
+            const curSarcasm = Number.isFinite(Number(row.sarcasm)) ? Number(row.sarcasm) : 0;
+            const curHumor = Number.isFinite(Number(row.humor)) ? Number(row.humor) : 50;
+            const curAffinity = Number.isFinite(Number(row.affinity)) ? Number(row.affinity) : 0;
+
+            const mood = Math.round(curMood + (55 - curMood) * 0.15);
+            const sarcasm = Math.max(0, Math.round(curSarcasm * 0.75));
+            const humor = Math.round(curHumor + (50 - curHumor) * 0.2);
+
+            if (mood === curMood && sarcasm === curSarcasm && humor === curHumor) return false;
+            state.setPersonality({ mood, sarcasm, humor, affinity: curAffinity });
+            DB.savePersonalityState('global', { mood, sarcasm, humor, affinity: curAffinity });
+            return true;
+        } catch (_) {
+            return false;
+        }
+    },
+
+    evaluateLifeEvents({ skipPersist = false } = {}) {
+        const now = new Date();
+        const todayKey = this._localIsoDate(now);
+        const hour = now.getHours();
+        this._lifeState.isLateNight = (hour >= 0 && hour < 5);
+
+        if (!DB || !DB.db || skipPersist) return this._lifeState;
+
+        const storedBoosts = this._loadBoostDates();
+        if (!this._lifeState.tasksBoostDate && storedBoosts.tasksBoostDate) {
+            this._lifeState.tasksBoostDate = storedBoosts.tasksBoostDate;
+        }
+        if (!this._lifeState.fitBoostDate && storedBoosts.fitBoostDate) {
+            this._lifeState.fitBoostDate = storedBoosts.fitBoostDate;
+        }
+
+        let moodDelta = 0;
+        let affinityDelta = 0;
+
+        // 1. Long absence warmth (checked once per session before current user message is inserted)
+        if (!this._lifeState.absenceChecked) {
+            this._lifeState.absenceChecked = true;
+            try {
+                const rows = DB.query("SELECT created_at FROM messages WHERE role = 'user' ORDER BY id DESC LIMIT 1");
+                if (rows.length > 0 && rows[0].created_at) {
+                    const lastMs = this._parseDbTimestamp(rows[0].created_at);
+                    if (Number.isFinite(lastMs)) {
+                        const diffDays = Math.floor((Date.now() - lastMs) / 86400000);
+                        if (diffDays >= 3) {
+                            this._lifeState.absenceDays = diffDays;
+                            this._lifeState.absenceAnnounced = false;
+                            if ((state.personality?.mood ?? 50) < 65) moodDelta += 5;
+                            affinityDelta += 2;
+                        }
+                    }
+                }
+            } catch (_) {}
+        }
+
+        // 2. Task Manager productivity today (>= 3 tasks completed today -> genuine encouragement once/day)
+        let tasksDoneToday = 0;
+        try {
+            const plugin = typeof window !== 'undefined' ? window.TaskPlugin : null;
+            let projects = (plugin && plugin._dbReady && Array.isArray(plugin.state?.projects))
+                ? plugin.state.projects
+                : null;
+            if (!Array.isArray(projects)) {
+                const parsed = typeof DB.getPluginData === 'function' ? DB.getPluginData('task') : null;
+                if (Array.isArray(parsed?.projects)) {
+                    projects = parsed.projects;
+                } else {
+                    const row = DB.query("SELECT content FROM modules_data WHERE type = 'plugin' AND name = 'task' LIMIT 1")[0];
+                    if (row && row.content) {
+                        const fallbackParsed = JSON.parse(row.content);
+                        if (Array.isArray(fallbackParsed?.projects)) projects = fallbackParsed.projects;
+                    }
+                }
+            }
+            if (Array.isArray(projects)) {
+                for (const proj of projects) {
+                    const cols = Array.isArray(proj?.columns) ? proj.columns : [];
+                    for (const col of cols) {
+                        const isDoneCol = cols.length > 1 && DONE_COL_RX.test(String(col?.title || ''));
+                        const tasks = Array.isArray(col?.tasks) ? col.tasks : [];
+                        for (const tk of tasks) {
+                            const comp = String(tk?.completedAt || '');
+                            if (comp && this._localIsoDate(new Date(comp)) === todayKey && (tk.done || isDoneCol)) {
+                                tasksDoneToday++;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_) {}
+        this._lifeState.tasksDoneToday = tasksDoneToday;
+        let boostsDirty = false;
+        if (tasksDoneToday >= 3 && this._lifeState.tasksBoostDate !== todayKey) {
+            this._lifeState.tasksBoostDate = todayKey;
+            moodDelta += 4;
+            boostsDirty = true;
+        }
+
+        // 3. Fit & Care consistency (teen/adult modes only; never in child mode or with intimate logs)
+        const ageMode = state.userSettings?.user_mode || 'adult';
+        if (ageMode !== 'child' && DB.tableExists && (DB.tableExists('fit_workouts') || DB.tableExists('fit_daily_logs'))) {
+            try {
+                const since = new Date(now);
+                since.setDate(since.getDate() - 30);
+                const sinceKey = this._localIsoDate(since);
+                const doneDates = new Set();
+                if (DB.tableExists('fit_workouts')) {
+                    const rows = DB.query(
+                        "SELECT DISTINCT log_date FROM fit_workouts WHERE status = 'done' AND log_date >= ? ORDER BY log_date DESC",
+                        [sinceKey]
+                    );
+                    rows.forEach(r => { if (r && r.log_date) doneDates.add(r.log_date); });
+                }
+                if (DB.tableExists('fit_daily_logs')) {
+                    const logRows = DB.query(
+                        "SELECT DISTINCT log_date FROM fit_daily_logs WHERE workout_status = 'done' AND log_date >= ? ORDER BY log_date DESC",
+                        [sinceKey]
+                    );
+                    logRows.forEach(r => { if (r && r.log_date) doneDates.add(r.log_date); });
+                }
+                const doneToday = doneDates.has(todayKey);
+                let streak = 0;
+                const cursor = new Date(now);
+                if (!doneToday) cursor.setDate(cursor.getDate() - 1);
+                while (doneDates.has(this._localIsoDate(cursor))) {
+                    streak++;
+                    cursor.setDate(cursor.getDate() - 1);
+                }
+                this._lifeState.workoutDoneToday = doneToday;
+                this._lifeState.fitStreakDays = streak;
+                if ((doneToday || streak >= 3) && this._lifeState.fitBoostDate !== todayKey) {
+                    this._lifeState.fitBoostDate = todayKey;
+                    moodDelta += 4;
+                    boostsDirty = true;
+                }
+            } catch (_) {}
+        }
+
+        if (boostsDirty) {
+            this._saveBoostDates({
+                tasksBoostDate: this._lifeState.tasksBoostDate || '',
+                fitBoostDate: this._lifeState.fitBoostDate || ''
+            });
+        }
+
+        if (moodDelta !== 0 || affinityDelta !== 0) {
+            const cur = state.personality || {};
+            const mood = Math.max(0, Math.min(100, (Number(cur.mood) || 50) + moodDelta));
+            const affinity = Math.max(0, Math.min(100, (Number(cur.affinity) || 0) + affinityDelta));
+            state.setPersonality({ mood, affinity });
+            try {
+                DB.savePersonalityState('global', {
+                    mood,
+                    sarcasm: Number(cur.sarcasm) || 0,
+                    humor: Number(cur.humor) || 50,
+                    affinity
+                });
+            } catch (_) {}
+        }
+
+        return this._lifeState;
+    },
+
+    getLifeContextPrompt({ consumeAbsence = false } = {}) {
+        const st = this._lifeState || {};
+        const cues = [];
+        if (st.absenceDays >= 3 && !st.absenceAnnounced) {
+            cues.push(`User returned after ${st.absenceDays} days away (greet warmly if natural).`);
+            if (consumeAbsence) st.absenceAnnounced = true;
+        }
+        if (st.tasksDoneToday >= 3) {
+            cues.push(`User already completed ${st.tasksDoneToday} tasks today.`);
+        }
+        if (st.fitStreakDays >= 3) {
+            cues.push(`User is on a ${st.fitStreakDays}-day workout streak.`);
+        } else if (st.workoutDoneToday) {
+            cues.push('User completed a workout today.');
+        }
+        if (st.isLateNight) {
+            cues.push('Local time is late night (gentle, caring tone).');
+        }
+        return cues.length ? `LIFE_CONTEXT: ${cues.join(' ')}` : '';
     },
 
     determineEmotion(responseText, context = {}) {
@@ -285,26 +587,26 @@ export const Heuristics = {
 
         if (!signals.response) return '';
 
-        // Heavy topics should never receive playful or celebratory stickers
-        if (signals.heavy) {
+        // Heavy and bereavement topics must NEVER receive playful or celebratory stickers
+        // (even if LLM emitted [[MOOD:...]]).
+        if (signals.heavy || signals.grief) {
             if (signals.grief) return p.mood < 35 ? 'cry' : 'sad';
             if (signals.apology || signals.request) return 'please';
             if (p.mood < 30) return 'sad';
             return 'thinking';
         }
 
-        if (signals.sleep) return 'sleep';
-
-        if (signals.technical) {
-            if (p.mood >= 80 && !signals.isLongForm) return 'cool';
-            return 'geek';
+        const llmMood = String(context.llmMood || '').toLowerCase().trim();
+        if (llmMood && ALLOWED_EMOTIONS.has(llmMood)) {
+            if (!(llmMood === 'angry' && p.mood >= 40)) {
+                return llmMood;
+            }
         }
 
-        if (signals.apology) return p.mood < 45 ? 'please' : 'sad';
-        if (signals.request) return 'please';
-        if (signals.affection && p.mood >= 30) return 'love';
+        if (signals.userSleep) return 'sleep';
 
-        if (signals.musical && p.mood >= 50) return 'rock';
+        if (signals.apology) return p.mood < 45 ? 'please' : 'sad';
+        if (signals.affection && p.mood >= 30) return 'love';
 
         if (signals.humor) {
             if (p.mood >= 70 && p.humor >= 60) return 'crazy';
@@ -312,11 +614,9 @@ export const Heuristics = {
             return 'oh';
         }
 
-        if (signals.anger && p.mood < 25) return 'angry';
-        if (signals.cool && p.mood >= 80) return 'cool';
-
-        if (signals.surprise && p.mood >= 55) {
-            return p.mood >= 75 ? 'wow' : 'happy';
+        if (signals.technical) {
+            if (p.mood >= 80 && !signals.isLongForm) return 'cool';
+            return 'geek';
         }
 
         if (signals.positive) {
@@ -325,11 +625,26 @@ export const Heuristics = {
             return '';
         }
 
+        if (signals.sleep) return 'sleep';
+        if (signals.request) return 'please';
+        if (signals.musical && p.mood >= 50) return 'rock';
+        if (signals.anger && p.mood < 25) return 'angry';
+        if (signals.cool && p.mood >= 80) return 'cool';
+
+        if (signals.surprise && p.mood >= 55) {
+            return p.mood >= 75 ? 'wow' : 'happy';
+        }
+
         if (signals.sarcasm && p.sarcasm >= 55 && p.mood >= 35 && !signals.isLongForm) {
             return 'oh';
         }
 
         if (signals.thinking) return 'thinking';
+
+        // Late-night gentle sleepiness on short casual replies
+        if (this._lifeState?.isLateNight && !signals.isLongForm && p.mood >= 35) {
+            return 'sleep';
+        }
 
         // Neutral long answers are better without stickers than with random reactions
         if (signals.isLongForm) {
@@ -344,7 +659,26 @@ export const Heuristics = {
         return '';
     },
 
-    getPersonalityPrompt() {
+    validateReaction(rawEmoji, responseText, userText = '', { lastUserHadReaction = false } = {}) {
+        let emoji = String(rawEmoji || '').trim();
+        if (!emoji) return '';
+        // Normalize variation selector for heart so '❤' matches '❤️'
+        if (emoji === '❤') emoji = '❤️';
+        if (!ALLOWED_REACTIONS.has(emoji)) return '';
+
+        const signals = this._collectEmotionSignals(responseText, userText);
+        if (signals.heavy || signals.grief) {
+            return HEAVY_SAFE_REACTIONS.has(emoji) ? emoji : '';
+        }
+
+        if (lastUserHadReaction) {
+            const strongSignal = signals.affection || signals.humor || signals.positive || signals.surprise;
+            if (!strongSignal) return '';
+        }
+        return emoji;
+    },
+
+    getPersonalityPrompt({ consumeAbsence = false } = {}) {
         const p = state.personality;
 
         // Translates numeric limits into a readable sentiment profile
@@ -363,10 +697,11 @@ export const Heuristics = {
         const verbosity = p.mood < 30 ? 'brief' : (p.mood > 75 ? 'detailed' : 'normal');
 
         // Assembles the structured system payload
-        const flags = `FLAGS: ALLOW_SARCASM=${allowSarcasm}; USE_EMOJI=${useEmoji}; CHAT_VERBOSITY=${verbosity}; MOOD=${p.mood}; SARCASM=${p.sarcasm}; AVOID_PLAYFUL_ON_HEAVY_TOPICS=true`;
-        const human = `Current State: Mood ${p.mood}/100 (${moodDesc}); Sarcasm ${p.sarcasm}/100 (${toneDesc}).`;
+        const flags = `FLAGS: ALLOW_SARCASM=${allowSarcasm}; USE_EMOJI=${useEmoji}; CHAT_VERBOSITY=${verbosity}; MOOD=${p.mood}; SARCASM=${p.sarcasm}; HUMOR=${p.humor}; AVOID_PLAYFUL_ON_HEAVY_TOPICS=true`;
+        const human = `Current State: Mood ${p.mood}/100 (${moodDesc}); Sarcasm ${p.sarcasm}/100 (${toneDesc}); Humor ${p.humor}/100.`;
+        const lifeLine = this.getLifeContextPrompt({ consumeAbsence });
         const guidance = 'Tone Guidance: - CHAT_VERBOSITY applies ONLY to casual chat tone, NEVER to detailed explanations the user asks for or to [[ARU_ARTIFACT]] Canvas deliverables (which must always be thorough and complete). - If mood is low, keep your chat tone restrained and neutral. - If sarcasm is high, you may use mild ironic humor on light topics. - If mood is high, be warm and friendly on light topics. - When discussing war, death, illness, violence, disasters, loss, or grief, stay respectful and restrained with no celebratory emojis or jokes. - Use emojis only if USE_EMOJI is true and appropriate.';
 
-        return `${flags}\n${human}\n${guidance}`;
+        return lifeLine ? `${flags}\n${human}\n${lifeLine}\n${guidance}` : `${flags}\n${human}\n${guidance}`;
     }
 };

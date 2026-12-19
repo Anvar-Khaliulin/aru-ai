@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Skills v2 — Studio UI, Project & Library Manager, Live Pipeline Strip,
+Aru Skills v2 - Studio UI, Project & Library Manager, Live Pipeline Strip,
 Studio Run Inspector, Artifact Vault, and Tabbed Orchestration Rail.
 Classic script preloaded in index.html; extended by skills-presets.js & skills-engine.js.
 ---chat.aru-lab.space---PWA---
@@ -37,6 +37,7 @@ Object.assign(window.SkillsPlugin, {
     }, window.SkillsPlugin.state || {}),
 
     MAX_ATTACH: 10,
+    VALID_ROLES: new Set(['planner', 'worker', 'critic', 'synthesizer']),
     _dbReady: false,
     _domMounted: false,
     _llmMod: null,
@@ -48,10 +49,26 @@ Object.assign(window.SkillsPlugin, {
     _runStopped: false,
     _trackSortable: null,
     _stripResizeObserver: null,
+    _skillModalOrigin: 'library',
+
+    _rootEl() {
+        const all = document.querySelectorAll ? document.querySelectorAll('#skills-plugin-root') : [];
+        for (const el of all) {
+            if (!el.closest || !el.closest('.wd-chat-snapshot')) return el;
+        }
+        return null;
+    },
+
+    _byId(id) {
+        const root = this._rootEl();
+        if (!root) return null;
+        const safe = String(id).replace(/"/g, '');
+        return root.querySelector(`[id="${safe}"]`);
+    },
 
     init() {
         this.bindGlobals();
-        const root = document.getElementById('skills-plugin-root');
+        const root = this._rootEl();
         if (!root) return; // Preload pass: no DOM yet; re-triggered by skills-engine.js on mount
 
         if (!(window.DB && window.DB.db)) {
@@ -74,9 +91,10 @@ Object.assign(window.SkillsPlugin, {
             document.addEventListener('keydown', (e) => {
                 if (e.key !== 'Escape') return;
                 if (document.querySelector('#aru-dialog-host .aru-dialog-root')) return;
-                const modal = document.getElementById('skills-modal');
-                if (modal && !modal.classList.contains('hidden') && window.SkillsPlugin) {
-                    window.SkillsPlugin.closeModal();
+                const sp = window.SkillsPlugin;
+                const modal = sp && sp._byId ? sp._byId('skills-modal') : document.getElementById('skills-modal');
+                if (modal && !modal.classList.contains('hidden') && sp) {
+                    sp.closeModal();
                 }
             });
             window.addEventListener('resize', () => {
@@ -88,21 +106,43 @@ Object.assign(window.SkillsPlugin, {
                     window.SkillsPlugin.render();
                 }
             });
-            const onDataReady = () => {
+            const onDbReady = () => {
                 const sp = window.SkillsPlugin;
                 if (!sp) return;
-                if (!sp._domMounted && document.getElementById('skills-plugin-root')) {
+                if (!sp._domMounted && sp._rootEl()) {
                     sp.init();
                 } else if (sp._domMounted && window.DB && window.DB.db) {
                     sp._dbReady = true;
                     sp.refresh();
                 }
             };
-            window.addEventListener('aru-db-initialized', onDataReady);
-            window.addEventListener('aru-sync-applied', onDataReady);
+            const onSyncApplied = () => {
+                const sp = window.SkillsPlugin;
+                if (!sp || !window.DB || !window.DB.db) return;
+                if (!sp._domMounted && sp._rootEl()) {
+                    sp.init();
+                    return;
+                }
+                if (!sp._domMounted) return;
+                const hasDrafts = Object.keys(sp.state.stepDrafts || {}).length > 0;
+                const isEditing = Object.values(sp.state.editingStepRow || {}).some(Boolean);
+                if (sp.state.isRunning || hasDrafts || isEditing) {
+                    sp.state.projects = window.DB.getSkillProjects();
+                    sp.state.skills = window.DB.getSkills();
+                    return;
+                }
+                const savedExpanded = Object.assign({}, sp.state.expandedRuns || {});
+                const savedTab = Object.assign({}, sp.state.activeRunTab || {});
+                sp.refresh();
+                Object.keys(savedExpanded).forEach(k => { if (savedExpanded[k]) sp.state.expandedRuns[k] = true; });
+                Object.keys(savedTab).forEach(k => { sp.state.activeRunTab[k] = savedTab[k]; });
+                sp.renderThread();
+            };
+            window.addEventListener('aru-db-initialized', onDbReady);
+            window.addEventListener('aru-sync-applied', onSyncApplied);
         }
 
-        const thread = document.getElementById('skills-thread');
+        const thread = this._byId('skills-thread');
         if (thread && !thread._skillsBound) {
             thread._skillsBound = true;
             thread.addEventListener('scroll', () => {
@@ -130,7 +170,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     applyI18n() {
-        const root = document.getElementById('skills-plugin-root');
+        const root = this._rootEl();
         if (!root) return;
         root.querySelectorAll('[data-skills-i18n]').forEach(el => {
             const key = el.getAttribute('data-skills-i18n');
@@ -248,7 +288,7 @@ Object.assign(window.SkillsPlugin, {
     // ---------- render ----------
 
     render() {
-        const root = document.getElementById('skills-plugin-root');
+        const root = this._rootEl();
         if (!root) return;
         this.renderHeader();
         this.renderPipelineStrip();
@@ -256,13 +296,13 @@ Object.assign(window.SkillsPlugin, {
         this.renderRail();
         this.syncComposer();
         this.applyRailState();
-        this.hydrateRich(document.getElementById('skills-thread'));
+        this.hydrateRich(this._byId('skills-thread'));
         if (window.lucide) lucide.createIcons();
     },
 
     renderHeader() {
-        const titleEl = document.getElementById('skills-project-title');
-        const subEl = document.getElementById('skills-project-sub');
+        const titleEl = this._byId('skills-project-title');
+        const subEl = this._byId('skills-project-sub');
         if (!titleEl || !subEl) return;
         const p = this.activeProject();
         if (p) {
@@ -292,7 +332,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     renderPipelineStrip() {
-        const strip = document.getElementById('skills-pipeline-strip');
+        const strip = this._byId('skills-pipeline-strip');
         if (!strip) return;
         const p = this.activeProject();
         const activeSteps = (this.state.steps || []).filter(s => s.enabled);
@@ -334,10 +374,10 @@ Object.assign(window.SkillsPlugin, {
             return `
             <button type="button" class="skills-strip-node role-${this.esc(role)}${stCls}"
                 onclick="SkillsPlugin.focusRailStep(${step.id})"
-                title="${this.esc((step.skill_title || sk.title || '—') + ' · ' + this.roleLabel(role))}">
+                title="${this.esc((step.skill_title || sk.title || '-') + ' · ' + this.roleLabel(role))}">
                 <span class="skills-strip-num">${stageIdx + 1}</span>
                 <i data-lucide="${this.roleIcon(role)}" class="w-3.5 h-3.5 shrink-0"></i>
-                <span class="skills-strip-name">${this.esc(step.skill_title || sk.title || '—')}</span>
+                <span class="skills-strip-name">${this.esc(step.skill_title || sk.title || '-')}</span>
                 ${modelShort ? `<span class="skills-strip-model">${this.esc(modelShort)}</span>` : ''}
                 ${revBadge}${pauseBadge}
             </button>`;
@@ -367,7 +407,7 @@ Object.assign(window.SkillsPlugin, {
             </button>
         </div>`;
 
-        const track = document.getElementById('skills-pipeline-strip-track');
+        const track = this._byId('skills-pipeline-strip-track');
         if (track) {
             track.addEventListener('scroll', () => this.updatePipelineStripArrows(), { passive: true });
             track.addEventListener('wheel', (e) => {
@@ -391,8 +431,8 @@ Object.assign(window.SkillsPlugin, {
     },
 
     updatePipelineStripArrows() {
-        const strip = document.getElementById('skills-pipeline-strip');
-        const track = document.getElementById('skills-pipeline-strip-track');
+        const strip = this._byId('skills-pipeline-strip');
+        const track = this._byId('skills-pipeline-strip-track');
         if (!strip || !track) return;
         const wrap = strip.querySelector('.skills-strip-wrap');
         const leftBtn = strip.querySelector('.skills-strip-scroll-btn.is-left');
@@ -411,7 +451,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     scrollPipelineStrip(dir) {
-        const track = document.getElementById('skills-pipeline-strip-track');
+        const track = this._byId('skills-pipeline-strip-track');
         if (!track) return;
         const step = Math.max(140, Math.round((track.clientWidth || 240) * 0.6));
         const delta = (dir < 0 ? -1 : 1) * step;
@@ -430,7 +470,7 @@ Object.assign(window.SkillsPlugin, {
         this.renderRail();
         this.applyRailState();
         if (window.lucide) lucide.createIcons();
-        const card = document.getElementById('skills-step-' + stepId);
+        const card = this._byId('skills-step-' + stepId);
         if (card && typeof card.scrollIntoView === 'function') {
             card.scrollIntoView({ behavior: 'smooth', block: 'center' });
             card.classList.add('st-highlight');
@@ -439,7 +479,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     renderThread() {
-        const thread = document.getElementById('skills-thread');
+        const thread = this._byId('skills-thread');
         if (!thread) return;
         const p = this.activeProject();
         if (!p || this.state.messages.length === 0) {
@@ -451,7 +491,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     scrollThreadToBottom() {
-        const thread = document.getElementById('skills-thread');
+        const thread = this._byId('skills-thread');
         if (!thread || !this.state.stickToBottom) return;
         thread.scrollTop = thread.scrollHeight;
     },
@@ -485,7 +525,7 @@ Object.assign(window.SkillsPlugin, {
         <div class="skills-thread-empty">
             <div class="skills-logo skills-logo-lg"><i data-lucide="blocks" class="w-7 h-7"></i></div>
             <h3>${this.esc(this.getT('plugin_skills_name', 'Aru Skills'))}</h3>
-            <p>${this.esc(this.getT('skills_thread_empty_hint', 'Describe a task — the skills of the relay pass it along and the last one answers.'))}</p>
+            <p>${this.esc(this.getT('skills_thread_empty_hint', 'Describe a task - the skills of the relay pass it along and the last one answers.'))}</p>
             ${presetCards ? `<div class="skills-preset-quick-grid">${presetCards}</div>` : ''}
             ${cta ? `<div class="mt-2">${cta}</div>` : ''}
         </div>`;
@@ -503,7 +543,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     updateMsg(id) {
-        const el = document.getElementById('skills-msg-' + id);
+        const el = this._byId('skills-msg-' + id);
         const m = this.state.messages.find(x => x.id === id);
         if (!el || !m) return;
         el.innerHTML = this.renderMsgInner(m);
@@ -643,7 +683,7 @@ Object.assign(window.SkillsPlugin, {
                     return `
                     <button type="button" class="skills-mini-pill st-${this.esc(r.status || 'pending')}${isAct ? ' is-selected' : ''}"
                         onclick="SkillsPlugin.selectRunTab(${m.id}, 'row-${r.id}')">
-                        <span>${(r.stage_index ?? 0) + 1}. ${this.esc(r.skill_title || '—')}${iter}${ver}</span>
+                        <span>${(r.stage_index ?? 0) + 1}. ${this.esc(r.skill_title || '-')}${iter}${ver}</span>
                         ${dur ? `<span class="skills-mini-dur">${this.esc(dur)}</span>` : ''}
                     </button>`;
                 }).join('')}
@@ -681,7 +721,7 @@ Object.assign(window.SkillsPlugin, {
                 key: `row-${r.id}`,
                 kind: 'row',
                 row: r,
-                label: `${sIdx + 1}. ${r.skill_title || '—'}${iter}${ver}`,
+                label: `${sIdx + 1}. ${r.skill_title || '-'}${iter}${ver}`,
                 sub: dur,
                 status: r.status
             });
@@ -772,7 +812,7 @@ Object.assign(window.SkillsPlugin, {
                 <div class="skills-compare-col">
                     <div class="skills-compare-head">
                         <div class="min-w-0">
-                            <div class="skills-compare-title">${bIdx + 1}. ${this.esc(r.skill_title || '—')}</div>
+                            <div class="skills-compare-title">${bIdx + 1}. ${this.esc(r.skill_title || '-')}</div>
                             <div class="skills-compare-meta">${this.esc(r.provider || '')}${r.model ? ' · ' + this.esc(r.model) : ''}${dur ? ' · ' + this.esc(dur) : ''}</div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -799,9 +839,9 @@ Object.assign(window.SkillsPlugin, {
 
         let verdictPill = '';
         if (r.verdict === 'approve') {
-            verdictPill = `<span class="skills-run-badge ok">VERDICT: APPROVE</span>`;
+            verdictPill = `<span class="skills-run-badge ok">${this.esc(this.getT('skills_verdict_approve', 'Verdict: Approve'))}</span>`;
         } else if (r.verdict === 'revise') {
-            verdictPill = `<span class="skills-run-badge warn">VERDICT: REVISE</span>`;
+            verdictPill = `<span class="skills-run-badge warn">${this.esc(this.getT('skills_verdict_revise', 'Verdict: Revise'))}</span>`;
         }
 
         const bodyHTML = isEditing ? `
@@ -855,7 +895,7 @@ Object.assign(window.SkillsPlugin, {
         const warn = meta.truncated ? `
             <div class="skills-warn">
                 <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
-                <span>${this.esc(this.getT('skills_answer_truncated', 'The answer hit the output limit and may be incomplete — raise "Max output" in the skill settings.'))}</span>
+                <span>${this.esc(this.getT('skills_answer_truncated', 'The answer hit the output limit and may be incomplete - raise "Max output" in the skill settings.'))}</span>
             </div>` : '';
         const arts = (meta.artifacts || [])
             .map(id => window.DB.getSkillArtifact(id))
@@ -924,10 +964,10 @@ Object.assign(window.SkillsPlugin, {
     },
 
     applyRailState() {
-        const rail = document.getElementById('skills-rail');
-        const toggle = document.getElementById('skills-rail-toggle');
-        const backdrop = document.getElementById('skills-rail-backdrop');
-        const layout = document.getElementById('skills-layout');
+        const rail = this._byId('skills-rail');
+        const toggle = this._byId('skills-rail-toggle');
+        const backdrop = this._byId('skills-rail-backdrop');
+        const layout = this._byId('skills-layout');
         if (!rail) return;
         rail.classList.toggle('open', this.state.railOpen);
         if (toggle) toggle.classList.toggle('active', this.state.railOpen);
@@ -938,7 +978,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     renderRail() {
-        const body = document.getElementById('skills-rail-body');
+        const body = this._byId('skills-rail-body');
         if (!body) return;
         const p = this.activeProject();
         if (!p) {
@@ -983,6 +1023,14 @@ Object.assign(window.SkillsPlugin, {
 
     renderRailRelay() {
         const active = this.state.steps.filter(s => s.enabled).length;
+        const enabledSteps = this.state.steps.filter(s => s.enabled);
+        let finalStepId = null;
+        enabledSteps.forEach(s => {
+            if (s.is_final === 1 || s.is_final === true) finalStepId = s.id;
+        });
+        const finalStepIdx = finalStepId != null
+            ? this.state.steps.findIndex(s => s.id === finalStepId)
+            : -1;
         return `
         <div class="skills-rail-section">
             <div class="skills-rail-head">
@@ -996,24 +1044,24 @@ Object.assign(window.SkillsPlugin, {
             </div>
             ${this.state.steps.length === 0
                 ? `<div class="skills-pipeline-placeholder">${this.esc(this.getT('skills_pipeline_empty', 'Add skills from the library to build the relay.'))}</div>`
-                : `<div class="skills-relay-track" id="skills-relay-track">${this.state.steps.map((st, idx) => this.renderStepCard(st, idx)).join('')}</div>`}
+                : `<div class="skills-relay-track" id="skills-relay-track">${this.state.steps.map((st, idx) => this.renderStepCard(st, idx, finalStepIdx >= 0 && idx > finalStepIdx)).join('')}</div>`}
             ${this.renderAddStepControl()}
         </div>`;
     },
 
-    renderStepCard(st, idx) {
+    renderStepCard(st, idx, isAfterFinal = false) {
         const role = (st.role && this.VALID_ROLES?.has(st.role)) ? st.role : (st.skill_role || 'worker');
         const isParallel = idx > 0 && (st.parallel_with_prev === 1 || st.parallel_with_prev === true);
         const maxRev = Math.max(0, parseInt(st.max_revisions, 10) || 0);
         const inputMode = st.input_mode || 'auto';
 
         return `
-        <div class="skills-step-card${st.enabled ? '' : ' is-disabled'}${isParallel ? ' is-parallel' : ''}" data-step-id="${st.id}" id="skills-step-${st.id}">
+        <div class="skills-step-card role-${this.esc(role)}${st.enabled ? '' : ' is-disabled'}${isParallel ? ' is-parallel' : ''}${isAfterFinal && st.enabled ? ' is-after-final' : ''}" data-step-id="${st.id}" id="skills-step-${st.id}">
             <div class="skills-step-top">
                 <i data-lucide="grip-vertical" class="skills-step-drag w-4 h-4 shrink-0"></i>
                 <span class="skills-step-num">${isParallel ? '‖' : (idx + 1)}</span>
                 <div class="min-w-0 flex-1">
-                    <div class="skills-step-title" title="${this.esc(st.skill_title || '')}">${this.esc(st.skill_title || '—')}</div>
+                    <div class="skills-step-title" title="${this.esc(st.skill_title || '')}">${this.esc(st.skill_title || '-')}</div>
                     <div class="skills-step-meta">${this.esc(st.skill_llm_type || '')}${st.skill_model_name ? ' · ' + this.esc(st.skill_model_name) : ''}</div>
                 </div>
                 <label class="skills-switch" title="${this.esc(this.getT('skills_step_enabled', 'Toggle step'))}">
@@ -1042,6 +1090,7 @@ Object.assign(window.SkillsPlugin, {
                 </button>`}
             </div>
 
+            ${isAfterFinal && st.enabled ? `<div class="flex"><span class="skills-chip">${this.esc(this.getT('skills_after_final_badge', 'Skipped (after Final)'))}</span></div>` : ''}
             <div class="skills-step-status" id="skills-step-status-${st.id}"></div>
             <div class="skills-step-bottom">
                 ${idx > 0 ? `
@@ -1061,7 +1110,7 @@ Object.assign(window.SkillsPlugin, {
                     <i data-lucide="flag" class="w-3 h-3"></i> ${this.esc(this.getT('skills_step_final', 'Final'))}
                 </button>
                 <span class="skills-step-bottom-right">
-                    <button type="button" class="btn-skills btn-skills-icon" title="${this.esc(this.getT('skills_edit_skill', 'Edit skill'))}" onclick="SkillsPlugin.openSkillModal(${st.skill_id})">
+                    <button type="button" class="btn-skills btn-skills-icon" title="${this.esc(this.getT('skills_edit_skill', 'Edit skill'))}" onclick="SkillsPlugin.openSkillModal(${st.skill_id}, 'rail')">
                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                     </button>
                     <button type="button" class="btn-skills btn-skills-icon hover:!text-red-500" title="${this.esc(this.getT('skills_remove_step', 'Remove step'))}" onclick="SkillsPlugin.removeStep(${st.id})">
@@ -1152,7 +1201,7 @@ Object.assign(window.SkillsPlugin, {
                 <button type="button" class="btn-skills btn-skills-icon" title="${this.esc(this.getT('skills_link_retry', 'Re-fetch link'))}" onclick="SkillsPlugin.refreshMaterialLink(${it.id})">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                 </button>` : ''}
-                <button type="button" class="btn-skills btn-skills-icon hover:!text-red-500" onclick="SkillsPlugin.deleteItem(${it.id})">
+                <button type="button" class="btn-skills btn-skills-icon hover:!text-red-500" title="${this.esc(this.getT('skills_delete', 'Delete'))}" aria-label="${this.esc(this.getT('skills_delete', 'Delete'))}" onclick="SkillsPlugin.deleteItem(${it.id})">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
             </div>`;
@@ -1202,7 +1251,7 @@ Object.assign(window.SkillsPlugin, {
             try { this._trackSortable.destroy(); } catch (_) {}
             this._trackSortable = null;
         }
-        const track = document.getElementById('skills-relay-track');
+        const track = this._byId('skills-relay-track');
         if (!track || typeof Sortable === 'undefined') return;
         this._trackSortable = Sortable.create(track, {
             animation: 150,
@@ -1241,11 +1290,11 @@ Object.assign(window.SkillsPlugin, {
     },
 
     syncComposer() {
-        const input = document.getElementById('skills-composer-input');
-        const sendBtn = document.getElementById('skills-send-btn');
-        const searchBtn = document.getElementById('skills-search-btn');
-        const errEl = document.getElementById('skills-composer-error');
-        const attachEl = document.getElementById('skills-composer-attachments');
+        const input = this._byId('skills-composer-input');
+        const sendBtn = this._byId('skills-send-btn');
+        const searchBtn = this._byId('skills-search-btn');
+        const errEl = this._byId('skills-composer-error');
+        const attachEl = this._byId('skills-composer-attachments');
         if (!input) return;
         const p = this.activeProject();
 
@@ -1309,7 +1358,7 @@ Object.assign(window.SkillsPlugin, {
             this.syncComposer();
         }
         this.autogrow(el);
-        const sendBtn = document.getElementById('skills-send-btn');
+        const sendBtn = this._byId('skills-send-btn');
         if (sendBtn && !this.state.isRunning) {
             sendBtn.disabled = !el.value.trim() && this.state.attachments.length === 0;
         }
@@ -1334,7 +1383,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     pickFiles(target) {
-        const input = document.getElementById('skills-file-input');
+        const input = this._byId('skills-file-input');
         if (!input) return;
         this._fileTarget = target === 'material' ? 'material' : 'composer';
         input.value = '';
@@ -1352,6 +1401,7 @@ Object.assign(window.SkillsPlugin, {
     async onFilesPicked(input) {
         const p = this.activeProject();
         if (!p || !input.files || input.files.length === 0) return;
+        const targetProjectId = p.id;
         let mod;
         try {
             mod = await this.getFilesModule();
@@ -1365,8 +1415,8 @@ Object.assign(window.SkillsPlugin, {
             try {
                 const content = String(await mod.FileProcessor.parseFile(file));
                 if (target === 'material') {
-                    window.DB.addSkillProjectItem(p.id, { kind: 'file', name: file.name, content });
-                } else {
+                    window.DB.addSkillProjectItem(targetProjectId, { kind: 'file', name: file.name, content });
+                } else if (this.state.activeProjectId === targetProjectId) {
                     if (this.state.attachments.length >= this.MAX_ATTACH) {
                         window.UI.showToast(this.getT('skills_attach_limit', 'Up to 10 attachments per message'), 'alert-circle');
                         break;
@@ -1379,8 +1429,9 @@ Object.assign(window.SkillsPlugin, {
             }
         }
         input.value = '';
+        if (this.state.activeProjectId !== targetProjectId) return;
         if (target === 'material') {
-            this.state.items = window.DB.getSkillProjectItems(p.id);
+            this.state.items = window.DB.getSkillProjectItems(targetProjectId);
             this.renderRail();
             this.toast('skills_created', 'paperclip', 'Added');
         } else {
@@ -1412,6 +1463,7 @@ Object.assign(window.SkillsPlugin, {
     async addComposerLink() {
         const p = this.activeProject();
         if (!p) return;
+        const targetProjectId = p.id;
         if (this.state.attachments.length >= this.MAX_ATTACH) {
             window.UI.showToast(this.getT('skills_attach_limit', 'Up to 10 attachments per message'), 'alert-circle');
             return;
@@ -1425,6 +1477,11 @@ Object.assign(window.SkillsPlugin, {
             ? await this.fetchLinkContent(cleanUrl)
             : { ok: false, title: this.linkName(cleanUrl), text: cleanUrl };
 
+        if (this.state.activeProjectId !== targetProjectId) return;
+        if (this.state.attachments.length >= this.MAX_ATTACH) {
+            window.UI.showToast(this.getT('skills_attach_limit', 'Up to 10 attachments per message'), 'alert-circle');
+            return;
+        }
         this.state.attachments.push({
             kind: 'link',
             name: fetched.title || this.linkName(cleanUrl),
@@ -1439,6 +1496,7 @@ Object.assign(window.SkillsPlugin, {
     async addMaterialLink() {
         const p = this.activeProject();
         if (!p) return;
+        const targetProjectId = p.id;
         const url = await window.UI.prompt(this.getT('skills_link_prompt', 'Paste a link'));
         if (!url || !url.trim()) return;
         const cleanUrl = url.trim();
@@ -1448,14 +1506,16 @@ Object.assign(window.SkillsPlugin, {
             ? await this.fetchLinkContent(cleanUrl)
             : { ok: false, title: this.linkName(cleanUrl), text: cleanUrl };
 
-        window.DB.addSkillProjectItem(p.id, {
+        window.DB.addSkillProjectItem(targetProjectId, {
             kind: 'link',
             name: fetched.title || this.linkName(cleanUrl),
             content: fetched.text || cleanUrl
         });
-        this.state.items = window.DB.getSkillProjectItems(p.id);
-        this.renderRail();
-        this.updateEstimate();
+        if (this.state.activeProjectId === targetProjectId) {
+            this.state.items = window.DB.getSkillProjectItems(targetProjectId);
+            this.renderRail();
+            this.updateEstimate();
+        }
         if (fetched.ok) this.toast('skills_created', 'link', 'Added');
         else this.toast('skills_link_failed', 'alert-triangle', 'Could not fetch page text (saved error note)');
     },
@@ -1463,6 +1523,7 @@ Object.assign(window.SkillsPlugin, {
     async refreshMaterialLink(itemId) {
         const p = this.activeProject();
         if (!p || this.state.isRunning) return;
+        const targetProjectId = p.id;
         const item = this.state.items.find(it => it.id === itemId);
         if (!item) return;
         const url = this._extractUrlFromItem(item);
@@ -1474,9 +1535,11 @@ Object.assign(window.SkillsPlugin, {
             name: fetched.title || item.name,
             content: fetched.text || item.content
         });
-        this.state.items = window.DB.getSkillProjectItems(p.id);
-        this.renderRail();
-        this.updateEstimate();
+        if (this.state.activeProjectId === targetProjectId) {
+            this.state.items = window.DB.getSkillProjectItems(targetProjectId);
+            this.renderRail();
+            this.updateEstimate();
+        }
         if (fetched.ok) this.toast('skills_saved', 'check', 'Saved');
         else this.toast('skills_link_failed', 'alert-triangle', 'Could not fetch page text (saved error note)');
     },
@@ -1604,18 +1667,29 @@ Object.assign(window.SkillsPlugin, {
     updateEstimate() {
         const p = this.activeProject();
         if (!p) return;
-        const wrap = document.getElementById('sk-estimate');
+        const wrap = this._byId('sk-estimate');
         if (wrap) wrap.innerHTML = this.renderEstimateHtml(p);
-        const mini = document.getElementById('skills-composer-estimate');
+        const mini = this._byId('skills-composer-estimate');
         if (mini) {
             const est = this.computeEstimate(p);
             const effCap = est.effectiveLimit || p.context_limit || 65536;
             const over = est.batonTokens > effCap || !!est.limitWarning;
-            mini.innerHTML = `
-                <span class="skills-chip" title="${this.esc(this.getT('skills_est_requests', 'requests'))}"><i data-lucide="workflow" class="w-3 h-3"></i> ${this.esc(est.requestsLabel)}</span>
-                <span class="skills-chip${over ? ' over' : ''}" title="${this.esc(this.getT('skills_est_tokens_in', 'input tokens'))}"><i data-lucide="arrow-down-to-line" class="w-3 h-3"></i> ~${this.fmtTokens(est.totalIn)}</span>`;
+            const reqText = String(est.requestsLabel);
+            const tokText = '~' + this.fmtTokens(est.totalIn);
+            const reqEl = mini.querySelector('[data-sk-est-req]');
+            const tokWrap = mini.querySelector('[data-sk-est-tok-wrap]');
+            const tokEl = mini.querySelector('[data-sk-est-tok]');
+            if (reqEl && tokWrap && tokEl) {
+                if (reqEl.textContent !== reqText) reqEl.textContent = reqText;
+                if (tokEl.textContent !== tokText) tokEl.textContent = tokText;
+                tokWrap.classList.toggle('over', over);
+            } else {
+                mini.innerHTML = `
+                    <span class="skills-chip" title="${this.esc(this.getT('skills_est_requests', 'requests'))}"><i data-lucide="workflow" class="w-3 h-3"></i> <span data-sk-est-req>${this.esc(reqText)}</span></span>
+                    <span class="skills-chip${over ? ' over' : ''}" data-sk-est-tok-wrap title="${this.esc(this.getT('skills_est_tokens_in', 'input tokens'))}"><i data-lucide="arrow-down-to-line" class="w-3 h-3"></i> <span data-sk-est-tok>${this.esc(tokText)}</span></span>`;
+                if (window.lucide) lucide.createIcons();
+            }
         }
-        if (window.lucide) lucide.createIcons();
     },
 
     // ---------- projects & steps ----------
@@ -1696,7 +1770,11 @@ Object.assign(window.SkillsPlugin, {
         const p = this.activeProject();
         if (!p) return;
         if (!(await window.UI.confirm(this.getT('skills_confirm_clear_thread', 'Delete the whole chat, runs and artifacts of this project?')))) return;
-        window.DB.getSkillRuns(p.id, 1000).forEach(r => window.DB.deleteSkillRun(r.id));
+        if (typeof window.DB.deleteAllSkillRuns === 'function') {
+            window.DB.deleteAllSkillRuns(p.id);
+        } else {
+            window.DB.getSkillRuns(p.id, 5000).forEach(r => window.DB.deleteSkillRun(r.id));
+        }
         window.DB.getSkillArtifacts(p.id).forEach(a => window.DB.deleteSkillArtifact(a.id));
         window.DB.clearSkillProjectMessages(p.id);
         this.state.lastArtifactId = null;
@@ -1724,7 +1802,7 @@ Object.assign(window.SkillsPlugin, {
             this.toast('skills_busy_wait', 'loader', 'Wait for the active relay to finish');
             return;
         }
-        const sel = document.getElementById('sk-add-step-skill');
+        const sel = this._byId('sk-add-step-skill');
         const p = this.activeProject();
         if (!sel || !sel.value || !p) return;
         const skillId = parseInt(sel.value, 10);
@@ -1828,12 +1906,12 @@ Object.assign(window.SkillsPlugin, {
     },
 
     setStepStatus(stepId, status, label) {
-        const card = document.getElementById('skills-step-' + stepId);
+        const card = this._byId('skills-step-' + stepId);
         if (card) {
             card.classList.remove('st-done', 'st-error', 'st-running');
             if (status) card.classList.add('st-' + status);
         }
-        const badge = document.getElementById('skills-step-status-' + stepId);
+        const badge = this._byId('skills-step-status-' + stepId);
         if (badge) {
             badge.className = 'skills-step-status' + (status ? ' st-' + status : '');
             badge.innerText = label || (status ? this.getT('skills_status_' + status, status) : '');
@@ -1885,10 +1963,10 @@ Object.assign(window.SkillsPlugin, {
     // ---------- modals ----------
 
     openModal(title, bodyHtml, width) {
-        const modal = document.getElementById('skills-modal');
-        const titleEl = document.getElementById('skills-modal-title');
-        const body = document.getElementById('skills-modal-body');
-        const card = document.getElementById('skills-modal-card');
+        const modal = this._byId('skills-modal');
+        const titleEl = this._byId('skills-modal-title');
+        const body = this._byId('skills-modal-body');
+        const card = this._byId('skills-modal-card');
         if (!modal || !body) return;
         if (titleEl) titleEl.innerText = title;
         if (card) card.style.maxWidth = width || '32rem';
@@ -1898,7 +1976,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     closeModal() {
-        const modal = document.getElementById('skills-modal');
+        const modal = this._byId('skills-modal');
         if (modal) modal.classList.add('hidden');
         this.state.modalKind = null;
         this.state.editingSkillId = null;
@@ -1929,7 +2007,7 @@ Object.assign(window.SkillsPlugin, {
             }).join('');
 
             return `
-            <div class="skills-card">
+            <div class="skills-card is-preset">
                 <div class="skills-card-head">
                     <div class="skills-card-icon"><i data-lucide="${this.esc(pr.icon)}" class="w-4 h-4"></i></div>
                     <div class="min-w-0 flex-1">
@@ -2008,7 +2086,7 @@ Object.assign(window.SkillsPlugin, {
         const cards = skills.map(s => {
             const role = s.role || 'worker';
             return `
-            <div class="skills-card">
+            <div class="skills-card role-${this.esc(role)}">
                 <div class="skills-card-head">
                     <div class="skills-card-icon"><i data-lucide="${this.roleIcon(role)}" class="w-4 h-4"></i></div>
                     <div class="min-w-0 flex-1">
@@ -2070,7 +2148,8 @@ Object.assign(window.SkillsPlugin, {
         return list.map(m => `<option value="${this.esc(m)}"></option>`).join('');
     },
 
-    openSkillModal(id) {
+    openSkillModal(id, origin = 'library') {
+        this._skillModalOrigin = origin === 'rail' ? 'rail' : 'library';
         this.state.editingSkillId = id;
         this.state.modalKind = 'skill';
         const s = id ? window.DB.getSkill(id) : null;
@@ -2155,7 +2234,7 @@ Object.assign(window.SkillsPlugin, {
                     </div>
                 </div>
                 <p class="skills-field-hint !mt-1">${this.esc(this.getT('skills_input_limit_hint', 'Use 0 to inherit the project\'s full context limit.'))}</p>
-                <div class="flex gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
+                <div class="skills-modal-footer">
                     <button type="button" class="btn-skills btn-skills-primary flex-1" onclick="SkillsPlugin.saveSkill()">
                         <i data-lucide="save" class="w-4 h-4"></i> ${this.esc(this.getT('skills_save', 'Save'))}
                     </button>
@@ -2168,15 +2247,20 @@ Object.assign(window.SkillsPlugin, {
     },
 
     cancelSkillModal() {
+        if (this._skillModalOrigin === 'rail') {
+            this.closeModal();
+            return;
+        }
         this.openLibraryModal();
     },
 
     onProviderChange() {
-        const type = document.getElementById('sk-f-provider').value;
-        const wrap = document.getElementById('sk-f-base-url-wrap');
-        const urlEl = document.getElementById('sk-f-base-url');
-        const modelEl = document.getElementById('sk-f-model');
-        const listEl = document.getElementById('sk-model-suggestions');
+        const typeEl = this._byId('sk-f-provider');
+        const type = typeEl ? typeEl.value : 'gemini';
+        const wrap = this._byId('sk-f-base-url-wrap');
+        const urlEl = this._byId('sk-f-base-url');
+        const modelEl = this._byId('sk-f-model');
+        const listEl = this._byId('sk-model-suggestions');
         if (wrap) wrap.classList.toggle('hidden', type !== 'custom');
         if (urlEl) {
             if (type === 'custom' && !urlEl.value) {
@@ -2198,23 +2282,23 @@ Object.assign(window.SkillsPlugin, {
     },
 
     saveSkill() {
-        const title = document.getElementById('sk-f-title').value.trim();
+        const title = this._byId('sk-f-title').value.trim();
         if (!title) return window.UI.showToast(this.getT('skills_title_required', 'Name is required'), 'alert-circle');
-        const llmType = document.getElementById('sk-f-provider').value;
-        const rawTemp = parseFloat(document.getElementById('sk-f-temp').value);
-        const rawIn = parseInt(document.getElementById('sk-f-in').value, 10);
-        const roleEl = document.getElementById('sk-f-role');
+        const llmType = this._byId('sk-f-provider').value;
+        const rawTemp = parseFloat(this._byId('sk-f-temp').value);
+        const rawIn = parseInt(this._byId('sk-f-in').value, 10);
+        const roleEl = this._byId('sk-f-role');
         const data = {
             title,
             role: (roleEl && roleEl.value) || 'worker',
-            system_prompt: document.getElementById('sk-f-prompt').value,
+            system_prompt: this._byId('sk-f-prompt').value,
             llm_type: llmType,
-            api_key: document.getElementById('sk-f-key').value.trim(),
-            base_url: llmType === 'custom' ? document.getElementById('sk-f-base-url').value.trim() : '',
-            model_name: document.getElementById('sk-f-model').value.trim(),
+            api_key: this._byId('sk-f-key').value.trim(),
+            base_url: llmType === 'custom' ? this._byId('sk-f-base-url').value.trim() : '',
+            model_name: this._byId('sk-f-model').value.trim(),
             temperature: Math.min(2, Math.max(0, Number.isFinite(rawTemp) ? rawTemp : 0)),
             input_limit: Number.isFinite(rawIn) ? (rawIn <= 0 ? 0 : Math.max(256, rawIn)) : 32768,
-            max_output: Math.max(256, parseInt(document.getElementById('sk-f-out').value, 10) || 8192)
+            max_output: Math.max(256, parseInt(this._byId('sk-f-out').value, 10) || 8192)
         };
         if (this.state.editingSkillId) {
             window.DB.updateSkill(this.state.editingSkillId, data);
@@ -2226,7 +2310,8 @@ Object.assign(window.SkillsPlugin, {
         this.state.skills = window.DB.getSkills();
         this.reloadSteps();
         this.render();
-        this.openLibraryModal();
+        if (this._skillModalOrigin === 'rail') this.closeModal();
+        else this.openLibraryModal();
     },
 
     duplicateSkill(id) {
@@ -2291,7 +2376,7 @@ Object.assign(window.SkillsPlugin, {
     },
 
     onActivate(payload = {}) {
-        if (!this._domMounted || !document.getElementById('skills-plugin-root')) {
+        if (!this._domMounted || !this._rootEl()) {
             this.init();
         } else {
             this.applyI18n();

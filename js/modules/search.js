@@ -5,6 +5,7 @@ Overhauled Web Search Module (Grounding) supporting Tavily and SearXNG.
 */
 import { aruGlobalState as state } from './aruState.js';
 import { Network } from './network.js';
+import { Safety } from './safety.js';
 
 export const Search = {
     /**
@@ -13,6 +14,10 @@ export const Search = {
      * @returns {Promise<string|null>} - A string of gathered information or error message.
      */
     async query(text, options = {}) {
+        if (Safety.isChildMode()) {
+            console.info('Search: disabled in child mode.');
+            return null;
+        }
         if (!text || text.trim().length < 2) return null;
 
         const provider = state.userSettings.search_provider || 'none';
@@ -79,7 +84,8 @@ export const Search = {
         }
         instanceUrl = instanceUrl.replace(/\/+$/, '');
 
-        const targetUrl = `${instanceUrl}/search?q=${encodeURIComponent(query)}&format=json`;
+        const safeSearchParam = (state.userSettings.user_mode || 'adult') === 'teen' ? '&safesearch=2' : '';
+        const targetUrl = `${instanceUrl}/search?q=${encodeURIComponent(query)}&format=json${safeSearchParam}`;
 
         console.log(`Search: Querying SearXNG via Network module...`);
         const response = await Network.fetch(targetUrl, {

@@ -760,6 +760,8 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
     <!-- CORE PLUGINS (Logic Preload) -->
     <script src="plugins/task/task.js"></script>
     <script src="plugins/skills/skills.js"></script>
+    <script src="plugins/skills/skills-presets.js"></script>
+    <script src="plugins/skills/skills-engine.js"></script>
 
     <!-- MAIN SCRIPT -->
     <script type="module" src="js/app.js"></script>
@@ -821,6 +823,9 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
             const showUpdatePrompt = (worker) => {
                 if (!worker || worker === dismissedWorker) return;
                 pendingWorker = worker;
+                if (window.AruPWA && typeof window.AruPWA.hideBanner === 'function') {
+                    window.AruPWA.hideBanner();
+                }
 
                 if (document.getElementById('pwa-update-banner')) {
                     updateBannerCopy();
@@ -911,6 +916,300 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
                 window.location.reload();
             });
         }
+
+        (() => {
+            const DISMISS_KEY = 'aru_pwa_install_dismissed_at';
+            const INSTALLED_KEY = 'aru_pwa_installed';
+            const COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+            const INSTALL_FALLBACK = {
+                ru: {
+                    title: 'Установить Ару как приложение',
+                    desc: 'Быстрый запуск с рабочего стола без лишних вкладок браузера',
+                    install: 'Установить',
+                    later: 'Позже',
+                    iosBtn: 'Как установить',
+                    iosSteps: 'Нажми «Поделиться» внизу Safari, затем выбери «На экран «Домой»»',
+                    settingsDesc: 'Работает локально с текущего адреса как отдельное окно без адресной строки.'
+                },
+                en: {
+                    title: 'Install Aru as an app',
+                    desc: 'Quick launch from your home screen without browser tabs',
+                    install: 'Install',
+                    later: 'Later',
+                    iosBtn: 'How to install',
+                    iosSteps: 'Tap Share in Safari, then choose Add to Home Screen',
+                    settingsDesc: 'Runs locally from this address as a standalone window without the address bar.'
+                },
+                kk: {
+                    title: 'Аруды қосымша ретінде орнату',
+                    desc: 'Браузер қойындыларынсыз басты экраннан жылдам ашу',
+                    install: 'Орнату',
+                    later: 'Кейінірек',
+                    iosBtn: 'Қалай орнатуға болады',
+                    iosSteps: 'Safari төменіндегі «Бөлісу» батырмасын басып, «Басты экранға» таңда',
+                    settingsDesc: 'Осы мекенжайдан мекенжай жолағынсыз бөлек терезе ретінде жұмыс істейді.'
+                }
+            };
+
+            let deferredPrompt = null;
+            let scheduleTimer = null;
+            let iosGuideExpanded = false;
+
+            const getCopy = () => {
+                let storedLang = '';
+                try { storedLang = localStorage.getItem('aru_lang') || ''; } catch (_) {}
+                const rawLang = window.aruState?.lang || storedLang || document.documentElement.lang || 'ru';
+                const lang = String(rawLang).split('-')[0].toLowerCase();
+                const fb = INSTALL_FALLBACK[lang] || INSTALL_FALLBACK.ru;
+                const tr = window.aruState?.translations || {};
+                return {
+                    title: tr.pwa_install_title || fb.title,
+                    desc: tr.pwa_install_desc || fb.desc,
+                    install: tr.pwa_install_btn || fb.install,
+                    later: tr.pwa_install_later || fb.later,
+                    iosBtn: tr.pwa_install_ios_btn || fb.iosBtn,
+                    iosSteps: tr.pwa_install_ios_steps || fb.iosSteps,
+                    settingsDesc: tr.pwa_install_settings_desc || fb.settingsDesc
+                };
+            };
+
+            const isStandalone = () => {
+                try {
+                    if (window.navigator && window.navigator.standalone === true) return true;
+                    if (typeof window.matchMedia === 'function') {
+                        return ['standalone', 'minimal-ui', 'window-controls-overlay'].some((mode) => (
+                            window.matchMedia(`(display-mode: ${mode})`).matches
+                        ));
+                    }
+                } catch (_) {}
+                return false;
+            };
+
+            const isIosSafari = () => {
+                try {
+                    const ua = navigator.userAgent || '';
+                    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                    return isIos && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser/i.test(ua);
+                } catch (_) {
+                    return false;
+                }
+            };
+
+            const isDismissed = () => {
+                try {
+                    if (localStorage.getItem(INSTALLED_KEY) === '1') return true;
+                    const ts = Number(localStorage.getItem(DISMISS_KEY) || 0);
+                    return ts > 0 && (Date.now() - ts) < COOLDOWN_MS;
+                } catch (_) {
+                    return false;
+                }
+            };
+
+            const canInstall = () => {
+                if (isStandalone()) return '';
+                try {
+                    if (localStorage.getItem(INSTALLED_KEY) === '1') return '';
+                } catch (_) {}
+                if (deferredPrompt) return 'native';
+                if (isIosSafari()) return 'ios';
+                return '';
+            };
+
+            const hideBanner = () => {
+                if (scheduleTimer) {
+                    clearTimeout(scheduleTimer);
+                    scheduleTimer = null;
+                }
+                const el = document.getElementById('pwa-install-banner');
+                if (el) el.remove();
+            };
+
+            const dismiss = () => {
+                try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (_) {}
+                iosGuideExpanded = false;
+                hideBanner();
+            };
+
+            const updateSettingsRow = () => {
+                const row = document.getElementById('settings-pwa-install-row');
+                if (!row) return;
+                const mode = canInstall();
+                row.classList.toggle('hidden', !mode);
+                const copy = getCopy();
+                const titleEl = row.querySelector('[data-pwa-settings-title]');
+                const descEl = row.querySelector('[data-pwa-settings-desc]');
+                const btnEl = row.querySelector('[data-pwa-settings-btn]');
+                if (titleEl) titleEl.textContent = copy.title;
+                if (descEl) descEl.textContent = copy.settingsDesc;
+                if (btnEl) btnEl.textContent = mode === 'ios' ? copy.iosBtn : copy.install;
+            };
+
+            const updateBannerCopy = () => {
+                const banner = document.getElementById('pwa-install-banner');
+                if (!banner) return;
+                const copy = getCopy();
+                const mode = canInstall();
+                const titleEl = document.getElementById('pwa-install-title');
+                const descEl = document.getElementById('pwa-install-desc');
+                const laterBtn = document.getElementById('pwa-install-later-btn');
+                const actBtn = document.getElementById('pwa-install-action-btn');
+                if (titleEl) titleEl.textContent = copy.title;
+                if (descEl) descEl.textContent = (mode === 'ios' && iosGuideExpanded) ? copy.iosSteps : copy.desc;
+                if (laterBtn) laterBtn.textContent = copy.later;
+                if (actBtn) {
+                    actBtn.textContent = mode === 'ios' ? copy.iosBtn : copy.install;
+                    actBtn.classList.toggle('hidden', mode === 'ios' && iosGuideExpanded);
+                }
+            };
+
+            const isBlockedByOverlay = () => {
+                if (document.getElementById('pwa-update-banner')) return true;
+                const auth = document.getElementById('screen-auth');
+                if (auth && !auth.classList.contains('hidden')) return true;
+                const modal = document.getElementById('modal-container');
+                if (modal && !modal.classList.contains('hidden')) return true;
+                return false;
+            };
+
+            const showBanner = (force = false) => {
+                const mode = canInstall();
+                if (!mode) {
+                    hideBanner();
+                    return false;
+                }
+                if (!force && (isDismissed() || isBlockedByOverlay())) return false;
+                if (document.getElementById('pwa-install-banner')) {
+                    updateBannerCopy();
+                    return true;
+                }
+
+                const banner = document.createElement('div');
+                banner.id = 'pwa-install-banner';
+                banner.setAttribute('role', 'status');
+                banner.setAttribute('aria-live', 'polite');
+                banner.className = 'fixed bottom-4 inset-x-0 mx-auto z-[125] w-[calc(100%-2rem)] max-w-md bg-white dark:bg-gray-900 border border-aru-200 dark:border-gray-700 rounded-2xl shadow-2xl px-4 py-3 flex flex-col gap-2.5 animate-fade-in';
+
+                const topRow = document.createElement('div');
+                topRow.className = 'flex items-center gap-3 min-w-0';
+
+                const icon = document.createElement('img');
+                icon.src = 'media/int/apple-touch-icon.png';
+                icon.alt = 'Aru AI';
+                icon.className = 'w-9 h-9 rounded-xl shrink-0 object-cover border border-gray-100 dark:border-gray-800';
+
+                const copyWrap = document.createElement('div');
+                copyWrap.className = 'flex-1 min-w-0';
+
+                const titleEl = document.createElement('div');
+                titleEl.id = 'pwa-install-title';
+                titleEl.className = 'text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 leading-snug';
+
+                const descEl = document.createElement('div');
+                descEl.id = 'pwa-install-desc';
+                descEl.className = 'text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 leading-snug mt-0.5';
+
+                copyWrap.appendChild(titleEl);
+                copyWrap.appendChild(descEl);
+                topRow.appendChild(icon);
+                topRow.appendChild(copyWrap);
+
+                const actions = document.createElement('div');
+                actions.className = 'flex items-center justify-end gap-2 shrink-0';
+
+                const laterBtn = document.createElement('button');
+                laterBtn.id = 'pwa-install-later-btn';
+                laterBtn.type = 'button';
+                laterBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors';
+                laterBtn.addEventListener('click', dismiss);
+
+                const actBtn = document.createElement('button');
+                actBtn.id = 'pwa-install-action-btn';
+                actBtn.type = 'button';
+                actBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-aru-500 hover:bg-aru-600 text-white shadow-sm transition-colors';
+                actBtn.addEventListener('click', () => { void promptInstall(); });
+
+                actions.appendChild(laterBtn);
+                actions.appendChild(actBtn);
+                banner.appendChild(topRow);
+                banner.appendChild(actions);
+                (document.body || document.documentElement).appendChild(banner);
+                updateBannerCopy();
+                return true;
+            };
+
+            const scheduleInstallBanner = (delayMs = 2000) => {
+                if (scheduleTimer) clearTimeout(scheduleTimer);
+                scheduleTimer = setTimeout(() => {
+                    scheduleTimer = null;
+                    showBanner(false);
+                }, delayMs);
+            };
+
+            const promptInstall = async () => {
+                const mode = canInstall();
+                if (!mode) return false;
+                if (mode === 'ios') {
+                    iosGuideExpanded = true;
+                    showBanner(true);
+                    updateBannerCopy();
+                    return true;
+                }
+                if (!deferredPrompt) return false;
+                const promptEvent = deferredPrompt;
+                deferredPrompt = null;
+                try {
+                    await promptEvent.prompt();
+                    const result = await promptEvent.userChoice;
+                    if (result && result.outcome === 'accepted') {
+                        try { localStorage.setItem(INSTALLED_KEY, '1'); } catch (_) {}
+                    } else {
+                        try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (_) {}
+                    }
+                } catch (_) {
+                    // Ignore cancelled native prompts
+                } finally {
+                    hideBanner();
+                    updateSettingsRow();
+                }
+                return true;
+            };
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                try { localStorage.removeItem(INSTALLED_KEY); } catch (_) {}
+                updateSettingsRow();
+                scheduleInstallBanner(2000);
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredPrompt = null;
+                try { localStorage.setItem(INSTALLED_KEY, '1'); } catch (_) {}
+                hideBanner();
+                updateSettingsRow();
+            });
+
+            window.addEventListener('aru-db-initialized', () => {
+                updateSettingsRow();
+                scheduleInstallBanner(2200);
+            });
+
+            window.addEventListener('aru-lang-changed', () => {
+                updateBannerCopy();
+                updateSettingsRow();
+            });
+
+            window.AruPWA = {
+                isStandalone,
+                isIosSafari,
+                canInstall,
+                promptInstall,
+                showBanner,
+                hideBanner,
+                dismiss,
+                updateSettingsRow
+            };
+        })();
     </script>
     <!-- Mobile Tab Switcher Overlay -->
     <div id="tab-switcher" class="fixed inset-0 z-[100] hidden bg-gray-50 dark:bg-gray-950 flex-col animate-fade-in">

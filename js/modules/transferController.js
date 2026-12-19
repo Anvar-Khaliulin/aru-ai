@@ -28,6 +28,10 @@ export const TransferController = {
     _receivedChunkSet: null,
     _cancelAck: null,
     _sending: false,
+    expectedSha256: null,
+    ackStep: 1,
+    _connectTimer: null,
+    _lastPeerId: null,
     selectedItems: { chats: null, artifacts: null, tasks: null },
 
     init() {
@@ -39,6 +43,7 @@ export const TransferController = {
         this._modalOpen = true;
         loadTransferLibs(['peerjs', 'qrcode', 'jsqr']).catch(() => {});
         const t = state.translations || {};
+        const userMode = state.userSettings?.user_mode || 'adult';
         const modalContainer = document.getElementById('modal-container');
 
         const html = `
@@ -78,42 +83,71 @@ export const TransferController = {
                                     </div>
                                 </div>
                             </div>
-                            <div id="peer-id-display" class="mt-4 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-black px-4 py-1.5 rounded-full hidden border border-orange-100 dark:border-orange-900/40 font-mono"></div>
+                            <button type="button" id="peer-id-display" onclick="TransferController.copyPeerId()" class="mt-4 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-black px-4 py-1.5 rounded-full hidden border border-orange-100 dark:border-orange-900/40 font-mono items-center gap-2 hover:bg-orange-100 dark:hover:bg-orange-900/30 transition cursor-pointer">
+                                <span id="peer-id-value"></span>
+                                <i data-lucide="copy" class="w-3 h-3 opacity-70"></i>
+                            </button>
                             
                             <!-- Checkboxes Grid -->
                             <div id="db-checkbox-grid" class="w-full mt-6 grid grid-cols-2 gap-2 transition-all">
                                 <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
-                                    <label class="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" id="chk-chats" name="transfer-data" value="chats" checked class="w-3.5 h-3.5 rounded accent-orange-500" onchange="TransferController.onMainCheckboxChange('chats')">
-                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400">${t.data_chats || 'Chats'}</span>
+                                    <label class="flex items-center gap-2 cursor-pointer min-w-0">
+                                        <input type="checkbox" id="chk-chats" name="transfer-data" value="chats" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('chats')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_chats || 'Chats'}</span>
                                     </label>
-                                    <button onclick="TransferController.openSubSelection('chats')" class="p-1 text-gray-400 hover:text-orange-500 transition-colors">
-                                        <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                </div>
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center shadow-sm">
-                                    <label class="flex items-center gap-2 cursor-pointer w-full">
-                                        <input type="checkbox" id="chk-settings" name="transfer-data" value="settings" class="w-3.5 h-3.5 rounded accent-orange-500" onchange="TransferController.onMainCheckboxChange('settings')">
-                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400">${t.data_settings || 'Config'}</span>
-                                    </label>
-                                </div>
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
-                                    <label class="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" id="chk-artifacts" name="transfer-data" value="artifacts" checked class="w-3.5 h-3.5 rounded accent-orange-500" onchange="TransferController.onMainCheckboxChange('artifacts')">
-                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400">${t.data_artifacts || 'Files'}</span>
-                                    </label>
-                                    <button onclick="TransferController.openSubSelection('artifacts')" class="p-1 text-gray-400 hover:text-orange-500 transition-colors">
+                                    <button onclick="TransferController.openSubSelection('chats')" class="p-1 text-gray-400 hover:text-orange-500 transition-colors flex-shrink-0">
                                         <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </div>
                                 <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
-                                    <label class="flex items-center gap-2 cursor-pointer">
-                                        <input type="checkbox" id="chk-tasks" name="transfer-data" value="tasks" checked class="w-3.5 h-3.5 rounded accent-orange-500" onchange="TransferController.onMainCheckboxChange('tasks')">
-                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400">${t.data_tasks || 'Tasks'}</span>
+                                    <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
+                                        <input type="checkbox" id="chk-memory" name="transfer-data" value="memory" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('memory')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_memory || 'Memory'}</span>
                                     </label>
-                                    <button onclick="TransferController.openSubSelection('tasks')" class="p-1 text-gray-400 hover:text-orange-500 transition-colors">
+                                </div>
+                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                    <label class="flex items-center gap-2 cursor-pointer min-w-0">
+                                        <input type="checkbox" id="chk-artifacts" name="transfer-data" value="artifacts" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('artifacts')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_artifacts || 'Files'}</span>
+                                    </label>
+                                    <button onclick="TransferController.openSubSelection('artifacts')" class="p-1 text-gray-400 hover:text-orange-500 transition-colors flex-shrink-0">
                                         <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
                                     </button>
+                                </div>
+                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                    <label class="flex items-center gap-2 cursor-pointer min-w-0">
+                                        <input type="checkbox" id="chk-tasks" name="transfer-data" value="tasks" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('tasks')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_tasks || 'Tasks'}</span>
+                                    </label>
+                                    <button onclick="TransferController.openSubSelection('tasks')" class="p-1 text-gray-400 hover:text-orange-500 transition-colors flex-shrink-0">
+                                        <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                                ${userMode !== 'child' ? `
+                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                    <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
+                                        <input type="checkbox" id="chk-fit" name="transfer-data" value="fit" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('fit')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_fit || 'Fit & Care'}</span>
+                                    </label>
+                                </div>` : ''}
+                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                    <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
+                                        <input type="checkbox" id="chk-notes" name="transfer-data" value="notes" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('notes')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_notes || 'Notes'}</span>
+                                    </label>
+                                </div>
+                                ${userMode === 'adult' ? `
+                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                    <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
+                                        <input type="checkbox" id="chk-skills" name="transfer-data" value="skills" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('skills')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_skills || 'Aru Skills'}</span>
+                                    </label>
+                                </div>` : ''}
+                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                    <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
+                                        <input type="checkbox" id="chk-settings" name="transfer-data" value="settings" class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('settings')">
+                                        <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_settings || 'Config'}</span>
+                                    </label>
                                 </div>
                             </div>
                             
@@ -157,7 +191,7 @@ export const TransferController = {
                             <div class="mt-6 w-full px-4">
                                 <div class="text-center text-[9px] text-gray-400 mb-2 uppercase font-black tracking-widest">${t.label_or_manual || 'Manual ID'}</div>
                                 <div class="flex gap-2 p-1.5 bg-gray-50 dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-800">
-                                    <input type="text" id="manual-peer-id" placeholder="ID..." class="flex-1 px-3 py-1 bg-transparent text-[10px] font-black outline-none tracking-widest text-center uppercase placeholder:text-gray-300">
+                                    <input type="text" id="manual-peer-id" placeholder="ID..." autocapitalize="none" autocorrect="off" spellcheck="false" class="flex-1 px-3 py-1 bg-transparent text-[10px] font-black outline-none tracking-widest text-center placeholder:text-gray-300">
                                     <button onclick="TransferController.connectManual()" class="px-4 py-1.5 bg-gray-900 text-white dark:bg-gray-800 rounded-lg font-black text-[9px]">GO</button>
                                 </div>
                             </div>
@@ -183,6 +217,7 @@ export const TransferController = {
                         <div class="w-full bg-gray-100 dark:bg-gray-900 rounded-full h-2 overflow-hidden shadow-inner">
                             <div id="transfer-progress-bar" class="bg-orange-500 h-full w-0 transition-all rounded-full shadow-[0_0_8px_rgba(249,115,22,0.4)]"></div>
                         </div>
+                        <div id="transfer-stats" class="text-[10px] font-mono text-gray-400 mt-1.5 text-right"></div>
                     </div>
                 </div>
             </div>
@@ -217,7 +252,32 @@ export const TransferController = {
         if (btn) btn.disabled = false;
     },
 
+    _clearConnectTimeout() {
+        if (this._connectTimer !== null) {
+            clearTimeout(this._connectTimer);
+            this._connectTimer = null;
+        }
+    },
+
+    _startConnectTimeout(ms = 25000) {
+        this._clearConnectTimeout();
+        const t = state.translations || {};
+        this._connectTimer = setTimeout(() => {
+            this._connectTimer = null;
+            const box = typeof document !== 'undefined' ? document.getElementById('transfer-progress-box') : null;
+            const statusEl = typeof document !== 'undefined' ? document.getElementById('transfer-status-text') : null;
+            if (box) box.classList.remove('hidden');
+            if (statusEl) {
+                statusEl.innerText = t.transfer_error_nat_timeout || 'Connection timed out. Devices may be behind strict NAT - try configuring a TURN server in Settings.';
+            }
+            if (this.conn) {
+                try { this.conn.close(); } catch (_) {}
+            }
+        }, ms);
+    },
+
     destroyPeer() {
+        this._clearConnectTimeout();
         if (this._cancelAck) {
             const cancel = this._cancelAck;
             this._cancelAck = null;
@@ -232,6 +292,7 @@ export const TransferController = {
             try { this.peer.destroy(); } catch (_) {}
             this.peer = null;
         }
+        this._lastPeerId = null;
         const sendBtn = typeof document !== 'undefined' ? document.getElementById('btn-start-send') : null;
         if (sendBtn) sendBtn.disabled = false;
     },
@@ -245,11 +306,35 @@ export const TransferController = {
         this.receivedSize = 0;
         this.totalSize = 0;
         this.expectedChunks = 0;
+        this.expectedSha256 = null;
+        this.ackStep = 1;
         this.dataType = null;
         this.pendingTypes = [];
         this.transferAccepted = false;
         this.isSender = false;
         this.selectedItems = { chats: null, artifacts: null, tasks: null };
+    },
+
+    async copyPeerId() {
+        if (!this._lastPeerId) return;
+        const t = state.translations || {};
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(this._lastPeerId);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = this._lastPeerId;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            UI?.showToast?.(t.transfer_peer_copied || t.toast_copied || 'Copied!', 'check');
+        } catch (e) {
+            console.warn('Copy peer id failed:', e);
+        }
     },
 
     closeModal() {
@@ -386,7 +471,7 @@ export const TransferController = {
                 <div class="flex-1 overflow-y-auto p-2 min-h-0" id="sub-modal-list">
                     ${items.length === 0 ? `<div class="p-6 text-center text-gray-400 text-[10px] font-medium">${t.transfer_no_data || 'No data'}</div>` : ''}
                     ${items.map(item => {
-                        const isChecked = currentlySelected === null || currentlySelected.includes(item.id);
+                        const isChecked = currentlySelected === null || currentlySelected.some(id => String(id) === String(item.id));
                         return `
                         <label class="flex items-center gap-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg cursor-pointer transition-colors w-full group">
                             <input type="checkbox" value="${UI.escapeHTML(item.id)}" ${isChecked ? 'checked' : ''} class="sub-modal-chk w-4 h-4 rounded accent-orange-500 cursor-pointer">
@@ -439,9 +524,24 @@ export const TransferController = {
     },
 
     _buildPeerConfig() {
-        const stunServer = state.userSettings?.stun_server || 'stun:stun.l.google.com:19302';
+        const stunServer = String(state.userSettings?.stun_server || '').trim() || 'stun:stun.l.google.com:19302';
+        const turnServer = String(state.userSettings?.turn_server || '').trim();
+        const turnUser = String(state.userSettings?.turn_username || '').trim();
+        const turnCred = String(state.userSettings?.turn_credential || '').trim();
         const signaling = String(state.userSettings?.signaling_server || 'peerjs-default').trim();
-        const config = { config: { iceServers: [{ urls: stunServer }] } };
+
+        const iceServers = [{ urls: stunServer }];
+        if (stunServer === 'stun:stun.l.google.com:19302') {
+            iceServers.push({ urls: 'stun:stun1.l.google.com:19302' });
+        }
+        if (turnServer) {
+            const turnEntry = { urls: turnServer };
+            if (turnUser) turnEntry.username = turnUser;
+            if (turnCred) turnEntry.credential = turnCred;
+            iceServers.push(turnEntry);
+        }
+
+        const config = { config: { iceServers } };
         if (signaling && signaling !== 'peerjs-default') {
             try {
                 const rawUrl = signaling.includes('://') ? signaling : 'https://' + signaling;
@@ -484,12 +584,17 @@ export const TransferController = {
 
         peer.on('open', (id) => {
             if (this.peer !== peer) return;
+            this._lastPeerId = id;
             this.generateQR(id);
             const idDisp = document.getElementById('peer-id-display');
+            const idVal = document.getElementById('peer-id-value');
+            if (idVal) idVal.innerText = id;
+            else if (idDisp) idDisp.innerText = id;
             if (idDisp) {
-                idDisp.innerText = id;
                 idDisp.classList.remove('hidden');
+                idDisp.classList.add('inline-flex');
             }
+            if (window.lucide) lucide.createIcons();
         });
 
         peer.on('connection', (conn) => {
@@ -507,9 +612,12 @@ export const TransferController = {
 
         peer.on('error', (err) => {
             if (this.peer !== peer) return;
+            this._clearConnectTimeout();
             console.error('Peer error:', err);
             if (btn) btn.disabled = false;
+            const box = document.getElementById('transfer-progress-box');
             const statusEl = document.getElementById('transfer-status-text');
+            if (box) box.classList.remove('hidden');
             if (statusEl) statusEl.innerText = err?.message || (t.transfer_status_error || 'Connection error');
         });
     },
@@ -652,22 +760,29 @@ export const TransferController = {
         }
         if (!this._modalOpen) return;
 
+        const box = document.getElementById('transfer-progress-box');
+        const statusEl = document.getElementById('transfer-status-text');
+        if (box) box.classList.remove('hidden');
+        if (statusEl) statusEl.innerText = t.transfer_status_connecting || 'Connecting...';
+
         const peer = new Peer(this._buildPeerConfig());
         this.peer = peer;
 
         peer.on('open', () => {
             if (this.peer !== peer) return;
+            this._startConnectTimeout(25000);
             this.conn = peer.connect(peerId);
             this.setupConnectionHandlers();
         });
 
         peer.on('error', (err) => {
             if (this.peer !== peer) return;
+            this._clearConnectTimeout();
             console.error('Peer error:', err);
-            const box = document.getElementById('transfer-progress-box');
-            const statusEl = document.getElementById('transfer-status-text');
-            if (box) box.classList.remove('hidden');
-            if (statusEl) statusEl.innerText = err?.message || (t.transfer_status_error || 'Connection error');
+            const boxEl = document.getElementById('transfer-progress-box');
+            const status = document.getElementById('transfer-status-text');
+            if (boxEl) boxEl.classList.remove('hidden');
+            if (status) status.innerText = err?.message || (t.transfer_status_error || 'Connection error');
         });
     },
 
@@ -675,8 +790,29 @@ export const TransferController = {
         const conn = this.conn;
         if (!conn) return;
         const t = state.translations || {};
+        const pc = conn.peerConnection;
+        if (pc && typeof pc === 'object') {
+            const onIceChange = () => {
+                if (this.conn !== conn) return;
+                if (pc.iceConnectionState === 'failed') {
+                    this._clearConnectTimeout();
+                    const boxEl = document.getElementById('transfer-progress-box');
+                    const status = document.getElementById('transfer-status-text');
+                    if (boxEl) boxEl.classList.remove('hidden');
+                    if (status) {
+                        status.innerText = t.transfer_error_nat_timeout || 'Connection timed out. Devices may be behind strict NAT - try configuring a TURN server in Settings.';
+                    }
+                }
+            };
+            if (typeof pc.addEventListener === 'function') {
+                pc.addEventListener('iceconnectionstatechange', onIceChange);
+            } else {
+                pc.oniceconnectionstatechange = onIceChange;
+            }
+        }
         conn.on('open', () => {
             if (this.conn !== conn) return;
+            this._clearConnectTimeout();
             const box = document.getElementById('transfer-progress-box');
             const statusEl = document.getElementById('transfer-status-text');
             if (box) box.classList.remove('hidden');
@@ -691,13 +827,17 @@ export const TransferController = {
         });
         conn.on('close', () => {
             if (this.conn !== conn) return;
+            this._clearConnectTimeout();
             const statusEl = document.getElementById('transfer-status-text');
             if (statusEl) statusEl.innerText = t.transfer_status_closed || 'Connection closed';
         });
         conn.on('error', (err) => {
             if (this.conn !== conn) return;
+            this._clearConnectTimeout();
             console.error('Peer connection error:', err);
+            const box = document.getElementById('transfer-progress-box');
             const statusEl = document.getElementById('transfer-status-text');
+            if (box) box.classList.remove('hidden');
             if (statusEl) statusEl.innerText = err?.message || (t.transfer_status_error || 'Connection error');
         });
     },
@@ -763,6 +903,8 @@ export const TransferController = {
                 const payload = data.payload || {};
                 this.totalSize = Number(payload.totalSize) || 0;
                 this.expectedChunks = Number.isInteger(payload.numChunks) ? payload.numChunks : 0;
+                this.expectedSha256 = typeof payload.sha256 === 'string' ? payload.sha256 : null;
+                this.ackStep = Math.max(1, Number(payload.ackStep) || 1);
                 this.dataType = payload.dataType || null;
                 this.chunks = [];
                 this._receivedChunkSet = new Set();
@@ -797,12 +939,16 @@ export const TransferController = {
         const typeLabels = {
             full_db: t.data_all_db || 'Full System Image',
             chats: t.data_chats || 'Chats',
+            memory: t.data_memory || 'Memory',
             settings: t.data_settings || 'Config',
             artifacts: t.data_artifacts || 'Files',
-            tasks: t.data_tasks || 'Tasks'
+            tasks: t.data_tasks || 'Tasks',
+            fit: t.data_fit || 'Fit & Care',
+            notes: t.data_notes || 'Notes',
+            skills: t.data_skills || 'Aru Skills'
         };
         const types = Array.isArray(payload.dataTypes) ? payload.dataTypes : [];
-        const typeText = types.map(type => typeLabels[type] || type).join(', ') || '—';
+        const typeText = types.map(type => typeLabels[type] || type).join(', ') || '-';
         const device = String(payload.device || 'Aru').slice(0, 60);
 
         const confirmBox = document.getElementById('transfer-confirm-box');
@@ -842,6 +988,43 @@ export const TransferController = {
         this.closeModal();
     },
 
+    async _sha256Hex(u8) {
+        try {
+            if (typeof crypto === 'undefined' || !crypto.subtle || typeof crypto.subtle.digest !== 'function') return null;
+            const buf = (u8.byteOffset === 0 && u8.byteLength === u8.buffer.byteLength)
+                ? u8.buffer
+                : u8.slice().buffer;
+            const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+            return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        } catch (_) {
+            return null;
+        }
+    },
+
+    _waitForBufferDrain(conn, highWater = 512 * 1024, lowWater = 128 * 1024) {
+        const dc = conn?.dataChannel || conn?._dc;
+        if (!dc || typeof dc.bufferedAmount !== 'number' || dc.bufferedAmount <= highWater) {
+            return Promise.resolve();
+        }
+        return new Promise((resolve) => {
+            let done = false;
+            try { dc.bufferedAmountLowThreshold = lowWater; } catch (_) {}
+            const finish = () => {
+                if (done) return;
+                done = true;
+                clearInterval(poll);
+                if (dc.removeEventListener) dc.removeEventListener('bufferedamountlow', finish);
+                resolve();
+            };
+            if (dc.addEventListener) dc.addEventListener('bufferedamountlow', finish, { once: true });
+            const poll = setInterval(() => {
+                if (this.conn !== conn || !dc || dc.readyState === 'closed' || dc.bufferedAmount <= lowWater) {
+                    finish();
+                }
+            }, 40);
+        });
+    },
+
     async startTransfer(dataTypes) {
         if (!this.conn || this._sending) return;
         this._sending = true;
@@ -855,7 +1038,7 @@ export const TransferController = {
             await new Promise(r => setTimeout(r, 50));
             if (this.conn !== activeConn) return;
 
-            const rawData = DB.getExportData(dataTypes, this.selectedItems, { stripSecrets: dataTypes.includes('settings') });
+            const rawData = DB.getExportData(dataTypes, this.selectedItems, { stripSecrets: true });
             if (!rawData) return;
 
             let u8Buffer;
@@ -881,12 +1064,22 @@ export const TransferController = {
 
             if (this.conn !== activeConn) return;
             this.totalSize = u8Buffer.byteLength;
-            const CHUNK_SIZE = 16 * 1024;
+            const CHUNK_SIZE = 64 * 1024;
+            const ACK_STEP = 16;
             const numChunks = Math.ceil(this.totalSize / CHUNK_SIZE);
+            const sha256 = await this._sha256Hex(u8Buffer);
+            if (this.conn !== activeConn) return;
 
             activeConn.send({
                 type: 'transfer-start',
-                payload: { totalSize: this.totalSize, numChunks: numChunks, dataType: dataTypes.includes('full_db') ? 'full_db' : 'partial' }
+                payload: {
+                    totalSize: this.totalSize,
+                    numChunks,
+                    chunkSize: CHUNK_SIZE,
+                    ackStep: ACK_STEP,
+                    dataType: dataTypes.includes('full_db') ? 'full_db' : 'partial',
+                    sha256
+                }
             });
 
             if (statusEl) statusEl.innerText = t.transfer_status_sending || "Streaming data...";
@@ -894,11 +1087,15 @@ export const TransferController = {
             try {
                 for (let i = 0; i < numChunks; i++) {
                     if (this.conn !== activeConn) throw new Error(t.transfer_status_closed || 'Connection closed');
+                    await this._waitForBufferDrain(activeConn);
+                    if (this.conn !== activeConn) throw new Error(t.transfer_status_closed || 'Connection closed');
                     const start = i * CHUNK_SIZE;
                     const end = Math.min(this.totalSize, start + CHUNK_SIZE);
                     activeConn.send({ type: 'chunk', payload: { index: i, data: u8Buffer.slice(start, end) } });
-                    await this.waitForAck(i);
                     this.updateProgress(end);
+                    if (((i + 1) % ACK_STEP === 0) || (i === numChunks - 1)) {
+                        await this.waitForAck(i);
+                    }
                 }
             } catch (e) {
                 console.error('Transfer interrupted:', e);
@@ -988,7 +1185,11 @@ export const TransferController = {
             this.receivedSize += u8.byteLength;
             this.updateProgress(this.receivedSize);
         }
-        if (this.conn) this.conn.send({ type: 'ack', payload: { index: idx } });
+        const step = Math.max(1, Number(this.ackStep) || 1);
+        const isLast = this.expectedChunks > 0 && idx === this.expectedChunks - 1;
+        if (this.conn && (step <= 1 || ((idx + 1) % step === 0) || isLast)) {
+            this.conn.send({ type: 'ack', payload: { index: idx } });
+        }
     },
 
     updateProgress(current) {
@@ -1027,13 +1228,29 @@ export const TransferController = {
                 finalU8.set(chunk, offset);
                 offset += chunk.byteLength;
             }
+            // Free chunk buffers immediately to avoid doubling memory footprint on mobile.
+            this.chunks = [];
+            this._receivedChunkSet = new Set();
+
+            if (this.expectedSha256) {
+                const actualHash = await this._sha256Hex(finalU8);
+                if (actualHash && actualHash !== this.expectedSha256) {
+                    throw new Error(t.transfer_error_checksum || 'Data integrity check failed (SHA-256 mismatch). Please retry.');
+                }
+            }
+            if (this.dataType === 'full_db' && !DB._hasSqliteMagic(finalU8)) {
+                throw new Error(t.transfer_error_invalid_db || 'Received file is not a valid SQLite database.');
+            }
+
             this.receivedData = finalU8;
             this.showMergeUI();
         } catch (e) {
             console.error("finalizeTransfer failed:", e);
+            this.chunks = [];
+            this._receivedChunkSet = new Set();
             const statusEl = document.getElementById('transfer-status-text');
             if (statusEl) statusEl.innerText = t.transfer_status_incomplete || "Transfer interrupted";
-            await UI.alert(t.transfer_error_incomplete || "Transfer incomplete: data was not fully received. Please try again.");
+            await UI.alert(e?.message || t.transfer_error_incomplete || "Transfer incomplete: data was not fully received. Please try again.");
         }
     },
 
@@ -1077,6 +1294,14 @@ export const TransferController = {
     },
 
     async applyMerge(mode) {
+        if ((state.userSettings?.user_mode || 'adult') === 'child' && state.userSettings?.db_password && mode !== 'separate') {
+            window.app?.promptPassword?.(() => TransferController._applyMergeAuthorized(mode));
+            return;
+        }
+        return TransferController._applyMergeAuthorized(mode);
+    },
+
+    async _applyMergeAuthorized(mode) {
         const t = state.translations || {};
         try {
             document.getElementById('transfer-main-layout').innerHTML = `

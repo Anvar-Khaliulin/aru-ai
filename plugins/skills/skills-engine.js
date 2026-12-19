@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Skills v2 — Multi-Agent Orchestration Engine:
+Aru Skills v2 - Multi-Agent Orchestration Engine:
   - Parallel council stages (Promise.allSettled)
   - Role-specific protocols (planner / worker / critic / synthesizer)
   - Auto-revision loops driven by Critic VERDICT
@@ -101,11 +101,16 @@ Object.assign(window.SkillsPlugin, {
     },
 
     parseCriticVerdict(text) {
-        const head = String(text || '').slice(0, 600);
-        const m = /(?:^|[\s*>`_#\["'(])(?:VERDICT|ВЕРДИКТ)\s*[:\-–—]+\s*\*?\*?(APPROVE|APPROVED|REVISE|REJECT|ОДОБРЕНО|ПРИНЯТО|ДОРАБОТАТЬ|ИСПРАВИТЬ)/i.exec(head);
+        const raw = String(text || '');
+        const head = raw.slice(0, 600);
+        const tail = raw.length > 600 ? raw.slice(-600) : '';
+        const rx = /(?:^|[\s*>`_#\["'(])(?:VERDICT|ВЕРДИКТ|ШЕШІМ)\s*[:\-\u2013\u2014]+\s*\*?\*?(APPROVE|APPROVED|REVISE|REJECT|ОДОБРЕНО|ПРИНЯТО|ДОРАБОТАТЬ|ИСПРАВИТЬ|МАҚҰЛДАНДЫ|ҚАБЫЛДАНДЫ|ТҮЗЕТУ|ҚАЙТА\s+ЖАСАУ)/i;
+        const m = rx.exec(head) || (tail ? rx.exec(tail) : null);
         if (!m) return '';
-        const word = m[1].toUpperCase();
-        if (word === 'APPROVE' || word === 'APPROVED' || word === 'ОДОБРЕНО' || word === 'ПРИНЯТО') return 'approve';
+        const word = m[1].toUpperCase().replace(/\s+/g, ' ');
+        if (word === 'APPROVE' || word === 'APPROVED' || word === 'ОДОБРЕНО' || word === 'ПРИНЯТО' || word === 'МАҚҰЛДАНДЫ' || word === 'ҚАБЫЛДАНДЫ') {
+            return 'approve';
+        }
         return 'revise';
     },
 
@@ -208,6 +213,18 @@ Object.assign(window.SkillsPlugin, {
                     title: this.linkName(url),
                     text: `[LINK_FETCH_FAILED: ${statusMsg}] ${url}`,
                     error: statusMsg
+                };
+            }
+            const ctype = String((res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') : '') || '').toLowerCase();
+            if (ctype && !/(?:text\/|json|xml|javascript|html|xhtml|markdown|csv|yaml|x-www-form-urlencoded)/i.test(ctype)
+                && /(?:image\/|audio\/|video\/|application\/(?:octet-stream|pdf|zip|gzip|x-tar|rar|7z)|font\/)/i.test(ctype)) {
+                const shortType = ctype.split(';')[0].trim();
+                return {
+                    ok: false,
+                    url,
+                    title: this.linkName(url),
+                    text: `[LINK_FETCH_FAILED: Unsupported binary content (${shortType})] ${url}`,
+                    error: `Unsupported binary content (${shortType})`
                 };
             }
             const raw = await res.text();
@@ -315,19 +332,19 @@ Object.assign(window.SkillsPlugin, {
         if (role === 'planner') {
             lines.push(
                 '',
-                'ROLE CONTRACT — PLANNER / ARCHITECT:',
+                'ROLE CONTRACT - PLANNER / ARCHITECT:',
                 '- Produce a crisp, high-signal blueprint: architecture, state model, edge cases, UI/mobile controls, data structures, or report outline.',
                 '- Aim for clear structured Markdown under ~1200 tokens.',
-                '- Do NOT output full HTML/JS source files or [[ARU_ARTIFACT]] tags — downstream stages implement the build.'
+                '- Do NOT output full HTML/JS source files or [[ARU_ARTIFACT]] tags - downstream stages implement the build.'
             );
         } else if (role === 'worker') {
             lines.push(
                 '',
-                'ROLE CONTRACT — BUILDER / WORKER:',
-                '- Produce the COMPLETE, substantial deliverable — NEVER summarize or skip implementation details. There is NO artificial length limit.',
+                'ROLE CONTRACT - BUILDER / WORKER:',
+                '- Produce the COMPLETE, substantial deliverable - NEVER summarize or skip implementation details. There is NO artificial length limit.',
                 '- If the task needs an app, game, interactive tool, dashboard, or rich document, emit the FULL runnable deliverable inside an artifact tag:',
                 '[[ARU_ARTIFACT type="app" title="Short Title"]]',
-                'complete self-contained raw HTML/CSS/JS or Markdown here — zero placeholders, zero TODOs, zero "..." omissions',
+                'complete self-contained raw HTML/CSS/JS or Markdown here - zero placeholders, zero TODOs, zero "..." omissions',
                 '[[/ARU_ARTIFACT]]',
                 '- Put raw source inside [[ARU_ARTIFACT]] (do NOT wrap the whole payload in ``` markdown fences).',
                 '- Allowed artifact types: app (single-file HTML/CSS/JS web app), game (playable single-file HTML5 game with keyboard + mouse/touch controls and clean restart), analytics (interactive HTML dashboard/charts), doc (comprehensive Markdown document).',
@@ -345,7 +362,7 @@ Object.assign(window.SkillsPlugin, {
         } else if (role === 'critic') {
             lines.push(
                 '',
-                'ROLE CONTRACT — CRITIC / QA REVIEWER:',
+                'ROLE CONTRACT - CRITIC / QA REVIEWER:',
                 '- Thoroughly audit the preceding deliverable against === TASK === and === MATERIALS ===.',
                 '- Check real syntax/DOM IDs, event listeners, restart/state leaks, responsive mobile layout, math/calculations, and edge cases.'
             );
@@ -368,12 +385,12 @@ Object.assign(window.SkillsPlugin, {
         } else {
             lines.push(
                 '',
-                'ROLE CONTRACT — SYNTHESIZER / FINAL EDITOR:',
+                'ROLE CONTRACT - SYNTHESIZER / FINAL EDITOR:',
                 '- Synthesize all parallel branches or apply Critic feedback onto the Worker deliverable into ONE polished, coherent final answer for the user.',
                 '- Briefly highlight key synthesis choices when merging parallel branches; never expose raw pipeline scaffolding.',
                 '- When the deliverable is an app, game, analytics dashboard, or structured document, output the complete finished result inside:',
                 '[[ARU_ARTIFACT type="app" title="Short Title"]]',
-                'complete self-contained raw HTML/CSS/JS or Markdown here — zero placeholders or omissions',
+                'complete self-contained raw HTML/CSS/JS or Markdown here - zero placeholders or omissions',
                 '[[/ARU_ARTIFACT]]',
                 '- Keep raw source inside [[ARU_ARTIFACT]] (do NOT wrap the whole artifact in ``` markdown fences).'
             );
@@ -510,7 +527,10 @@ Object.assign(window.SkillsPlugin, {
             const cutTag = o.truncated ? ' [CUT OFF]' : '';
             const verTag = o.verdict ? ` [VERDICT: ${String(o.verdict).toUpperCase()}]` : '';
             const body = this.clipToTokens(o.text || '', Math.max(300, tokenBudget - 25));
-            return `[Stage ${sNo} - ${o.skillTitle} (${o.role || 'worker'})]${verTag}${cutTag}\n${body}`;
+            const resolvedNote = stageEntry.resolvedByRevision
+                ? '\n[Note: The worker already produced an updated revision above addressing these review items.]'
+                : '';
+            return `[Stage ${sNo} - ${o.skillTitle} (${o.role || 'worker'})]${verTag}${cutTag}\n${body}${resolvedNote}`;
         }
         const perBranch = Math.max(250, Math.floor((tokenBudget - 30 * outs.length) / outs.length));
         return outs.map((o, bIdx) => {
@@ -595,7 +615,9 @@ Object.assign(window.SkillsPlugin, {
                 } else if (interactive) {
                     type = /chart\.?js|new\s+chart/i.test(code) ? 'analytics' : 'game';
                 }
-                found.push({ type, title: 'Auto Generated ' + type.charAt(0).toUpperCase() + type.slice(1), code, auto: true, full: m[0] });
+                const autoTitle = this.getT('skills_auto_artifact', 'Generated %s')
+                    .replace('%s', type.charAt(0).toUpperCase() + type.slice(1));
+                found.push({ type, title: autoTitle, code, auto: true, full: m[0] });
             }
         }
         return found;
@@ -708,6 +730,10 @@ Object.assign(window.SkillsPlugin, {
         this.setStepStatus && this.setStepStatus(step.id, 'running');
 
         try {
+            const us = (window.aruState && window.aruState.userSettings) || {};
+            const rawSkillLim = Number(skill && skill.input_limit);
+            const projectLim = Number(project && project.context_limit) || 65536;
+            const effectiveCtx = rawSkillLim > 0 ? Math.min(projectLim, rawSkillLim) : projectLim;
             const client = new LLMClient();
             client.setLLMConfig({
                 llmType: cfg.type,
@@ -715,6 +741,8 @@ Object.assign(window.SkillsPlugin, {
                 baseUrl: cfg.baseUrl,
                 modelName: cfg.modelName,
                 maxOutputTokens: outputCap,
+                contextLimit: effectiveCtx,
+                passNumCtx: us.custom_pass_num_ctx === true || us.custom_pass_num_ctx === 'true',
                 aiTemp: skill.temperature
             });
             client.setSystemInstruction(sysPrompt);
@@ -734,18 +762,21 @@ Object.assign(window.SkillsPlugin, {
             const text = out == null ? '' : String(out).trim();
             if (!text) throw new Error(this.getT('skills_empty_response', 'Empty response from model'));
 
-            const truncated = this.looksTruncated(text, outputCap);
+            const lastRes = client.lastResult || null;
+            const truncated = Boolean(lastRes && lastRes.truncated) || this.looksTruncated(text, outputCap);
+            const realTokens = Number(lastRes && lastRes.usage && lastRes.usage.totalTokens) || 0;
+            const tokensEst = realTokens > 0 ? realTokens : (this.estTokens(baton) + this.estTokens(text));
             const verdict = (role === 'critic') ? this.parseCriticVerdict(text) : '';
             window.DB.updateSkillRunStep(stepRowId, {
                 output_text: text,
                 status: 'done',
                 truncated: truncated ? 1 : 0,
-                tokens_est: this.estTokens(baton) + this.estTokens(text),
+                tokens_est: tokensEst,
                 duration_ms: durationMs,
                 verdict
             });
             this.setStepStatus && this.setStepStatus(step.id, 'done',
-                truncated ? this.getT('skills_status_truncated', 'Done — answer cut off') : '');
+                truncated ? this.getT('skills_status_truncated', 'Done - answer cut off') : '');
 
             return {
                 rowId: stepRowId,
@@ -842,7 +873,10 @@ Object.assign(window.SkillsPlugin, {
             note: '',
             pausedStageIndex: null,
             nextStageIndex: null,
-            failedStageIndex: null
+            failedStageIndex: null,
+            attachments: [],
+            projectContext: '',
+            searchBlock: ''
         });
         if (this.state) {
             this.state.expandedRuns[runMsgId] = false;
@@ -1135,6 +1169,7 @@ Object.assign(window.SkillsPlugin, {
                                         break;
                                     }
                                 } else {
+                                    doneStages[doneStages.length - 1].resolvedByRevision = true;
                                     verdictNow = '';
                                 }
                             }
@@ -1188,7 +1223,7 @@ Object.assign(window.SkillsPlugin, {
                 note: '',
                 failedStageIndex: failedStageIndex !== null ? failedStageIndex : startStageIndex
             });
-            const failedLabel = this.getT('skills_step_failed', 'Step "%s" failed — relay stopped').replace('%s', errorStep || 'LLM');
+            const failedLabel = this.getT('skills_step_failed', 'Step "%s" failed - relay stopped').replace('%s', errorStep || 'LLM');
             this.state.runError = failedLabel + (errorText ? ': ' + errorText : '');
             this.state.expandedRuns[runMsgId] = true;
             if (window.UI && UI.showToast) UI.showToast(failedLabel, 'alert-triangle');
@@ -1196,7 +1231,7 @@ Object.assign(window.SkillsPlugin, {
             window.DB.updateSkillRun(runId, { status: 'paused' });
             this.setMsgMeta(runMsgId, {
                 status: 'paused',
-                note: this.getT('skills_status_paused', 'Paused — review before continuing'),
+                note: this.getT('skills_status_paused', 'Paused - review before continuing'),
                 pausedStageIndex,
                 nextStageIndex: pausedStageIndex + 1,
                 failedStageIndex: null,
@@ -1269,6 +1304,15 @@ Object.assign(window.SkillsPlugin, {
 
     async send() {
         if (this.state.isRunning) return;
+        if (window.PluginManager && typeof window.PluginManager.isPluginLocked === 'function') {
+            const def = typeof window.PluginManager.getPluginDefinition === 'function'
+                ? window.PluginManager.getPluginDefinition('skills')
+                : { id: 'skills', adultOnly: true };
+            if (def && window.PluginManager.isPluginLocked(def)) {
+                this.toast('skills_locked', 'lock', 'Available in adult mode');
+                return;
+            }
+        }
         const p = this.activeProject();
         if (!p) return;
         const input = (this.state.drafts[p.id] || '').trim();
@@ -1437,12 +1481,34 @@ Object.assign(window.SkillsPlugin, {
         const runId = meta.runId;
         if (!runId) return;
 
-        const targetIdx = Math.max(0, parseInt(fromStageIndex, 10) || 0);
+        // Persist unsaved inline edits from PAUSE/DONE inspector before reconstructing prior stages
+        const drafts = this.state.stepDrafts || {};
+        const existingRows = window.DB.getSkillRunSteps(runId);
+        existingRows.forEach(r => {
+            if (Object.prototype.hasOwnProperty.call(drafts, r.id) && drafts[r.id] !== undefined) {
+                const nextText = String(drafts[r.id]);
+                if (nextText !== (r.output_text || '')) {
+                    window.DB.updateSkillRunStep(r.id, { output_text: nextText, edited_by_user: 1 });
+                }
+                delete this.state.stepDrafts[r.id];
+            }
+            if (this.state.editingStepRow) delete this.state.editingStepRow[r.id];
+        });
+
         const activeSteps = this.state.steps.filter(s => s.enabled);
         const skillById = {};
         (this.state.skills || []).forEach(s => { skillById[s.id] = s; });
         const stages = this.buildExecutionStages(activeSteps, skillById);
-        if (stages.length === 0 || targetIdx >= stages.length) return;
+        if (stages.length === 0) return;
+
+        const targetIdx = Math.min(Math.max(0, parseInt(fromStageIndex, 10) || 0), stages.length - 1);
+
+        // Remove stale answer message(s) produced by this runId before regenerating
+        const staleAnswers = (this.state.messages || []).filter(m => m.kind === 'answer' && this.parseMeta(m).runId === runId);
+        if (staleAnswers.length > 0 && typeof window.DB.deleteSkillProjectMessage === 'function') {
+            staleAnswers.forEach(a => window.DB.deleteSkillProjectMessage(a.id));
+            this.state.messages = window.DB.getSkillProjectMessages(p.id);
+        }
 
         const initialDone = this._reconstructDoneStages(runId, targetIdx);
         if (typeof window.DB.deleteSkillRunStepsFromStage === 'function') {
@@ -1463,6 +1529,7 @@ Object.assign(window.SkillsPlugin, {
             nextStageIndex: null
         });
         window.DB.updateSkillRun(runId, { status: 'pending' });
+        this.renderThread && this.renderThread();
 
         const runRow = window.DB.getSkillRun ? window.DB.getSkillRun(runId) : null;
         await this._executePipeline({

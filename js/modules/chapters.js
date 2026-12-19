@@ -226,8 +226,12 @@ export const Chapters = {
             if (!(await UI.confirm(question))) return;
             if (rowType === 'section') DB.deleteSection(id);
             else DB.deleteChapter(id);
+            const activeTab = Chapters._activeTab();
+            if (activeTab) {
+                Promise.resolve().then(() => DB.indexChatAndChapters?.(activeTab.chatId, window.semanticCore, { force: true })).catch(() => {});
+            }
             if (Chapters._pickChapterId) {
-                const tab = Chapters._activeTab();
+                const tab = activeTab;
                 const stillExists = tab && DB.getChaptersByChat(tab.chatId).some(c => c.id === Chapters._pickChapterId);
                 if (!stillExists) Chapters.cancelPick();
             }
@@ -267,8 +271,15 @@ export const Chapters = {
             finished = true;
             const value = input.value.trim();
             if (value) {
-                if (rowType === 'section') DB.renameSection(id, value);
-                else DB.renameChapter(id, value);
+                if (rowType === 'section') {
+                    DB.renameSection(id, value);
+                    const t = Chapters._activeTab();
+                    if (t) Promise.resolve().then(() => DB.indexChatAndChapters?.(t.chatId, window.semanticCore, { force: true })).catch(() => {});
+                } else {
+                    DB.renameChapter(id, value);
+                    const t = Chapters._activeTab();
+                    if (t) Promise.resolve().then(() => DB.indexChatAndChapters?.(t.chatId, window.semanticCore, { force: true })).catch(() => {});
+                }
             }
             Chapters.render();
         };
@@ -323,7 +334,10 @@ export const Chapters = {
         e.preventDefault();
         e.stopPropagation();
         const messageId = parseInt(msgEl.getAttribute('data-msg-id'), 10);
-        if (!isNaN(messageId)) DB.updateChapterAnchor(Chapters._pickChapterId, messageId);
+        if (!isNaN(messageId)) {
+            DB.updateChapterAnchor(Chapters._pickChapterId, messageId);
+            Promise.resolve().then(() => DB.indexChatAndChapters?.(tab.chatId, window.semanticCore)).catch(() => {});
+        }
         Chapters.cancelPick();
         Chapters.render();
     },

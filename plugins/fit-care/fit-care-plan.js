@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — training plans: weekly template, per-week overrides,
+Aru Fit & Care - training plans: weekly template, per-week overrides,
 session builder and logging a completed session.
 ---chat.aru-lab.space---PWA---
 */
@@ -8,7 +8,7 @@ window.FitCarePlugin = window.FitCarePlugin || {};
 
 Object.assign(window.FitCarePlugin, {
     renderPlan() {
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (!container) return;
         const plan = this.currentPlan();
         const plans = this.state.plans || [];
@@ -42,19 +42,17 @@ Object.assign(window.FitCarePlugin, {
             Number(day.week_index) === 0 &&
             (day.title || day.focus || this.parseExercises(day.exercises).length)
         )).length;
-        // Opening the Plan tab lands on the current calendar week instead of the
-        // template, which is what people actually look at mid-plan.
+        const totalWeeks = Math.max(1, Number(plan.weeks) || 1);
         const autoWeek = progress && progress.inPlan ? String(progress.currentWeek) : 'template';
         const selectedWeek = this.state.planWeek == null
             ? (autoWeek === 'template' ? 0 : Number(autoWeek))
             : (this.state.planWeek === 'template' ? 0 : Number(this.state.planWeek));
         const weekIndex = Number.isFinite(selectedWeek) ? selectedWeek : 0;
         const currentWeek = progress && progress.inPlan ? progress.currentWeek : 0;
-        const weekTabs = [`<button type="button" class="fit-week-tab ${weekIndex === 0 ? 'is-active' : ''}" data-fit-action="plan-week" data-week="template">${this.esc(this.t('plan_template'))}</button>`];
-        for (let week = 1; week <= Number(plan.weeks || 0); week++) {
-            const isCurrent = week === currentWeek && weekIndex !== week;
-            const dot = isCurrent ? '<span class="fit-week-tab-dot" aria-hidden="true"></span>' : '';
-            weekTabs.push(`<button type="button" class="fit-week-tab ${weekIndex === week ? 'is-active' : ''} ${week === currentWeek ? 'is-current' : ''}" data-fit-action="plan-week" data-week="${week}" title="${this.esc(this.t('plan_week'))} ${week}${week === currentWeek ? ` · ${this.t('today')}` : ''}">${dot}${this.esc(this.t('plan_week'))} ${week}</button>`);
+        const weekOptions = [];
+        for (let week = 1; week <= totalWeeks; week++) {
+            const label = `${this.t('plan_week')} ${week}${week === currentWeek ? ` · ${this.t('today')}` : ''}`;
+            weekOptions.push(`<option value="${week}" ${weekIndex === week ? 'selected' : ''}>${this.esc(label)}</option>`);
         }
 
         const chips = plans.length > 1 ? `
@@ -109,49 +107,45 @@ Object.assign(window.FitCarePlugin, {
                         ${plan.status === 'active'
                             ? `<button type="button" class="fit-btn fit-btn-ghost fit-btn-xs" data-fit-action="plan-archive"><i data-lucide="archive"></i>${this.esc(this.t('archive_plan'))}</button>`
                             : `<button type="button" class="fit-btn fit-btn-ghost fit-btn-xs" data-fit-action="plan-activate"><i data-lucide="play"></i>${this.esc(this.t('activate_plan'))}</button>`}
-                        <button type="button" class="fit-btn fit-btn-ghost fit-btn-xs" data-fit-action="plan-delete" style="color:var(--fit-accent)">
+                        <button type="button" class="fit-btn fit-btn-danger fit-btn-xs" data-fit-action="plan-delete">
                             <i data-lucide="trash-2"></i>${this.esc(this.t('delete_plan'))}
                         </button>
                     </div>
-                </div>
-                ${progress ? `
-                    <div class="fit-card" style="margin-bottom:14px;padding:13px 16px">
-                        <div class="fit-row" style="justify-content:space-between;margin-bottom:7px">
-                            <span class="fit-section-title" style="margin:0"><i data-lucide="calendar-range"></i>${this.esc(this.t('plan_progress'))}</span>
-                            <span class="fit-muted" style="font-size:.68rem">${this.esc(this.t('plan_week_of', { n: progress.currentWeek, total: progress.totalWeeks }))}${progress.totalSessions ? ` · ${this.esc(this.t('plan_completed_sessions', { done: progress.doneSessions, total: progress.totalSessions }))}` : ''}</span>
+                    ${progress ? `
+                        <div class="fit-plan-banner-progress">
+                            <div class="fit-row" style="justify-content:space-between;margin-bottom:6px">
+                                <span class="fit-section-title" style="margin:0"><i data-lucide="calendar-range"></i>${this.esc(this.t('plan_progress'))}</span>
+                                <span class="fit-muted" style="font-size:.74rem">${this.esc(this.t('plan_week_of', { n: progress.currentWeek, total: progress.totalWeeks }))}${progress.totalSessions ? ` · ${this.esc(this.t('plan_completed_sessions', { done: progress.doneSessions, total: progress.totalSessions }))}` : ''}</span>
+                            </div>
+                            <div class="fit-progress"><i style="width:${progress.percent}%"></i></div>
                         </div>
-                        <div class="fit-progress"><i style="width:${progress.percent}%"></i></div>
-                    </div>
-                ` : ''}
+                    ` : ''}
+                </div>
                 <div class="fit-card">
-                    <div class="fit-week-tabs-wrap">
-                        <button type="button" class="fit-week-nav" data-fit-action="plan-week-scroll" data-dir="-1" aria-label="${this.esc(this.t('cal_prev'))}">
-                            <i data-lucide="chevron-left"></i>
-                        </button>
-                        <div class="fit-week-tabs" role="tablist" aria-label="${this.esc(this.t('plan_weeks'))}">${weekTabs.join('')}</div>
-                        <button type="button" class="fit-week-nav" data-fit-action="plan-week-scroll" data-dir="1" aria-label="${this.esc(this.t('cal_next'))}">
-                            <i data-lucide="chevron-right"></i>
-                        </button>
+                    <div class="fit-week-switcher">
+                        <button type="button" class="fit-btn fit-btn-xs ${weekIndex === 0 ? 'fit-btn-primary' : 'fit-btn-ghost'}" data-fit-action="plan-week" data-week="template">${this.esc(this.t('plan_template'))}</button>
+                        <div class="fit-week-stepper">
+                            <button type="button" class="fit-btn-icon" data-fit-action="plan-week-step" data-dir="-1" ${weekIndex <= 1 ? 'disabled' : ''} aria-label="${this.esc(this.t('cal_prev'))}">
+                                <i data-lucide="chevron-left"></i>
+                            </button>
+                            <select id="fit-plan-week-select" class="fit-select fit-week-select" aria-label="${this.esc(this.t('plan_week_select'))}">
+                                ${weekOptions.join('')}
+                            </select>
+                            <button type="button" class="fit-btn-icon" data-fit-action="plan-week-step" data-dir="1" ${weekIndex >= totalWeeks ? 'disabled' : ''} aria-label="${this.esc(this.t('cal_next'))}">
+                                <i data-lucide="chevron-right"></i>
+                            </button>
+                        </div>
                     </div>
-                    <p class="fit-muted" style="margin:0 0 12px;font-size:.7rem">${this.esc(weekHint)}</p>
+                    <p class="fit-muted" style="margin:0 0 12px;font-size:.74rem">${this.esc(weekHint)}</p>
                     <div class="fit-plan-days">
                         ${[1, 2, 3, 4, 5, 6, 7].map((weekday) => this.renderPlanDayCard(plan, days, weekIndex, weekday)).join('')}
                     </div>
                 </div>
             </div>
         `;
-        setTimeout(() => this.scrollPlanWeekTabs(false), 0);
     },
 
-    // Up to 52 week tabs never fit on a phone, so the row scrolls horizontally
-    // and keeps the active week centred.
-    scrollPlanWeekTabs(smooth = true) {
-        const tabs = document.querySelector('#fit-view .fit-week-tabs');
-        const active = tabs && tabs.querySelector('.fit-week-tab.is-active');
-        if (!tabs || !active) return;
-        const target = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
-        tabs.scrollTo({ left: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
-    },
+    scrollPlanWeekTabs() {},
 
     currentPlan() {
         const plans = this.state.plans || [];
@@ -238,16 +232,22 @@ Object.assign(window.FitCarePlugin, {
         const more = exercises.length > 4 ? `<span class="fit-badge">+${exercises.length - 4}</span>` : '';
 
         return `
-            <div class="fit-plan-day ${isRest ? 'is-rest' : ''} ${sessionDate === this.todayKey() ? 'is-today' : ''} ${beforeStart ? 'is-before-start' : ''}"
-                role="button" tabindex="0" data-fit-action="plan-edit-day" data-plan="${plan.id}" data-week="${weekIndex}" data-weekday="${weekday}">
+            <article class="fit-plan-day ${isRest ? 'is-rest' : ''} ${existing ? 'is-logged' : ''} ${sessionDate === this.todayKey() ? 'is-today' : ''} ${beforeStart ? 'is-before-start' : ''}">
                 <div class="fit-plan-day-head">
                     <span>${this.esc(headMeta)}</span>
-                    <div class="fit-row" style="gap:4px">${badges.join('')}</div>
+                    <div class="fit-row" style="gap:4px">
+                        ${badges.join('')}
+                        <button type="button" class="fit-btn-icon fit-plan-day-edit" data-fit-action="plan-edit-day" data-plan="${plan.id}" data-week="${weekIndex}" data-weekday="${weekday}" aria-label="${this.esc(this.t('edit'))}">
+                            <i data-lucide="pencil"></i>
+                        </button>
+                    </div>
                 </div>
-                <h4>${this.esc(title)}</h4>
-                ${!isRest && day.title && day.focus ? `<p>${this.esc(day.focus)}</p>` : ''}
-                ${exercises.length ? `<div class="fit-session-ex">${exerciseChips}${more}</div>` : ''}
-                ${day && day.notes ? `<p style="font-size:.64rem">${this.esc(day.notes)}</p>` : ''}
+                <button type="button" class="fit-plan-day-main" data-fit-action="plan-edit-day" data-plan="${plan.id}" data-week="${weekIndex}" data-weekday="${weekday}">
+                    <h4>${this.esc(title)}</h4>
+                    ${!isRest && day.title && day.focus ? `<p>${this.esc(day.focus)}</p>` : ''}
+                    ${exercises.length ? `<div class="fit-session-ex">${exerciseChips}${more}</div>` : ''}
+                    ${day && day.notes ? `<p style="font-size:.7rem">${this.esc(day.notes)}</p>` : ''}
+                </button>
                 ${canLog && !isRest ? `
                     <div class="fit-row" style="gap:5px;margin-top:auto">
                         <button type="button" class="fit-btn ${existing ? 'fit-btn-ghost' : 'fit-btn-soft'} fit-btn-xs" data-fit-action="plan-log" data-plan-day="${day.id}" data-date="${sessionDate}">
@@ -255,7 +255,7 @@ Object.assign(window.FitCarePlugin, {
                         </button>
                     </div>
                 ` : ''}
-            </div>
+            </article>
         `;
     },
 
@@ -463,10 +463,13 @@ Object.assign(window.FitCarePlugin, {
                 this.render();
                 return true;
             }
-            case 'plan-week-scroll': {
-                const tabs = document.querySelector('#fit-view .fit-week-tabs');
-                if (!tabs) return true;
-                tabs.scrollBy({ left: Number(el.dataset.dir || 0) * Math.max(160, tabs.clientWidth * 0.7), behavior: 'smooth' });
+            case 'plan-week-step': {
+                const plan = this.currentPlan();
+                const totalWeeks = plan ? Math.max(1, Number(plan.weeks) || 1) : 1;
+                const cur = (this.state.planWeek && this.state.planWeek !== 'template') ? Number(this.state.planWeek) : 1;
+                const next = Math.min(totalWeeks, Math.max(1, cur + Number(el.dataset.dir || 0)));
+                this.state.planWeek = String(next);
+                this.render();
                 return true;
             }
             case 'plan-new':
@@ -524,7 +527,7 @@ Object.assign(window.FitCarePlugin, {
                 );
                 return true;
             case 'plan-add-exercise': {
-                const rows = document.getElementById('fit-exercise-rows');
+                const rows = this.el('fit-exercise-rows');
                 if (!rows) return true;
                 rows.insertAdjacentHTML('beforeend', this.planExerciseRow({}));
                 if (window.lucide) window.lucide.createIcons();

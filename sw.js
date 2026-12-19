@@ -3,7 +3,7 @@
 Progressive Web App Service Worker for offline caching and resource management.
 ---chat.aru-lab.space---PWA---
 */
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.5';
 const CACHE_PREFIX = 'aru-ai';
 const CACHE_NAME = `${CACHE_PREFIX}-${APP_VERSION}`;
 const CDN_CACHE_PREFIX = `${CACHE_PREFIX}-cdn`;
@@ -177,17 +177,38 @@ async function precacheAssets() {
   }));
 }
 
+function getScopePath() {
+  try {
+    const scopeUrl = self.registration && self.registration.scope
+      ? new URL(self.registration.scope)
+      : new URL('./', self.location.href);
+    return scopeUrl.pathname.replace(/\/+$/, '');
+  } catch (_) {
+    return '';
+  }
+}
+
 function isSameOriginAppRequest(requestUrl) {
   if (requestUrl.origin !== self.location.origin) return false;
-  if (requestUrl.pathname === '/sw.js') return false;
-  if (requestUrl.pathname === '/' || requestUrl.pathname === '/index.html' || requestUrl.pathname === '/manifest.json' || requestUrl.pathname === '/rules.html' || requestUrl.pathname === '/LICENSE') {
+  const scopePath = getScopePath();
+  let relPath = requestUrl.pathname;
+  if (scopePath) {
+    if (relPath !== scopePath && !relPath.startsWith(scopePath + '/')) return false;
+    relPath = relPath.slice(scopePath.length) || '/';
+  }
+  if (relPath === '/sw.js') return false;
+  if (relPath === '/' || relPath === '/index.html' || relPath === '/manifest.json' || relPath === '/rules.html' || relPath === '/LICENSE') {
     return true;
   }
-  return APP_PATH_PREFIXES.some(prefix => requestUrl.pathname.startsWith(prefix));
+  return APP_PATH_PREFIXES.some(prefix => relPath.startsWith(prefix));
 }
 
 async function getOfflineShell() {
+  const scopedIndex = (self.registration && self.registration.scope)
+    ? new URL('./index.html', self.registration.scope).href
+    : '';
   return (
+    (scopedIndex ? await caches.match(scopedIndex) : null) ||
     await caches.match('./index.html') ||
     await caches.match('/index.html') ||
     await caches.match('./')
@@ -247,15 +268,19 @@ async function warmCdnCache() {
   }
 }
 
-async function networkFirst(request, { isNavigation = false } = {}) {
+async function networkFirst(request, { isNavigation = false, timeoutMs = 4500 } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const freshResponse = await fetch(request, { cache: 'no-cache' });
+    const freshResponse = await fetch(request, { cache: 'no-cache', signal: controller.signal });
+    clearTimeout(timer);
     if (freshResponse && freshResponse.ok) {
       const cache = await caches.open(CACHE_NAME);
       await putInCache(cache, request, freshResponse);
     }
     return freshResponse;
   } catch (error) {
+    clearTimeout(timer);
     const cachedResponse = await caches.match(request);
     if (cachedResponse) return cachedResponse;
 

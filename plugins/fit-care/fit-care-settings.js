@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — settings: profile and goals, Aru context, cycle defaults,
+Aru Fit & Care - settings: profile and goals, Aru context, cycle defaults,
 JSON/CSV export and import, local data controls and disclaimers.
 ---chat.aru-lab.space---PWA---
 */
@@ -8,7 +8,7 @@ window.FitCarePlugin = window.FitCarePlugin || {};
 
 Object.assign(window.FitCarePlugin, {
     renderSettings() {
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (!container) return;
         const profile = this.state.profile || (window.DB && window.DB.getFitProfile()) || {};
         const cycleTracking = Number(profile.cycle_tracking) ? 1 : 0;
@@ -28,7 +28,7 @@ Object.assign(window.FitCarePlugin, {
         `;
         const num = (value) => (value === null || value === undefined ? '' : String(value));
 
-        const initialCalc = (window.FitCareEngine && latestWeight && profile.height_cm && profile.birth_year)
+        const initialCalc = (window.FitCareEngine && latestWeight)
             ? window.FitCareEngine.computeTargets(profile, {
                 latestWeight,
                 latestBodyFat: this.getLatestBodyFatPct ? this.getLatestBodyFatPct() : null,
@@ -42,7 +42,7 @@ Object.assign(window.FitCarePlugin, {
                 <div class="fit-page-head is-compact">
                     <h2>${this.esc(this.t('settings_title'))}</h2>
                 </div>
-                <div class="fit-settings-grid">
+                <form id="fit-form-settings" data-fit-form="settings-all" class="fit-settings-grid">
                     <section class="fit-card fit-span-2">
                         <div class="fit-card-head">
                             <div>
@@ -51,7 +51,7 @@ Object.assign(window.FitCarePlugin, {
                             </div>
                             <span class="fit-badge"><i data-lucide="user-round"></i>${this.esc(profile.display_name || this.t('profile'))}</span>
                         </div>
-                        <form data-fit-form="profile" class="fit-settings-grid">
+                        <div class="fit-settings-grid">
                             <label class="fit-field">
                                 <span>${this.esc(this.t('profile_name'))}</span>
                                 <input class="fit-input" name="display_name" maxlength="80" autocomplete="name"
@@ -111,15 +111,23 @@ Object.assign(window.FitCarePlugin, {
                                 <span>${this.esc(this.t('target_date'))}</span>
                                 <input class="fit-input" type="date" name="target_date" value="${this.esc(profile.target_date || '')}">
                             </label>
+
+                            <div class="fit-settings-divider fit-span-2">
+                                <span>${this.esc(this.t('settings_group_targets'))}</span>
+                                <button type="button" class="fit-btn fit-btn-soft fit-btn-xs" data-fit-action="calc-calories">
+                                    <i data-lucide="calculator"></i>${this.esc(this.t('calc_calories_btn'))}
+                                </button>
+                            </div>
+
                             <label class="fit-field">
                                 <span>${this.esc(this.t('calorie_min'))}</span>
                                 <input class="fit-input" type="number" inputmode="numeric" name="calorie_min"
-                                    min="500" max="10000" step="10" value="${this.esc(num(profile.calorie_min))}">
+                                    min="${isTeen ? 1600 : 500}" max="10000" step="10" value="${this.esc(num(profile.calorie_min))}">
                             </label>
                             <label class="fit-field">
                                 <span>${this.esc(this.t('calorie_max'))}</span>
                                 <input class="fit-input" type="number" inputmode="numeric" name="calorie_max"
-                                    min="500" max="10000" step="10" value="${this.esc(num(profile.calorie_max))}">
+                                    min="${isTeen ? 1600 : 500}" max="10000" step="10" value="${this.esc(num(profile.calorie_max))}">
                             </label>
                             <label class="fit-field">
                                 <span>${this.esc(this.t('protein_target'))}</span>
@@ -142,24 +150,13 @@ Object.assign(window.FitCarePlugin, {
                                     min="500" max="8000" step="50" placeholder="${this.esc(this.t('auto_hint'))}" value="${this.esc(num(profile.water_target_ml))}">
                             </label>
                             <div class="fit-field fit-span-2">
-                                <div class="fit-row" style="justify-content:space-between">
-                                    <span>${this.esc(this.t('calc_calories'))} · ${this.esc(this.t('macros'))}</span>
-                                    <button type="button" class="fit-btn fit-btn-soft fit-btn-xs" data-fit-action="calc-calories">
-                                        <i data-lucide="calculator"></i>${this.esc(this.t('calc_calories_btn'))}
-                                    </button>
-                                </div>
                                 <small>${this.esc(this.t('calc_calories_hint'))}</small>
                                 ${isTeen ? `<p class="fit-calc-note is-safe">${this.esc(this.t('teen_calc_note'))}</p>` : ''}
                             </div>
                             <div id="fit-calc-breakdown" class="fit-calc-breakdown fit-span-2 ${initialCalc && initialCalc.bmr ? '' : 'fit-hidden'}">
                                 ${initialCalc && initialCalc.bmr ? this.renderCalcBreakdownHtml(initialCalc) : ''}
                             </div>
-                            <div class="fit-span-2 fit-row" style="justify-content:flex-end">
-                                <button type="submit" class="fit-btn fit-btn-primary">
-                                    <i data-lucide="check"></i>${this.esc(this.t('save'))}
-                                </button>
-                            </div>
-                        </form>
+                        </div>
                     </section>
 
                     <section class="fit-card">
@@ -170,7 +167,7 @@ Object.assign(window.FitCarePlugin, {
                             </div>
                             <span class="fit-badge"><i data-lucide="sparkles"></i>Aru</span>
                         </div>
-                        <form data-fit-form="aru" class="fit-stack" style="gap:12px">
+                        <div class="fit-stack" style="gap:12px">
                             <label class="fit-field">
                                 <span>${this.esc(this.t('tone'))}</span>
                                 <select class="fit-select" name="aru_tone">
@@ -193,12 +190,7 @@ Object.assign(window.FitCarePlugin, {
                                 <i data-lucide="shield-check"></i>
                                 <span>${this.esc(this.t('aru_privacy'))}</span>
                             </div>
-                            <div class="fit-row" style="justify-content:flex-end">
-                                <button type="submit" class="fit-btn fit-btn-primary">
-                                    <i data-lucide="check"></i>${this.esc(this.t('save'))}
-                                </button>
-                            </div>
-                        </form>
+                        </div>
                     </section>
 
                     <section class="fit-card">
@@ -209,7 +201,7 @@ Object.assign(window.FitCarePlugin, {
                             </div>
                             <span class="fit-badge"><i data-lucide="droplets"></i>${this.esc(this.t('cycle'))}</span>
                         </div>
-                        <form data-fit-form="cycle-settings" class="fit-stack" style="gap:12px">
+                        <div class="fit-stack" style="gap:12px">
                             <div class="fit-switch-row">
                                 <div>
                                     <b>${this.esc(this.t('cycle_tracking'))}</b>
@@ -238,52 +230,34 @@ Object.assign(window.FitCarePlugin, {
                                         min="7" max="20" step="1" value="${lutealLength}">
                                 </label>
                             </div>
-                            <div class="fit-privacy-note">
-                                <i data-lucide="shield-check"></i>
-                                <span>${this.esc(this.t('cycle_settings_hint'))}</span>
-                            </div>
-                            <div class="fit-row" style="justify-content:flex-end">
-                                <button type="submit" class="fit-btn fit-btn-primary">
-                                    <i data-lucide="check"></i>${this.esc(this.t('save'))}
-                                </button>
-                            </div>
-                        </form>
-                    </section>
-
-                    ${adult ? `
-                    <section class="fit-card">
-                        <div class="fit-card-head">
-                            <div>
-                                <h3>${this.esc(this.t('intimacy_settings'))}</h3>
-                                <p>${this.esc(this.t('intimacy_settings_hint'))}</p>
-                            </div>
-                            <span class="fit-badge"><i data-lucide="lock"></i>${this.esc(this.t('intimacy_title'))}</span>
-                        </div>
-                        <form data-fit-form="intimacy-settings" class="fit-stack" style="gap:12px">
-                            <div class="fit-switch-row">
-                                <div>
-                                    <b>${this.esc(this.t('intimacy_tracking'))}</b>
-                                    <small>${this.esc(this.t('intimacy_tracking_hint'))}</small>
+                            ${adult ? `
+                                <div class="fit-switch-row" style="border-top:1px solid var(--fit-border);padding-top:12px">
+                                    <div>
+                                        <b>${this.esc(this.t('intimacy_tracking'))}</b>
+                                        <small>${this.esc(this.t('intimacy_tracking_hint'))}</small>
+                                    </div>
+                                    <input type="hidden" name="intimacy_tracking" value="${intimacyTracking}">
+                                    <button type="button" class="fit-switch ${intimacyTracking ? 'is-on' : ''}"
+                                        data-fit-action="settings-switch" data-target="intimacy_tracking"
+                                        aria-pressed="${intimacyTracking ? 'true' : 'false'}"
+                                        aria-label="${this.esc(this.t('intimacy_tracking'))}"></button>
                                 </div>
-                                <input type="hidden" name="intimacy_tracking" value="${intimacyTracking}">
-                                <button type="button" class="fit-switch ${intimacyTracking ? 'is-on' : ''}"
-                                    data-fit-action="settings-switch" data-target="intimacy_tracking"
-                                    aria-pressed="${intimacyTracking ? 'true' : 'false'}"
-                                    aria-label="${this.esc(this.t('intimacy_tracking'))}"></button>
-                            </div>
+                            ` : ''}
                             <div class="fit-privacy-note">
                                 <i data-lucide="shield-check"></i>
-                                <span>${this.esc(this.t('intimacy_private_note'))}</span>
+                                <span>${this.esc(adult ? this.t('intimacy_private_note') : this.t('cycle_settings_hint'))}</span>
                             </div>
-                            <div class="fit-row" style="justify-content:flex-end">
-                                <button type="submit" class="fit-btn fit-btn-primary">
-                                    <i data-lucide="check"></i>${this.esc(this.t('save'))}
-                                </button>
-                            </div>
-                        </form>
+                        </div>
                     </section>
-                    ` : ''}
 
+                    <div class="fit-settings-footer fit-span-2">
+                        <button type="submit" class="fit-btn fit-btn-primary">
+                            <i data-lucide="check"></i>${this.esc(this.t('settings_save_all'))}
+                        </button>
+                    </div>
+                </form>
+
+                <div class="fit-settings-grid" style="margin-top:14px">
                     <section class="fit-card fit-span-2">
                         <div class="fit-card-head">
                             <div>
@@ -306,8 +280,8 @@ Object.assign(window.FitCarePlugin, {
                             </button>
                         </div>
                         <div class="fit-stack" style="gap:4px;margin-top:10px">
-                            <small class="fit-muted" style="font-size:.68rem;line-height:1.5">${this.esc(this.t('import_hint'))}</small>
-                            <small class="fit-muted" style="font-size:.68rem;line-height:1.5">${this.esc(this.t('backup_hint'))}</small>
+                            <small class="fit-muted" style="font-size:.72rem;line-height:1.5">${this.esc(this.t('import_hint'))}</small>
+                            <small class="fit-muted" style="font-size:.72rem;line-height:1.5">${this.esc(this.t('backup_hint'))}</small>
                         </div>
                     </section>
 
@@ -319,7 +293,7 @@ Object.assign(window.FitCarePlugin, {
                             </div>
                             <i data-lucide="shield-alert" style="color:var(--fit-accent)"></i>
                         </div>
-                        <p class="fit-muted" style="margin:0 0 12px;font-size:.74rem;line-height:1.6">${this.esc(this.t('disclaimer_text'))}</p>
+                        <p class="fit-muted" style="margin:0 0 12px;font-size:.76rem;line-height:1.6">${this.esc(this.t('disclaimer_text'))}</p>
                         ${accepted
                             ? `<div class="fit-privacy-note"><i data-lucide="shield-check"></i><span>${this.esc(this.t('disclaimer_ok'))}</span></div>`
                             : `<button type="button" class="fit-btn fit-btn-primary" data-fit-action="accept-disclaimer">${this.esc(this.t('accept_disclaimer'))}</button>`}
@@ -333,7 +307,7 @@ Object.assign(window.FitCarePlugin, {
                             </div>
                             <span class="fit-badge"><i data-lucide="heart-pulse"></i>${this.esc(this.t('privacy_local'))}</span>
                         </div>
-                        <p class="fit-muted" style="margin:0;font-size:.74rem;line-height:1.6">${this.esc(this.t('about_text'))}</p>
+                        <p class="fit-muted" style="margin:0;font-size:.76rem;line-height:1.6">${this.esc(this.t('about_text'))}</p>
                     </section>
                 </div>
             </div>
@@ -342,7 +316,7 @@ Object.assign(window.FitCarePlugin, {
     },
 
     bindSettingsFileInput() {
-        const input = document.getElementById('fit-import-file');
+        const input = this.el('fit-import-file');
         if (!input || input._fitBound) return;
         input._fitBound = true;
         input.addEventListener('change', () => {
@@ -382,7 +356,7 @@ Object.assign(window.FitCarePlugin, {
                 this.exportSettingsCsv();
                 return true;
             case 'settings-import': {
-                const input = document.getElementById('fit-import-file');
+                const input = this.el('fit-import-file');
                 if (input) input.click();
                 return true;
             }
@@ -401,6 +375,10 @@ Object.assign(window.FitCarePlugin, {
     },
 
     handleSettingsForm(name, form) {
+        if (name === 'settings-all') {
+            this.saveAllSettings(form);
+            return true;
+        }
         if (name === 'profile') {
             this.saveProfileSettings(form);
             return true;
@@ -420,19 +398,113 @@ Object.assign(window.FitCarePlugin, {
         return false;
     },
 
+    saveAllSettings(form) {
+        let calorieMin = this.fieldNumber(form, 'calorie_min');
+        let calorieMax = this.fieldNumber(form, 'calorie_max');
+        const isTeenMode = !!(this.getUserMode && this.getUserMode() === 'teen');
+        if (isTeenMode) {
+            if (calorieMin !== null && calorieMin < 1600) calorieMin = 1600;
+            if (calorieMax !== null && calorieMax < 1600) calorieMax = 1600;
+        }
+        if (calorieMin !== null && calorieMax !== null && calorieMin > calorieMax) {
+            [calorieMin, calorieMax] = [calorieMax, calorieMin];
+        }
+        const minInput = form.elements.namedItem('calorie_min');
+        const maxInput = form.elements.namedItem('calorie_max');
+        if (minInput && calorieMin !== null) minInput.value = String(calorieMin);
+        if (maxInput && calorieMax !== null) maxInput.value = String(calorieMax);
+        const displayName = this.fieldValue(form, 'display_name');
+        let goal = this.fieldValue(form, 'goal') || 'maintain';
+        if (isTeenMode && goal === 'lose') goal = 'maintain';
+        const currentWeight = this.fieldNumber(form, 'current_weight');
+        const latestWeight = currentWeight ?? (window.DB?.getFitLatestWeight?.()?.weight ?? null);
+        let targetWeight = this.fieldNumber(form, 'target_weight');
+        if (isTeenMode && targetWeight !== null && latestWeight !== null && targetWeight < latestWeight) {
+            targetWeight = null;
+        }
+        const cycleLength = Math.min(60, Math.max(15, Math.round(this.fieldNumber(form, 'cycle_length') || 28)));
+        const periodLength = Math.min(15, Math.max(1, Math.round(this.fieldNumber(form, 'period_length') || 5)));
+        const lutealLength = Math.min(20, Math.max(7, Math.round(this.fieldNumber(form, 'luteal_length') || 14)));
+        const cycleInput = form.elements.namedItem('cycle_length');
+        const periodInput = form.elements.namedItem('period_length');
+        const lutealInput = form.elements.namedItem('luteal_length');
+        if (cycleInput) cycleInput.value = String(cycleLength);
+        if (periodInput) periodInput.value = String(periodLength);
+        if (lutealInput) lutealInput.value = String(lutealLength);
+
+        const patch = {
+            display_name: displayName,
+            sex: this.fieldValue(form, 'sex'),
+            birth_year: this.fieldNumber(form, 'birth_year'),
+            height_cm: this.fieldNumber(form, 'height_cm'),
+            activity_level: this.fieldValue(form, 'activity_level') || 'moderate',
+            goal,
+            target_weight: targetWeight,
+            target_date: this.fieldValue(form, 'target_date'),
+            calorie_min: calorieMin,
+            calorie_max: calorieMax,
+            protein_target: this.fieldNumber(form, 'protein_target'),
+            carbs_target: this.fieldNumber(form, 'carbs_target'),
+            fat_target: this.fieldNumber(form, 'fat_target'),
+            water_target_ml: this.fieldNumber(form, 'water_target_ml'),
+            aru_tone: this.fieldValue(form, 'aru_tone') || 'supportive',
+            aru_notes: this.fieldValue(form, 'aru_notes'),
+            cycle_tracking: this.fieldValue(form, 'cycle_tracking') === '1' ? 1 : 0,
+            cycle_length: cycleLength,
+            period_length: periodLength,
+            luteal_length: lutealLength
+        };
+        if (this.isAdult()) {
+            patch.intimacy_tracking = this.fieldValue(form, 'intimacy_tracking') === '1' ? 1 : 0;
+        }
+        window.DB.saveFitProfile(patch);
+
+        const weightInput = form.elements.namedItem('current_weight');
+        const initialWeight = weightInput ? Number(weightInput.dataset.initial) : NaN;
+        const weightChanged = currentWeight !== null && (!Number.isFinite(initialWeight) || currentWeight !== initialWeight);
+        if (weightChanged) {
+            const today = this.todayKey();
+            window.DB.saveFitDailyLog({ log_date: today, weight: currentWeight });
+            if (weightInput) {
+                weightInput.dataset.initial = String(currentWeight);
+                const hint = weightInput.closest('.fit-field') && weightInput.closest('.fit-field').querySelector('small');
+                if (hint) hint.textContent = this.t('weight_logged_at', { date: this.formatShortDate(today) });
+            }
+        }
+        this.loadAll();
+        const badge = form.querySelector('.fit-badge');
+        if (badge) {
+            badge.innerHTML = `<i data-lucide="user-round"></i>${this.esc(displayName || this.t('profile'))}`;
+            if (window.lucide) window.lucide.createIcons();
+        }
+        this.state.profile = window.DB.getFitProfile();
+        this.toast(this.t('settings_saved'), 'success');
+    },
+
     saveProfileSettings(form) {
         let calorieMin = this.fieldNumber(form, 'calorie_min');
         let calorieMax = this.fieldNumber(form, 'calorie_max');
+        const isTeenMode = !!(this.getUserMode && this.getUserMode() === 'teen');
+        if (isTeenMode) {
+            if (calorieMin !== null && calorieMin < 1600) calorieMin = 1600;
+            if (calorieMax !== null && calorieMax < 1600) calorieMax = 1600;
+        }
         if (calorieMin !== null && calorieMax !== null && calorieMin > calorieMax) {
             [calorieMin, calorieMax] = [calorieMax, calorieMin];
-            const minInput = form.elements.namedItem('calorie_min');
-            const maxInput = form.elements.namedItem('calorie_max');
-            if (minInput) minInput.value = String(calorieMin);
-            if (maxInput) maxInput.value = String(calorieMax);
         }
+        const minInput = form.elements.namedItem('calorie_min');
+        const maxInput = form.elements.namedItem('calorie_max');
+        if (minInput && calorieMin !== null) minInput.value = String(calorieMin);
+        if (maxInput && calorieMax !== null) maxInput.value = String(calorieMax);
         const displayName = this.fieldValue(form, 'display_name');
         let goal = this.fieldValue(form, 'goal') || 'maintain';
-        if (this.getUserMode && this.getUserMode() === 'teen' && goal === 'lose') goal = 'maintain';
+        if (isTeenMode && goal === 'lose') goal = 'maintain';
+        const currentWeight = this.fieldNumber(form, 'current_weight');
+        const latestWeight = currentWeight ?? (window.DB?.getFitLatestWeight?.()?.weight ?? null);
+        let targetWeight = this.fieldNumber(form, 'target_weight');
+        if (isTeenMode && targetWeight !== null && latestWeight !== null && targetWeight < latestWeight) {
+            targetWeight = null;
+        }
         window.DB.saveFitProfile({
             display_name: displayName,
             sex: this.fieldValue(form, 'sex'),
@@ -440,7 +512,7 @@ Object.assign(window.FitCarePlugin, {
             height_cm: this.fieldNumber(form, 'height_cm'),
             activity_level: this.fieldValue(form, 'activity_level') || 'moderate',
             goal,
-            target_weight: this.fieldNumber(form, 'target_weight'),
+            target_weight: targetWeight,
             target_date: this.fieldValue(form, 'target_date'),
             calorie_min: calorieMin,
             calorie_max: calorieMax,
@@ -452,7 +524,6 @@ Object.assign(window.FitCarePlugin, {
         // The field is pre-filled with the latest weight, so saving an unrelated
         // profile change must not write that old value into today's journal.
         const weightInput = form.elements.namedItem('current_weight');
-        const currentWeight = this.fieldNumber(form, 'current_weight');
         const initialWeight = weightInput ? Number(weightInput.dataset.initial) : NaN;
         const weightChanged = currentWeight !== null && (!Number.isFinite(initialWeight) || currentWeight !== initialWeight);
         if (weightChanged) {
@@ -533,7 +604,7 @@ Object.assign(window.FitCarePlugin, {
         setField('fat_target', calc.auto.fat);
         setField('water_target_ml', calc.auto.waterMl);
 
-        const box = document.getElementById('fit-calc-breakdown');
+        const box = this.el('fit-calc-breakdown');
         if (box) {
             box.classList.remove('fit-hidden');
             box.innerHTML = this.renderCalcBreakdownHtml(calc);
@@ -701,6 +772,7 @@ Object.assign(window.FitCarePlugin, {
                 onConfirm: () => {
                     for (const record of records) window.DB.saveFitDailyLog(record, false);
                     window.DB.save();
+                    if (typeof window.DB._emitFitUpdate === 'function') window.DB._emitFitUpdate();
                     this.loadAll();
                     this.render();
                     this.toast(this.t('imported_ok'), 'success');
@@ -722,12 +794,32 @@ Object.assign(window.FitCarePlugin, {
 
     applySettingsJson(data) {
         try {
-            const safeData = this.isAdult()
-                ? data
-                : Object.assign({}, data || {}, {
+            let safeData = data;
+            if (!this.isAdult()) {
+                safeData = Object.assign({}, data || {}, {
                     profile: Object.assign({}, (data && data.profile) || {}, { intimacy_tracking: 0 }),
                     intimacy_logs: []
                 });
+            }
+            if (this.getUserMode && this.getUserMode() === 'teen') {
+                const src = safeData || {};
+                const prof = Object.assign({}, src.profile || {});
+                if (prof.goal === 'lose') prof.goal = 'maintain';
+                if (prof.calorie_min !== null && prof.calorie_min !== undefined && prof.calorie_min !== '' && Number(prof.calorie_min) < 1600) {
+                    prof.calorie_min = 1600;
+                }
+                if (prof.calorie_max !== null && prof.calorie_max !== undefined && prof.calorie_max !== '' && Number(prof.calorie_max) < 1600) {
+                    prof.calorie_max = 1600;
+                }
+                const logs = Array.isArray(src.daily_logs)
+                    ? src.daily_logs.filter((r) => r && r.weight !== null && r.weight !== undefined && r.weight !== '').sort((a, b) => String(b.log_date || '').localeCompare(String(a.log_date || '')))
+                    : [];
+                const latestImportedWeight = logs.length ? Number(logs[0].weight) : null;
+                if (prof.target_weight !== null && prof.target_weight !== undefined && prof.target_weight !== '' && latestImportedWeight !== null && Number.isFinite(latestImportedWeight) && Number(prof.target_weight) < latestImportedWeight) {
+                    prof.target_weight = null;
+                }
+                safeData = Object.assign({}, src, { profile: prof });
+            }
             window.DB.replaceFitData(safeData, true);
             this.state.view = 'settings';
             this.loadAll();

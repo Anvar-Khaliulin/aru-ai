@@ -9,7 +9,7 @@ ARU TASK PLUGIN v2 - UI FRAGMENT (Trello-style Board, List View, Filters & AI Pl
     <aside id="task-sidebar" class="task-sidebar">
         <div class="task-sidebar-head">
             <h3 class="task-sidebar-title" data-task-i18n="task_projects_list">Projects</h3>
-            <button type="button" class="task-icon-btn md:hidden" aria-label="Close sidebar" onclick="TaskPlugin.toggleSidebar()">
+            <button type="button" class="task-icon-btn md:hidden" aria-label="Close sidebar" data-task-action="toggle-sidebar">
                 <i data-lucide="chevrons-left" class="w-4 h-4"></i>
             </button>
         </div>
@@ -31,12 +31,12 @@ ARU TASK PLUGIN v2 - UI FRAGMENT (Trello-style Board, List View, Filters & AI Pl
         </div>
     </aside>
 
-    <div id="task-sidebar-backdrop" class="task-sidebar-backdrop hidden" onclick="TaskPlugin.toggleSidebar()"></div>
+    <div id="task-sidebar-backdrop" class="task-sidebar-backdrop hidden" data-task-action="toggle-sidebar"></div>
 
     <main id="task-board" class="task-board">
         <header id="board-header" class="board-header">
             <div class="task-header-left">
-                <button type="button" id="btn-sidebar-toggle" class="task-icon-btn" onclick="TaskPlugin.toggleSidebar()" title="Toggle Sidebar" data-task-i18n-title="task_toggle_sidebar">
+                <button type="button" id="btn-sidebar-toggle" class="task-icon-btn" data-task-action="toggle-sidebar" title="Toggle Sidebar" data-task-i18n-title="task_toggle_sidebar">
                     <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
                 <button type="button" id="active-project-dot" class="task-project-dot is-violet hidden" data-task-action="cycle-color" title="Project color" data-task-i18n-title="task_project_color" aria-label="Project color"></button>
@@ -124,6 +124,3 @@ ARU TASK PLUGIN v2 - UI FRAGMENT (Trello-style Board, List View, Filters & AI Pl
         </div>
     </div>
 </div>
-
-<!-- Task Plugin Logic -->
-<script src="plugins/task/task.js"></script>

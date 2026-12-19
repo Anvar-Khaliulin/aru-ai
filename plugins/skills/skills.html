@@ -92,11 +92,11 @@ ARU SKILLS PLUGIN - UI FRAGMENT
     <div id="skills-modal" role="dialog" aria-modal="true" aria-labelledby="skills-modal-title" class="hidden fixed inset-0 z-[130] flex items-center justify-center p-4">
         <div class="absolute inset-0" onclick="SkillsPlugin.closeModal()"></div>
         <div id="skills-modal-card"
-            class="bg-white dark:bg-gray-800 w-full rounded-3xl shadow-2xl relative overflow-hidden border border-gray-100 dark:border-gray-700">
-            <div class="p-5 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center gap-3">
-                <h3 id="skills-modal-title" class="text-lg font-bold text-gray-800 dark:text-gray-100"></h3>
+            class="skills-modal-card w-full rounded-3xl shadow-2xl relative overflow-hidden">
+            <div class="p-5 flex justify-between items-center gap-3">
+                <h3 id="skills-modal-title" class="text-lg font-bold"></h3>
                 <button type="button" onclick="SkillsPlugin.closeModal()"
-                    class="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition">
+                    class="btn-skills btn-skills-icon" aria-label="Close">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -104,8 +104,3 @@ ARU SKILLS PLUGIN - UI FRAGMENT
         </div>
     </div>
 </div>
-
-<!-- Skills Plugin Logic -->
-<script src="plugins/skills/skills.js"></script>
-<script src="plugins/skills/skills-presets.js"></script>
-<script src="plugins/skills/skills-engine.js"></script>

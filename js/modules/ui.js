@@ -445,8 +445,13 @@ export const UI = {
                 </div>`;
             }
 
+            const reactionEmoji = String(msg.reaction || '').trim();
+            const reactionHTML = reactionEmoji
+                ? `<span class="aru-msg-reaction" aria-label="Aru reaction">${UI.escapeHTML(reactionEmoji)}</span>`
+                : '';
+
             html = `
-            <div class="flex gap-3 mb-6 flex-row-reverse animate-fade-in-up group${filesBadgeHTML ? ' relative z-10' : ''}" data-msg-role="user"${dbIdAttr}>
+            <div class="flex gap-3 ${reactionEmoji ? 'mb-7' : 'mb-6'} flex-row-reverse animate-fade-in-up group${filesBadgeHTML ? ' relative z-10' : ''}" data-msg-role="user"${dbIdAttr}>
                 <div class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-500 overflow-hidden">
                     <i data-lucide="user" class="w-5 h-5"></i>
                 </div>
@@ -455,6 +460,7 @@ export const UI = {
                         <div class="prose prose-invert prose-sm max-w-none break-words">
                             ${parsedContent}
                         </div>
+                        ${reactionHTML}
                     </div>
                     ${filesBadgeHTML}
                 </div>
@@ -560,6 +566,36 @@ export const UI = {
                 <i data-lucide="refresh-cw" class="w-3 h-3"></i>
             </button>`);
         if (typeof lucide !== 'undefined') lucide.createIcons();
+    },
+
+    setUserMessageReaction(dbMsgId, reaction = '', { isPrivateLast = false } = {}) {
+        const container = this.container || document.getElementById('messages-container');
+        if (!container) return;
+        let row = null;
+        if (dbMsgId !== null && dbMsgId !== undefined && dbMsgId !== '') {
+            row = container.querySelector(`:scope > [data-msg-role="user"][data-msg-id="${dbMsgId}"]`);
+        } else if (isPrivateLast) {
+            const rows = container.querySelectorAll(':scope > [data-msg-role="user"]');
+            if (rows.length > 0) row = rows[rows.length - 1];
+        }
+        if (!row) return;
+        const bubble = row.querySelector('.aru-user-bubble');
+        if (!bubble) return;
+        bubble.querySelectorAll('.aru-msg-reaction').forEach(el => el.remove());
+
+        const clean = String(reaction || '').trim();
+        if (clean) {
+            const badge = document.createElement('span');
+            badge.className = 'aru-msg-reaction';
+            badge.setAttribute('aria-label', 'Aru reaction');
+            badge.textContent = clean;
+            bubble.appendChild(badge);
+            row.classList.remove('mb-6');
+            row.classList.add('mb-7');
+        } else {
+            row.classList.remove('mb-7');
+            row.classList.add('mb-6');
+        }
     },
 
     /**

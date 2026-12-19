@@ -3,6 +3,7 @@
 Canvas manager responsible for rendering generated artifacts like games, apps, and documents.
 ---chat.aru-lab.space---PWA---
 */
+import { aruGlobalState as state } from './aruState.js';
 import { DB } from './db.js';
 import { UI } from './ui.js';
 import { loadHtml2Pdf } from './lazyLoader.js';
@@ -608,6 +609,11 @@ export const CanvasManager = {
         this.currentArtifact.storageScope = storageScope;
         const renderArea = document.getElementById('canvas-render-area');
 
+        const isChild = (state.userSettings?.user_mode || 'adult') === 'child';
+        const desiredSandbox = isChild
+            ? 'allow-scripts allow-forms allow-modals'
+            : 'allow-scripts allow-forms allow-modals allow-popups';
+
         if (!this.containers[chatId]) {
             const container = document.createElement('div');
             container.className = 'w-full h-full chat-artifact-container';
@@ -616,13 +622,16 @@ export const CanvasManager = {
 
             const iframe = document.createElement('iframe');
             iframe.className = 'w-full h-full border-none';
-            iframe.sandbox = 'allow-scripts allow-forms allow-modals allow-popups';
+            iframe.sandbox = desiredSandbox;
 
             container.appendChild(iframe);
             this.containers[chatId] = { container, iframe };
         }
 
         const { iframe, container } = this.containers[chatId];
+        if (String(iframe.sandbox) !== desiredSandbox) {
+            iframe.sandbox = desiredSandbox;
+        }
 
         renderArea.querySelectorAll('.chat-artifact-container').forEach(el => el.classList.add('hidden'));
         container.classList.remove('hidden');
@@ -631,7 +640,7 @@ export const CanvasManager = {
         const theme = isDark ? 'dark' : 'light';
         const scopeAttr = String(storageScope || '');
 
-        if (iframe.dataset.lastCode === code && iframe.dataset.lastTheme === theme && iframe.dataset.lastScope === scopeAttr) {
+        if (iframe.dataset.lastCode === code && iframe.dataset.lastTheme === theme && iframe.dataset.lastScope === scopeAttr && iframe.dataset.lastSandbox === desiredSandbox) {
             this.updateResetStorageButton();
             return;
         }
@@ -639,6 +648,7 @@ export const CanvasManager = {
         iframe.dataset.lastCode = code;
         iframe.dataset.lastTheme = theme;
         iframe.dataset.lastScope = scopeAttr;
+        iframe.dataset.lastSandbox = desiredSandbox;
         this.renderInto(iframe, { type, title, code, storageScope });
         this.updateResetStorageButton();
     },
@@ -829,11 +839,16 @@ export const CanvasManager = {
         })();</script>`;
 
         const hljsTheme = isDark ? 'github-dark.min.css' : 'github.min.css';
+        const ageMode = state.userSettings?.user_mode || 'adult';
+        const cspContent = (ageMode === 'child' || ageMode === 'teen')
+            ? "default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none';"
+            : "frame-src 'none'; object-src 'none'; base-uri 'none';";
+        const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${cspContent}">`;
         const isFullDoc = type !== 'doc' && (/<!DOCTYPE html>/i.test(finalCode) || /^\s*<html/i.test(finalCode));
         let sandboxHTML;
 
         if (isFullDoc) {
-            const headInject = `${storageShim}\n${pdfSnapshotBridge}`;
+            const headInject = `${cspMeta}\n${storageShim}\n${pdfSnapshotBridge}`;
             if (/<head[^>]*>/i.test(finalCode)) {
                 sandboxHTML = finalCode.replace(/<head([^>]*)>/i, (_, attrs) => `<head${attrs}>\n${headInject}`);
             } else if (/<html[^>]*>/i.test(finalCode)) {
@@ -855,6 +870,7 @@ export const CanvasManager = {
             <html lang="en" class="${isDark ? 'dark' : ''}">
             <head>
                 <meta charset="UTF-8">
+                ${cspMeta}
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 ${storageShim}
                 ${pdfSnapshotBridge}
@@ -1034,6 +1050,12 @@ export const CanvasManager = {
                 } else if (projId && DB.saveSkillArtifact) {
                     const savedId = DB.saveSkillArtifact(projId, null, this.currentArtifact.title, 'doc', markdown);
                     if (savedId) window.SkillsPlugin.state.lastArtifactId = savedId;
+                }
+                if (projId && DB.getSkillArtifacts) {
+                    window.SkillsPlugin.state.artifacts = DB.getSkillArtifacts(projId);
+                    if (window.SkillsPlugin._domMounted && window.SkillsPlugin.state.railTab === 'artifacts' && typeof window.SkillsPlugin.renderRail === 'function') {
+                        window.SkillsPlugin.renderRail();
+                    }
                 }
             } else if (!tab.isPrivate && tab.type !== 'plugin' && tab.chatId !== null && tab.chatId !== undefined && window.DB && DB.saveChatArtifact) {
                 DB.saveChatArtifact(tab.chatId, this.currentArtifact.title, 'doc', markdown);

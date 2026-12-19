@@ -35,25 +35,74 @@ export const Triggers = {
 
     // 1. TRIGGER ORGANIZATION (RAG)
 
-    async getRelevantContext(userQuery) {
+    async getRelevantContext(userQuery, activeChatId = null) {
         try {
-            if (!DB.db || DB.query("SELECT 1 FROM memory_facts LIMIT 1").length === 0) {
-                return '';
-            }
-            if (!semanticCore.isReady) {
-                const lexical = DB.searchFactsLexical ? DB.searchFactsLexical(userQuery, 5) : [];
-                return lexical.length > 0 ? lexical.map(f => f.content).join("; ") : null;
-            }
-            const vector = await semanticCore.getEmbedding(userQuery, 'query');
-            const thresholds = semanticCore.getThresholds ? semanticCore.getThresholds() : { search: 0.4 };
-            const facts = await DB.searchFacts(vector, thresholds.search, 5, semanticCore.modelName);
+            const hasFacts = DB.db && DB.query("SELECT 1 FROM memory_facts LIMIT 1").length > 0;
+            const hasCross = DB.db && DB.tableExists && DB.tableExists('_local_memory_index')
+                && DB.query("SELECT 1 FROM _local_memory_index LIMIT 1").length > 0;
 
+            let facts = [];
+            let cross = [];
+
+            if (!semanticCore.isReady) {
+                if (hasFacts && DB.searchFactsLexical) {
+                    facts = DB.searchFactsLexical(userQuery, 5);
+                }
+                if (DB.searchCrossChatLexical) {
+                    cross = DB.searchCrossChatLexical(userQuery, activeChatId, 3);
+                }
+            } else if (hasFacts || hasCross) {
+                const vector = await semanticCore.getEmbedding(userQuery, 'query');
+                const thresholds = semanticCore.getThresholds ? semanticCore.getThresholds() : { search: 0.4 };
+                if (hasFacts) {
+                    facts = await DB.searchFacts(vector, thresholds.search, 5, semanticCore.modelName);
+                    if (facts.length === 0 && DB.searchFactsLexical) {
+                        facts = DB.searchFactsLexical(userQuery, 3);
+                    }
+                }
+                if (hasCross && DB.searchCrossChatMemories) {
+                    const crossThreshold = Math.max(thresholds.search, thresholds.search + 0.03);
+                    cross = await DB.searchCrossChatMemories(vector, activeChatId, crossThreshold, 3, semanticCore.modelName);
+                }
+            }
+
+            const lines = [];
             if (facts.length > 0) {
                 console.log("RAG Found facts:", facts);
-                return facts.map(f => f.content).join("; ");
+                let factCharBudget = 900;
+                const factLines = [];
+                for (const f of facts) {
+                    const cat = DB._normalizeFactCategory ? DB._normalizeFactCategory(f.category) : (f.category === 'current' ? 'current' : 'permanent');
+                    const dt = String(f.updated_at || f.created_at || '').slice(0, 10);
+                    const prefix = cat === 'current' ? `[current${dt ? ' ' + dt : ''}] ` : '[permanent] ';
+                    const line = `${prefix}${String(f.content || '').slice(0, 260)}`;
+                    if (factCharBudget - line.length < 0 && factLines.length > 0) break;
+                    factCharBudget -= line.length;
+                    factLines.push(line);
+                }
+                if (factLines.length > 0) {
+                    lines.push(`User memory facts:\n- ${factLines.join('\n- ')}`);
+                }
             }
-            return null;
 
+            if (cross.length > 0) {
+                console.log("RAG Found cross-chat memories:", cross);
+                let crossCharBudget = 580;
+                const crossLines = [];
+                for (const item of cross) {
+                    const dt = String(item.updated_at || '').slice(0, 10);
+                    const tag = item.source_type === 'chapter' ? 'chapter' : 'chat';
+                    const line = `[${tag}${dt ? ' ' + dt : ''}] ${item.title}: ${item.content}`.slice(0, 220);
+                    if (crossCharBudget - line.length < 0 && crossLines.length > 0) break;
+                    crossCharBudget -= line.length;
+                    crossLines.push(line);
+                }
+                if (crossLines.length > 0) {
+                    lines.push(`Related past discussions:\n- ${crossLines.join('\n- ')}`);
+                }
+            }
+
+            return lines.length > 0 ? lines.join('\n\n') : null;
         } catch (e) {
             console.error("Trigger Organization Failed:", e);
             return null;
@@ -132,11 +181,11 @@ export const Triggers = {
 
     //2. TRIGGER EXTRACTION
 
-    async processResponseForMemory(llmResponse, skipSave = false) {
+    async processResponseForMemory(llmResponse, skipSave = false, opts = {}) {
         // Validates sequential processing paths verifying text execution boundaries
         try {
-            if (skipSave) {
-                console.debug('Triggers.processResponseForMemory: skipSave is true, only cleaning response');
+            if (skipSave || opts?.untrustedExternal) {
+                console.debug('Triggers.processResponseForMemory: skipping persistence, only cleaning response');
                 let cleanResponse = llmResponse || '';
                 cleanResponse = cleanResponse.replace(/(?:\[\[|\[)\s*MEMORY:\s*[\s\S]*?\s*(?:\]\]|\])/gi, '');
                 cleanResponse = cleanResponse.replace(/\(\s*(?:System|Система|Status|Статус|MOOD|SARCASM|AFFINITY|FLAGS)\s*:[\s\S]*?\)/gi, '');
@@ -201,13 +250,13 @@ export const Triggers = {
 
                     // Identifies associative parameters utilizing generalized ASCII language bindings
                     const nameEn = text.match(/(?:[Hh]i,\s*|[Hh]ello,\s*|[Ii] know your name is\s*|[Yy]our name is\s*)([A-Z][a-z\-']{1,30})/);
-                    const ageEnM = text.match(/(?:you are|you're)\s+(\d{1,3})\s*years?\s+old\b/i) || text.match(/\bage\s+is\s+(\d{1,3})\b/i);
+                    const ageEnM = text.match(/(?:you are|you're)\s+(\d{1,3})\s*years?\s+old\b/i);
                     if (nameEn && isPlausibleName(nameEn[1])) heuristics.push(`Name: ${nameEn[1].trim()}`);
                     if (ageEnM) { const a = saneAge(ageEnM[1]); if (a) heuristics.push(`Age: ${a}`); }
 
                     // Identifies associative parameters utilizing specific Turkic grammatical heuristics
                     const nameKz = text.match(/(?:[Сс]іздің атыңыз|[Сс]енің атың)\s*[:,\-]?\s*([А-ЯӘІҢҒҮҰҚӨҺA-Z][а-яәіңғүұқөһa-z\-']{1,30})/);
-                    const ageKzM = text.match(/(?:жасыңыз|жасың|жасы)\s*(\d{1,3})/i);
+                    const ageKzM = text.match(/(?:сіздің жасыңыз|сенің жасың|жасыңыз|жасың)\s*(\d{1,3})/i);
                     if (nameKz && isPlausibleName(nameKz[1])) heuristics.push(`Аты: ${nameKz[1].trim()}`);
                     if (ageKzM) { const a = saneAge(ageKzM[1]); if (a) heuristics.push(`Жасы: ${a}`); }
 
@@ -260,12 +309,50 @@ export const Triggers = {
         }
     },
 
+    _parseTypedFact(rawFact) {
+        const s = String(rawFact || '').trim();
+        const typed = /^(permanent|current)\s*:\s*([\s\S]+)$/i.exec(s);
+        if (typed) {
+            return {
+                category: typed[1].toLowerCase() === 'current' ? 'current' : 'permanent',
+                text: typed[2].trim()
+            };
+        }
+        const inferCurrent = /(?:^|[^a-zа-яёәіңөұүқғһ0-9])(?:project|goal|working on|learning|studying|diet|plan|course|exam|marathon|trip|сейчас|проект|цель|учу|изучаю|готовлюсь|работаю над|планирую|курс|диета|жоба|мақсат|оқып|үйреніп|дайындалып|жоспар)(?![a-zа-яёәіңөұүқғһ0-9])/i.test(s);
+        return {
+            category: inferCurrent ? 'current' : 'permanent',
+            text: s
+        };
+    },
+
     async saveMemories(facts) {
-        for (const fact of facts) {
+        for (const rawFact of facts) {
+            const { text: fact, category } = this._parseTypedFact(rawFact);
+            if (!fact) continue;
             try {
-                console.debug('Triggers.saveMemories: processing fact', fact);
-                const vector = await semanticCore.getEmbedding(fact, 'passage');
-                const vecArr = Array.isArray(vector) ? vector : (vector && vector.data ? Array.from(vector.data) : (vector && vector[0] ? vector[0] : []));
+                console.debug('Triggers.saveMemories: processing fact', { fact, category });
+                let vecArr = [];
+                if (semanticCore?.isReady) {
+                    try {
+                        const vector = await semanticCore.getEmbedding(fact, 'passage');
+                        vecArr = Array.isArray(vector) ? vector : (vector && vector.data ? Array.from(vector.data) : (vector && vector[0] ? vector[0] : []));
+                    } catch (embErr) {
+                        console.warn('Triggers.saveMemories: embedding generation failed, saving deferred fact', embErr);
+                        vecArr = [];
+                    }
+                }
+
+                if (vecArr.length === 0) {
+                    const existing = (DB.getMemories ? DB.getMemories() : []) || [];
+                    const normFact = fact.toLowerCase();
+                    if (existing.some(m => String(m.content || '').trim().toLowerCase() === normFact)) {
+                        continue;
+                    }
+                    if (DB.saveFact) await DB.saveFact(fact, category, [], '');
+                    this.showMemoryToast();
+                    continue;
+                }
+
                 const thresholds = semanticCore.getThresholds ? semanticCore.getThresholds() : { duplicate: this.DUPLICATE_SIMILARITY, exact: 0.995 };
                 console.debug('Triggers.saveMemories: embedding length', vecArr && vecArr.length);
 
@@ -273,12 +360,12 @@ export const Triggers = {
                     const similar = await DB.searchFacts(vecArr, thresholds.duplicate, 3, semanticCore.modelName);
                     if (similar && similar.length > 0) {
                         const best = similar[0];
-                        const sameText = String(best.content || '').trim().toLowerCase() === String(fact || '').trim().toLowerCase();
+                        const sameText = String(best.content || '').trim().toLowerCase() === fact.toLowerCase();
                         if (sameText || best.similarity >= thresholds.exact) {
                             console.log('Triggers.saveMemories: duplicate memory already stored, skipping', { fact, id: best.id, similarity: best.similarity });
                         } else {
                             console.log('Triggers.saveMemories: updating related memory in place', { fact, id: best.id, similarity: best.similarity });
-                            await DB.updateFact(best.id, fact, vecArr, semanticCore.modelName);
+                            await DB.updateFact(best.id, fact, vecArr, semanticCore.modelName, category);
                             this.showMemoryToast();
                         }
                         continue;
@@ -287,7 +374,7 @@ export const Triggers = {
                     console.warn('Triggers.saveMemories: duplicate check failed, proceeding to save', e);
                 }
 
-                if (DB.saveFact) await DB.saveFact(fact, 'auto', vecArr, semanticCore.modelName);
+                if (DB.saveFact) await DB.saveFact(fact, category, vecArr, semanticCore.modelName);
 
                 // Initiates subtle feedback layer confirming runtime state executions visually
                 this.showMemoryToast();
@@ -298,14 +385,19 @@ export const Triggers = {
     },
 
     showMemoryToast() {
+        if (typeof document === 'undefined' || !document.body) return;
         // Visual feedback that Aru remembered something
         const toast = document.createElement('div');
         toast.className = 'fixed bottom-20 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white text-xs py-1 px-3 rounded-full opacity-0 transition-opacity duration-500 z-50 flex items-center gap-2';
         toast.innerHTML = '<i data-lucide="brain-circuit" class="w-3 h-3 text-aru-400"></i> New memory saved';
         document.body.appendChild(toast);
-        lucide.createIcons(); // refresh icon
+        if (typeof lucide !== 'undefined') lucide.createIcons(); // refresh icon
 
-        requestAnimationFrame(() => toast.classList.remove('opacity-0'));
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => toast.classList.remove('opacity-0'));
+        } else {
+            toast.classList.remove('opacity-0');
+        }
         setTimeout(() => {
             toast.classList.add('opacity-0');
             setTimeout(() => toast.remove(), 500);
@@ -556,6 +648,8 @@ export const Triggers = {
     </div>
 </div>`;
 
+            art.type = safeType;
+
             if (!window.aruArtifactsCache) window.aruArtifactsCache = {};
             const cacheKey = (chatId !== null && chatId !== undefined) ? `${chatId}:${title}` : title;
             window.aruArtifactsCache[cacheKey] = { type: safeType, title, code: code.trim() };
@@ -564,7 +658,7 @@ export const Triggers = {
                 DB.saveChatArtifact(chatId, title, safeType, code.trim());
             }
 
-            cleanResponse = cleanResponse.replace(fullMatch, replacementCard);
+            cleanResponse = cleanResponse.replace(fullMatch, () => replacementCard);
         }
 
         // Safety Cleanup: Remove any remaining artifact tags that might have failed full regex match
@@ -807,9 +901,13 @@ export const Triggers = {
                                 notices.push(this.taskT('task_notice_project_exists', { project: args.name }, `Project "${args.name}" already exists.`));
                                 break;
                             }
+                            const projColors = Array.isArray(taskPlugin.PROJECT_COLORS) && taskPlugin.PROJECT_COLORS.length
+                                ? taskPlugin.PROJECT_COLORS
+                                : ['violet', 'blue', 'emerald', 'amber', 'rose', 'slate'];
                             const newProj = {
                                 id: uid('p'),
                                 name: args.name,
+                                color: projColors[taskPlugin.state.projects.length % projColors.length],
                                 columns: defaultColumns()
                             };
                             taskPlugin.state.projects.push(newProj);
@@ -831,7 +929,7 @@ export const Triggers = {
                             const nextName = String(args.new_name || args.to || '').trim();
                             if (!nextName) break;
                             proj.name = nextName;
-                            if (proj.id === taskPlugin.state.activeProjectId && typeof taskPlugin.selectProject === 'function') {
+                            if (String(proj.id) === String(taskPlugin.state.activeProjectId) && typeof taskPlugin.selectProject === 'function') {
                                 taskPlugin.selectProject(proj.id);
                             } else {
                                 taskPlugin.renderProjects();
@@ -887,7 +985,15 @@ export const Triggers = {
                                 const projName = args.project || (typeof taskPlugin.getT === 'function'
                                     ? taskPlugin.getT('task_seed_project', 'My First Project')
                                     : 'My First Project');
-                                targetProject = { id: uid('p'), name: projName, columns: defaultColumns() };
+                                const projColors = Array.isArray(taskPlugin.PROJECT_COLORS) && taskPlugin.PROJECT_COLORS.length
+                                    ? taskPlugin.PROJECT_COLORS
+                                    : ['violet', 'blue', 'emerald', 'amber', 'rose', 'slate'];
+                                targetProject = {
+                                    id: uid('p'),
+                                    name: projName,
+                                    color: projColors[taskPlugin.state.projects.length % projColors.length],
+                                    columns: defaultColumns()
+                                };
                                 taskPlugin.state.projects.push(targetProject);
                                 createdProject = true;
                                 if (!hadActiveProject) taskPlugin.state.activeProjectId = targetProject.id;
@@ -926,6 +1032,7 @@ export const Triggers = {
                                 taskPlugin.selectProject(taskPlugin.state.activeProjectId || targetProject.id);
                             } else {
                                 taskPlugin.renderProjects();
+                                taskPlugin.renderToolbar?.();
                                 taskPlugin.renderBoard();
                             }
                             break;
@@ -971,6 +1078,7 @@ export const Triggers = {
                             }
                             taskPlugin.saveState();
                             taskPlugin.renderProjects();
+                            taskPlugin.renderToolbar?.();
                             taskPlugin.renderBoard();
                             break;
                         }
@@ -1000,12 +1108,24 @@ export const Triggers = {
                                 found.task.subtasks = this._parseTaskSubtasks(args.subtasks, uid);
                             }
                             if ('done' in args) {
-                                const wantDone = /^(1|true|yes|y|да)$/i.test(String(args.done || '').trim());
+                                const wantDone = /^(1|true|yes|y|да|иә|ия)$/i.test(String(args.done || '').trim());
                                 found.task.done = wantDone;
                                 found.task.completedAt = wantDone ? (found.task.completedAt || new Date().toISOString()) : '';
+                                if (found.project.columns.length > 1) {
+                                    const doneCol = found.project.columns.find(c => DONE_COL_RX.test(String(c.title || '')));
+                                    const activeCol = found.project.columns.find(c => !DONE_COL_RX.test(String(c.title || ''))) || found.project.columns[0];
+                                    if (wantDone && doneCol && found.column !== doneCol) {
+                                        found.column.tasks = found.column.tasks.filter(t => t !== found.task);
+                                        doneCol.tasks.unshift(found.task);
+                                    } else if (!wantDone && DONE_COL_RX.test(String(found.column.title || '')) && activeCol && activeCol !== found.column) {
+                                        found.column.tasks = found.column.tasks.filter(t => t !== found.task);
+                                        activeCol.tasks.push(found.task);
+                                    }
+                                }
                             }
                             taskPlugin.saveState();
                             taskPlugin.renderProjects();
+                            taskPlugin.renderToolbar?.();
                             taskPlugin.renderBoard();
                             break;
                         }
@@ -1023,7 +1143,7 @@ export const Triggers = {
                             }
                             const wantDone = args.done === undefined
                                 ? true
-                                : /^(1|true|yes|y|да)$/i.test(String(args.done || '').trim());
+                                : /^(1|true|yes|y|да|иә|ия)$/i.test(String(args.done || '').trim());
                             found.task.done = wantDone;
                             found.task.completedAt = wantDone ? (found.task.completedAt || new Date().toISOString()) : '';
                             if (found.project.columns.length > 1) {
@@ -1039,6 +1159,7 @@ export const Triggers = {
                             }
                             taskPlugin.saveState();
                             taskPlugin.renderProjects();
+                            taskPlugin.renderToolbar?.();
                             taskPlugin.renderBoard();
                             notices.push(this.taskT('task_notice_completed', {
                                 title: found.task.title,
@@ -1063,6 +1184,7 @@ export const Triggers = {
                             found.task.subtasks = Array.isArray(found.task.subtasks) ? found.task.subtasks : [];
                             for (const item of items) found.task.subtasks.push(item);
                             taskPlugin.saveState();
+                            taskPlugin.renderToolbar?.();
                             taskPlugin.renderBoard();
                             notices.push(this.taskT('task_notice_subtask_added', { title: found.task.title }, `Added subtask(s) to "${found.task.title}".`));
                             break;
@@ -1088,6 +1210,7 @@ export const Triggers = {
                             found.column.tasks = found.column.tasks.filter(t => t !== found.task);
                             taskPlugin.saveState();
                             taskPlugin.renderProjects();
+                            taskPlugin.renderToolbar?.();
                             taskPlugin.renderBoard();
                             break;
                         }
@@ -1251,16 +1374,16 @@ export const Triggers = {
             if (conflict.kind === 'delay') {
                 return this.fitT('fit_notice_conflict_delay', {
                     name: conflict.protocol,
-                    meal_time: conflict.meal_time || '—',
+                    meal_time: conflict.meal_time || '-',
                     need: conflict.required,
-                    dose_time: conflict.dose_time || '—'
-                }, `${conflict.protocol}: the meal at ${conflict.meal_time || '—'} is less than ${conflict.required} min after the dose at ${conflict.dose_time || '—'}.`);
+                    dose_time: conflict.dose_time || '-'
+                }, `${conflict.protocol}: the meal at ${conflict.meal_time || '-'} is less than ${conflict.required} min after the dose at ${conflict.dose_time || '-'}.`);
             }
             return this.fitT('fit_notice_conflict_tag', {
                 name: conflict.protocol,
                 tag: conflict.tag,
-                dose_time: conflict.dose_time || '—'
-            }, `${conflict.protocol}: "${conflict.tag}" is on your avoid list near the dose at ${conflict.dose_time || '—'}.`);
+                dose_time: conflict.dose_time || '-'
+            }, `${conflict.protocol}: "${conflict.tag}" is on your avoid list near the dose at ${conflict.dose_time || '-'}.`);
         });
     },
 
@@ -1279,10 +1402,12 @@ export const Triggers = {
             return wantDetails ? { text: String(llmResponse), wrote: false, actions: [], notices: [] } : llmResponse;
         }
         let clean = String(llmResponse);
-        if ((state.userSettings?.user_mode || 'adult') === 'child' || (options && options.untrustedExternal)) {
+        if ((state.userSettings?.user_mode || 'adult') === 'child') {
             for (const match of matches) clean = clean.replace(match[0], '');
             return wantDetails ? { text: clean.trim(), wrote: false, actions: [], notices: [] } : clean.trim();
         }
+        const untrustedExternal = Boolean(options && options.untrustedExternal);
+        let externalRestrictedNotified = false;
         const notices = [];
         const actions = [];
         const today = new Date();
@@ -1524,13 +1649,27 @@ export const Triggers = {
                         note: String(args.note || '').slice(0, 1000)
                     });
                     notices.push(this.fitT('fit_notice_med', { date }, `Medication entry saved to Fit & Care for ${date}.`));
+                    const medConflicts = [];
+                    if (status === 'taken' && typeof db.getFitMeals === 'function') {
+                        const seenConflicts = new Set();
+                        for (const dayMeal of (db.getFitMeals(date, date) || [])) {
+                            for (const c of this.fitConflictNotices(dayMeal)) {
+                                if (!seenConflicts.has(c)) {
+                                    seenConflicts.add(c);
+                                    medConflicts.push(c);
+                                    notices.push(c);
+                                }
+                            }
+                        }
+                    }
                     actions.push({
                         kind: 'med',
                         id: medId,
                         date,
                         time,
                         name: protocol ? protocol.name : medName,
-                        status
+                        status,
+                        conflicts: medConflicts
                     });
                     wrote = true;
                 } else if (name === 'HEALTH') {
@@ -1616,13 +1755,22 @@ export const Triggers = {
                     actions.push({ kind: 'cycle', event: 'CYCLE_LOG', date, flow: validFlow });
                     wrote = true;
                 } else if (name === 'PLAN_CREATE') {
+                    if (untrustedExternal) {
+                        if (!externalRestrictedNotified) {
+                            notices.push(this.fitT('fit_notice_external_restricted', null, 'Changing Fit & Care profile or creating plans from web search results is disabled.'));
+                            externalRestrictedNotified = true;
+                        }
+                        continue;
+                    }
                     const title = String(args.title || args.name || '').slice(0, 200);
                     if (!title) continue;
-                    const goal = String(args.goal || '').toLowerCase();
+                    const rawGoal = String(args.goal || '').toLowerCase();
+                    const isTeen = (state.userSettings?.user_mode || 'adult') === 'teen';
+                    const safeGoal = (isTeen && rawGoal === 'fat_loss') ? 'general' : rawGoal;
                     const weeks = this.fitScale(args.weeks, 1, 52) || 4;
                     lastPlanId = db.saveFitPlan({
                         title,
-                        goal: ['strength', 'fat_loss', 'endurance', 'mobility', 'general'].includes(goal) ? goal : 'general',
+                        goal: ['strength', 'fat_loss', 'endurance', 'mobility', 'general'].includes(safeGoal) ? safeGoal : 'general',
                         start_date: this.fitDate(args.start_date, todayKey),
                         weeks,
                         status: 'active',
@@ -1632,6 +1780,13 @@ export const Triggers = {
                     actions.push({ kind: 'plan', event: 'PLAN_CREATE', id: lastPlanId, title, weeks });
                     wrote = true;
                 } else if (name === 'PLAN_DAY') {
+                    if (untrustedExternal) {
+                        if (!externalRestrictedNotified) {
+                            notices.push(this.fitT('fit_notice_external_restricted', null, 'Changing Fit & Care profile or creating plans from web search results is disabled.'));
+                            externalRestrictedNotified = true;
+                        }
+                        continue;
+                    }
                     const plans = db.getFitPlans ? (db.getFitPlans() || []) : [];
                     let plan = null;
                     if (args.plan) {
@@ -1642,7 +1797,7 @@ export const Triggers = {
                     if (!plan && lastPlanId) plan = plans.find((entry) => Number(entry.id) === Number(lastPlanId)) || null;
                     if (!plan) plan = plans.find((entry) => entry.status === 'active') || null;
                     if (!plan) {
-                        notices.push(this.fitT('fit_notice_plan_missing', null, 'No training plan found — create one with PLAN_CREATE first.'));
+                        notices.push(this.fitT('fit_notice_plan_missing', null, 'No training plan found - create one with PLAN_CREATE first.'));
                         continue;
                     }
                     const week = Math.min(Number(plan.weeks) || 4, this.fitScale(args.week, 0, 52) || 0);
@@ -1661,6 +1816,13 @@ export const Triggers = {
                     actions.push({ kind: 'plan', event: 'PLAN_DAY', title: plan.title, dayTitle: args.title || args.focus || '', week, weekday });
                     wrote = true;
                 } else if (name === 'PROFILE') {
+                    if (untrustedExternal) {
+                        if (!externalRestrictedNotified) {
+                            notices.push(this.fitT('fit_notice_external_restricted', null, 'Changing Fit & Care profile or creating plans from web search results is disabled.'));
+                            externalRestrictedNotified = true;
+                        }
+                        continue;
+                    }
                     if (typeof db.saveFitProfile !== 'function') continue;
                     const profPatch = {};
                     const h = this.fitNumber(args.height_cm);
@@ -1688,7 +1850,10 @@ export const Triggers = {
                     const wm = this.fitScale(args.water_target_ml, 500, 8000);
                     if (wm !== null) profPatch.water_target_ml = wm;
 
-                    const isTeenProfile = (state.userSettings?.user_mode || 'adult') === 'teen';
+                    const existingProfile = typeof db.getFitProfile === 'function' ? db.getFitProfile() : {};
+                    const effectiveBirthYear = profPatch.birth_year ?? existingProfile?.birth_year ?? null;
+                    const effectiveAge = effectiveBirthYear ? (new Date().getFullYear() - Number(effectiveBirthYear)) : null;
+                    const isTeenProfile = (state.userSettings?.user_mode || 'adult') === 'teen' || (effectiveAge !== null && effectiveAge < 18);
                     if (isTeenProfile) {
                         if (profPatch.goal === 'lose') profPatch.goal = 'maintain';
                         if (profPatch.target_weight !== undefined && typeof db.getFitLatestWeight === 'function') {
@@ -1717,6 +1882,31 @@ export const Triggers = {
         return (clean.trim() + (notices.length ? `\n\n*${notices.join(' ')}*` : '')).trim();
     },
 
+    withShieldedBlocks(text, fn) {
+        if (typeof text !== 'string' || !text) {
+            return typeof fn === 'function' ? fn(text) : text;
+        }
+        const blocks = [];
+        const nonce = Math.random().toString(36).slice(2, 8);
+        const shield = (m) => {
+            const idx = blocks.length;
+            blocks.push(m);
+            return `@@ARUSHIELD_${nonce}_${idx}@@`;
+        };
+        const shielded = text
+            .replace(/\[\[\s*ARU_ARTIFACT[\s\S]*?(?:\[\[\s*\/\s*ARU_ARTIFACT\s*\]\]|$)/gi, shield)
+            .replace(/```[\s\S]*?```/g, shield)
+            .replace(/`[^`\n]+`/g, shield);
+        const restore = (s) => (typeof s === 'string'
+            ? s.replace(new RegExp(`@@ARUSHIELD_${nonce}_(\\d+)@@`, 'g'), (_, i) => blocks[Number(i)] ?? '')
+            : s);
+        const out = fn(shielded);
+        if (out && typeof out.then === 'function') {
+            return out.then(restore);
+        }
+        return restore(out);
+    },
+
     //3.5 QUICK REPLIES (Suggestions): strips the invisible ARU_SUGGESTIONS tag
     //from the raw model output and returns clickable follow-up labels.
     //Runs BEFORE memory/artifact/tool processing so the tag never reaches the DB or the DOM.
@@ -1724,11 +1914,15 @@ export const Triggers = {
         const result = { cleanResponse: llmResponse, suggestions: [] };
         if (!llmResponse || typeof llmResponse !== 'string') return result;
 
-        const tagRegex = /\[\[\s*ARU_SUGGESTIONS\s*\]\]([\s\S]*?)\[\[\s*\/\s*ARU_SUGGESTIONS\s*\]\]/i;
-        const match = llmResponse.match(tagRegex);
-        if (!match) return result;
-
-        result.cleanResponse = llmResponse.replace(tagRegex, '').trim();
+        const tagRegexGlobal = /\[\[\s*ARU_SUGGESTIONS\s*\]\]([\s\S]*?)\[\[\s*\/\s*ARU_SUGGESTIONS\s*\]\]/gi;
+        const allMatches = [...llmResponse.matchAll(tagRegexGlobal)];
+        const cleanedClosed = llmResponse
+            .replace(tagRegexGlobal, '')
+            .replace(/\[\[\s*ARU_SUGGESTIONS\s*\]\][\s\S]*$/i, '')
+            .trim();
+        result.cleanResponse = cleanedClosed;
+        if (!allMatches.length) return result;
+        const match = allMatches[0];
 
         let items = null;
         let inner = match[1].trim()
@@ -1756,10 +1950,46 @@ export const Triggers = {
         return result;
     },
 
+    extractMoodAndReaction(llmResponse) {
+        const res = { cleanResponse: llmResponse || '', llmMood: '', llmReaction: '' };
+        if (!llmResponse || typeof llmResponse !== 'string') return res;
+
+        let clean = llmResponse;
+        const doubleMood = /\[\[\s*MOOD\s*:\s*([^\]\n]{1,40})\s*\]\]/gi;
+        const singleMood = /\[\s*MOOD\s*:\s*([a-z_]+)\s*\]/gi;
+        let m;
+        while ((m = doubleMood.exec(clean)) !== null) {
+            const tok = String(m[1] || '').trim().toLowerCase();
+            if (/^[a-z_]+$/.test(tok)) res.llmMood = tok;
+        }
+        clean = clean.replace(doubleMood, '');
+        while ((m = singleMood.exec(clean)) !== null) {
+            if (m[1]) res.llmMood = m[1].toLowerCase().trim();
+        }
+        clean = clean.replace(singleMood, '');
+
+        const doubleReact = /\[\[\s*REACT\s*:\s*([^\]\n]{1,40})\s*\]\]/gi;
+        const singleReact = /\[\s*REACT\s*:\s*([^\[\]\n\s]{1,8})\s*\]/gi;
+        let r;
+        while ((r = doubleReact.exec(clean)) !== null) {
+            const tok = String(r[1] || '').trim();
+            if (tok && !/\s/.test(tok)) res.llmReaction = tok;
+        }
+        clean = clean.replace(doubleReact, '');
+        while ((r = singleReact.exec(clean)) !== null) {
+            if (r[1]) res.llmReaction = r[1].trim();
+        }
+        clean = clean.replace(singleReact, '');
+
+        res.cleanResponse = clean.replace(/\n{3,}/g, '\n\n').trim();
+        return res;
+    },
+
     //4. TRIGGER ACTION (Tools)
 
     async processResponseForTools(llmResponse, options = {}) {
         let cleanResponse = llmResponse;
+        const wrapWidget = (html) => (html ? `<div class="aru-tool-widget" data-aru-tool-widget="1">${html}</div>` : '');
 
         // Find all tool tags: [[TOOL:name args]]
         const toolRegex = /\[\[\s*TOOL\s*:\s*(\w+)\s*([\s\S]*?)\s*\]\]/gi;
@@ -1793,20 +2023,27 @@ export const Triggers = {
             // Fetch widget HTML
             let replacementHTML = '';
             try {
-                const decodedArgs = argsStr.replace(/&quot;/g, '"').replace(/&#0*39;/g, "'");
+                const decodedArgs = argsStr
+                    .replace(/&quot;/g, '"')
+                    .replace(/&#0*39;/g, "'")
+                    .replace(/<\/?em>/gi, '_');
                 const extractArg = (name) => {
                     const m = new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(decodedArgs);
                     return m ? (m[1] ?? m[2] ?? '') : '';
                 };
                 if (toolName === 'weather') {
                     const city = extractArg('city') || 'Almaty';
-                    replacementHTML = await Tools.getWeatherCard(city);
+                    replacementHTML = wrapWidget(await Tools.getWeatherCard(city));
                 } else if (toolName === 'news') {
-                    const filter = extractArg('tag') || extractArg('lang') || '';
-                    const urls = window.app.getRSSUrls();
-                    replacementHTML = await Tools.getNewsCard(urls, filter);
+                    if (!Safety.isChildMode()) {
+                        const filter = extractArg('tag') || extractArg('lang') || '';
+                        const urls = window.app.getRSSUrls();
+                        replacementHTML = wrapWidget(await Tools.getNewsCard(urls, filter));
+                    }
                 } else if (toolName === 'tasks') {
-                    replacementHTML = await Tools.getTasksCard(extractArg('project'));
+                    replacementHTML = wrapWidget(await Tools.getTasksCard(extractArg('project')));
+                } else {
+                    replacementHTML = '';
                 }
             } catch (e) {
                 console.error("Tool Error", e);
@@ -1826,51 +2063,43 @@ export const Triggers = {
                 cleanResponse.substring(rep.index + rep.original.length);
         }
 
-        // Fallback: if LLM didn't output any [[TOOL:...]] tags but the response
-        // clearly asks to "show news", "show weather" or "show tasks", inject the appropriate widget.
-        // Cues are matched against prose only: a game's `showScreen()` or a
-        // `tasks` array inside a code block must not spawn a kanban board.
-        if (replacements.length === 0 && !(options && options.skipFallback)) {
+        // Fallback: if LLM didn't output any [[TOOL:...]] tags and the USER explicitly asked
+        // to show news, weather, or tasks, inject the appropriate widget (never inspect model prose alone).
+        const userIntentText = options && typeof options.userText === 'string'
+            ? options.userText.replace(/\s+/g, ' ').trim().toLowerCase()
+            : '';
+        if (replacements.length === 0 && userIntentText && !(options && options.skipFallback)) {
             try {
                 const hasArtifact = cleanResponse.includes('openArtifact(');
-                const visibleText = cleanResponse
-                    .replace(/```[\s\S]*?```/g, ' ')
-                    .replace(/<pre[\s\S]*?<\/pre>/gi, ' ')
-                    .replace(/<code[\s\S]*?<\/code>/gi, ' ')
+                const visibleLower = cleanResponse
                     .replace(/<[^>]+>/g, ' ')
                     .replace(/\s+/g, ' ')
                     .toLowerCase();
-                const lower = visibleText;
-                const isChildRefusal = Safety.isChildMode() && /(?:не могу|нельзя|cannot|can't|sorry|кешір|болмайды|не подходит)/i.test(lower);
+                const isChildRefusal = Safety.isChildMode() && /(?:не могу|нельзя|cannot|can't|sorry|кешір|болмайды|не подходит)/i.test(visibleLower);
                 const urls = window.app?.getRSSUrls ? window.app.getRSSUrls() : [];
 
-                if (hasArtifact || isChildRefusal) {
-                    // Artifact replies already have their own card; child refusals must not inject widgets.
-                } else {
-                    // News cues
-                    if (/(покажи|показать|покажите|show).*(новост|news)/.test(lower)) {
-                        const widget = await Tools.getNewsCard(urls, '');
-                        cleanResponse += '\n\n' + widget;
+                if (!hasArtifact && !isChildRefusal) {
+                    if (!Safety.isChildMode() && /(покажи|показать|покажите|дай|свежие|show|latest|көрсет).*(новост|news|жаңалық)/.test(userIntentText)) {
+                        const widget = wrapWidget(await Tools.getNewsCard(urls, ''));
+                        if (widget) cleanResponse += '\n\n' + widget;
                     }
-                    // Task board cues (ru/kk/en)
-                    const showCue = /(покажи|показать|покажите|список|мои задачи|show|list|my tasks|көрсет|менің тапсырмаларым)/;
+                    const showCue = /(покажи|показать|покажите|открой|список|мои задачи|show|list|my tasks|көрсет|менің тапсырмаларым)/;
                     const taskNoun = /(задач|тапсырма|task|board|доск|тақта)/;
-                    if (showCue.test(lower) && taskNoun.test(lower)) {
-                        const widget = await Tools.getTasksCard('');
-                        cleanResponse += '\n\n' + widget;
+                    if (showCue.test(userIntentText) && taskNoun.test(userIntentText)) {
+                        const widget = wrapWidget(await Tools.getTasksCard(''));
+                        if (widget) cleanResponse += '\n\n' + widget;
                     }
-                    // Weather cues (require display/forecast intent, not mere prose mention of "weather")
                     const weatherIntent = /(покажи|какая|прогноз|show|what(?:'s| is)|forecast|көрсет|қандай).*(погод|weather|ауа рай)/;
-                    if (weatherIntent.test(lower)) {
+                    if (weatherIntent.test(userIntentText)) {
                         let city = 'Almaty';
-                        const ruMatch = lower.match(/погода в ([a-zа-яё\-\s]+)/);
-                        const enMatch = lower.match(/weather in ([a-z\-\s]+)/);
-                        const kkMatch = lower.match(/ауа райы (?:қала|в|в?ы?)?\s*([a-zа-яё\-\s]+)/);
+                        const ruMatch = userIntentText.match(/погод[ауеы]?\s+в\s+([a-zа-яё\-]{2,32})/);
+                        const enMatch = userIntentText.match(/weather\s+in\s+([a-z\-]{2,32})/);
+                        const kkMatch = userIntentText.match(/ауа райы\s+([a-zа-яё\-]{2,32})/);
                         if (ruMatch && ruMatch[1]) city = ruMatch[1].trim();
                         else if (enMatch && enMatch[1]) city = enMatch[1].trim();
                         else if (kkMatch && kkMatch[1]) city = kkMatch[1].trim();
-                        const w = await Tools.getWeatherCard(city);
-                        cleanResponse += '\n\n' + w;
+                        const w = wrapWidget(await Tools.getWeatherCard(city));
+                        if (w) cleanResponse += '\n\n' + w;
                     }
                 }
             } catch (e) {

@@ -647,8 +647,11 @@ export const WizardController = {
                 await DB.applyRemoteBytes(bytes);
                 await WizardController.app.refreshRemoteSync();
                 document.getElementById('modal-container').innerHTML = '';
-                WizardController.app._openSettings();
-                WizardController.app.switchTab('storage');
+                if (typeof window.SettingsController?._openSettingsAuthorized === 'function') {
+                    window.SettingsController._openSettingsAuthorized('storage');
+                } else {
+                    WizardController.app.openSettings('storage');
+                }
                 return;
             }
             const bytes = await RemoteStorage.pullBytes();
@@ -705,8 +708,11 @@ export const WizardController = {
             await RemoteStorage.pushNow(DB.db.export());
             await WizardController.app.refreshRemoteSync();
             document.getElementById('modal-container').innerHTML = '';
-            WizardController.app._openSettings();
-            WizardController.app.switchTab('storage');
+            if (typeof window.SettingsController?._openSettingsAuthorized === 'function') {
+                window.SettingsController._openSettingsAuthorized('storage');
+            } else {
+                WizardController.app.openSettings('storage');
+            }
         } catch (e) {
             console.error('uploadLocalAsNewRemote failed', e);
             await UI.alert((t.remote_error_setup || 'Не удалось настроить облачное хранилище') + ': ' + e.message);
@@ -1366,6 +1372,14 @@ export const WizardController = {
 
     // Graceful disconnect: do not delete DB data, just remove file handle and unauthorize session
     disconnectDB: async () => {
+        if ((state.userSettings?.user_mode || 'adult') === 'child' && state.userSettings?.db_password) {
+            WizardController.app.promptPassword(() => WizardController._disconnectDBAuthorized());
+            return;
+        }
+        return WizardController._disconnectDBAuthorized();
+    },
+
+    _disconnectDBAuthorized: async () => {
         const t = state.translations || {};
         if (!(await UI.confirm(t.confirm_disconnect_db || "Текущее подключение будет разорвано. Выберите базу для подключения. Продолжить?"))) return;
         try { window.SyncEngine?.stop?.(); } catch (_) {}

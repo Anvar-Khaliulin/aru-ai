@@ -30,9 +30,9 @@
             "type": "image/png"
         }
     ],
-    "start_url": "/",
+    "start_url": "./",
     "display": "standalone",
     "background_color": "#fffaf5",
     "theme_color": "#f97316",
-    "scope": "/"
+    "scope": "./"
 }

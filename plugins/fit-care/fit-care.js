@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — plugin core: state, i18n, data loading, quick logging,
+Aru Fit & Care - plugin core: state, i18n, data loading, quick logging,
 daily Aru chat and shared modal/toast helpers.
 
 The plugin ships as several classic scripts that extend this object; the
@@ -34,8 +34,9 @@ Object.assign(window.FitCarePlugin, {
         cycleLogByDate: new Map(),
         intimacyByDate: new Map(),
         chatBusy: false,
+        chatBusyDate: null,
         chatError: '',
-        chatDraft: '',
+        chatDrafts: {},
         noteDrafts: {},
         showPrivate: false,
         planViewId: null,
@@ -47,9 +48,56 @@ Object.assign(window.FitCarePlugin, {
 
     MAX_CHAT_HISTORY: 16,
 
+    getLiveRoot() {
+        const all = document.querySelectorAll('#fit-care-plugin-root');
+        for (const node of all) {
+            if (!node.closest('.wd-snapshot')) return node;
+        }
+        return document.getElementById('fit-care-plugin-root');
+    },
+
+    el(id) {
+        if (!id) return null;
+        const root = (this._root && document.contains(this._root) && !this._root.closest('.wd-snapshot'))
+            ? this._root
+            : this.getLiveRoot();
+        if (root && typeof root.querySelector === 'function') {
+            const safe = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+                ? CSS.escape(id)
+                : String(id).replace(/[^\w-]/g, '\\$&');
+            return root.querySelector(`#${safe}`);
+        }
+        return document.getElementById(id);
+    },
+
+    getChatDraft(date) {
+        const key = date || this.state.selectedDate || this.todayKey();
+        return (this.state.chatDrafts && this.state.chatDrafts[key]) || '';
+    },
+
+    setChatDraft(date, value) {
+        const key = date || this.state.selectedDate || this.todayKey();
+        if (!this.state.chatDrafts) this.state.chatDrafts = {};
+        if (value) this.state.chatDrafts[key] = String(value);
+        else delete this.state.chatDrafts[key];
+    },
+
+    stopChat() {
+        if (this._chatAbortController) {
+            try { this._chatAbortController.abort(); } catch (_) {}
+            this._chatAbortController = null;
+        }
+        const wasBusy = this.state.chatBusy;
+        this.state.chatBusy = false;
+        this.state.chatBusyDate = null;
+        if (wasBusy && this.state.view === 'calendar' && this._root) {
+            this.updateDayPanel();
+        }
+    },
+
     async onActivate() {
         if (this.isChild()) return;
-        const root = document.getElementById('fit-care-plugin-root');
+        const root = this.getLiveRoot();
         if (this._initialized && root && this._root === root && window.DB && window.DB.db) {
             this.state.lang = this.currentLang();
             this.applyI18n();
@@ -61,17 +109,19 @@ Object.assign(window.FitCarePlugin, {
     },
 
     onDeactivate() {
+        this.stopChat();
         this.closeModal();
     },
 
     onClose() {
+        this.stopChat();
         this.closeModal();
         this._root = null;
     },
 
     async init() {
         if (this.isChild()) return;
-        const root = document.getElementById('fit-care-plugin-root');
+        const root = this.getLiveRoot();
         if (!root) return;
         if (!(window.DB && window.DB.db)) {
             if (!this._waitingDb) {
@@ -149,14 +199,21 @@ Object.assign(window.FitCarePlugin, {
                 const el = event.target;
                 if (!el) return;
                 if (el.id === 'fit-chat-input') {
-                    this.state.chatDraft = el.value;
+                    this.setChatDraft(this.state.selectedDate || this.todayKey(), el.value);
                     el.style.height = 'auto';
-                    el.style.height = `${Math.min(el.scrollHeight, 190)}px`;
+                    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
                     return;
                 }
                 if (el.id === 'fit-day-note') {
                     const key = (el.dataset && el.dataset.date) || this.state.selectedDate || this.todayKey();
                     this.state.noteDrafts[key] = el.value;
+                    if (this._noteSaveTimer) clearTimeout(this._noteSaveTimer);
+                    const statusEl = this.el('fit-note-status');
+                    if (statusEl) statusEl.classList.remove('is-visible');
+                    this._noteSaveTimer = setTimeout(() => {
+                        this._noteSaveTimer = null;
+                        this.saveDayNote(key, el.value, true);
+                    }, 900);
                     return;
                 }
                 const mealForm = el.closest && el.closest('#fit-form-meal');
@@ -172,8 +229,28 @@ Object.assign(window.FitCarePlugin, {
                     this.updateWorkoutLivePreview(workoutForm);
                 }
             });
+            root.addEventListener('focusout', (event) => {
+                const el = event.target;
+                if (el && el.id === 'fit-day-note') {
+                    if (this._noteSaveTimer) {
+                        clearTimeout(this._noteSaveTimer);
+                        this._noteSaveTimer = null;
+                    }
+                    const key = (el.dataset && el.dataset.date) || this.state.selectedDate || this.todayKey();
+                    const existingNote = String((this.getDaily(key) || {}).note || '');
+                    if (String(el.value || '') !== existingNote) {
+                        this.saveDayNote(key, el.value, true);
+                    }
+                }
+            });
             root.addEventListener('change', (event) => {
                 const el = event.target;
+                if (el && el.id === 'fit-plan-week-select') {
+                    const val = el.value;
+                    this.state.planWeek = val === 'template' ? 'template' : Number(val);
+                    this.render();
+                    return;
+                }
                 const workoutForm = el && el.closest && el.closest('#fit-form-workout');
                 if (workoutForm) this.updateWorkoutLivePreview(workoutForm);
             });
@@ -186,8 +263,9 @@ Object.assign(window.FitCarePlugin, {
                 if (this._root) this.render();
             });
             window.addEventListener('aru-db-initialized', () => {
+                this.stopChat();
                 this.state.noteDrafts = {};
-                this.state.chatDraft = '';
+                this.state.chatDrafts = {};
                 this.state.showPrivate = false;
                 this._cycleStatsCache = null;
                 this.state.selectedDate = this.todayKey();
@@ -224,7 +302,7 @@ Object.assign(window.FitCarePlugin, {
                 if (!plugin || !plugin._root) return;
                 const dialogHost = document.getElementById('aru-dialog-host');
                 if (dialogHost && !dialogHost.classList.contains('hidden') && dialogHost.childElementCount > 0) return;
-                const modal = document.getElementById('fit-modal');
+                const modal = plugin.el('fit-modal');
                 if (modal && !modal.classList.contains('hidden')) {
                     plugin.closeModal();
                 }
@@ -278,8 +356,6 @@ Object.assign(window.FitCarePlugin, {
         root.querySelectorAll('[data-fit-i18n-title]').forEach((el) => {
             el.title = this.t(el.dataset.fitI18nTitle);
         });
-        const subtitle = root.querySelector('.fit-brand-copy p');
-        if (subtitle) subtitle.textContent = this.t('subtitle');
         const quick = root.querySelector('.fit-quick-btn span');
         if (quick) quick.textContent = this.t('quick_log');
     },
@@ -419,7 +495,7 @@ Object.assign(window.FitCarePlugin, {
     },
 
     fmt(value, digits = 1) {
-        if (value === null || value === undefined || value === '') return '—';
+        if (value === null || value === undefined || value === '') return '-';
         const number = Number(value);
         if (!Number.isFinite(number)) return this.esc(value);
         return number.toLocaleString(this.state.lang, { maximumFractionDigits: digits });
@@ -652,7 +728,7 @@ Object.assign(window.FitCarePlugin, {
         return this.state.activePlan;
     },
 
-    // Plan weeks follow the calendar (Mon–Sun), not rolling 7-day blocks from the
+    // Plan weeks follow the calendar (Mon-Sun), not rolling 7-day blocks from the
     // start date: week cards are labelled Mon…Sun, so a Wednesday start must not
     // shift "Monday" onto Thursday. Days before start_date belong to week 1 but
     // are not part of the plan.
@@ -847,7 +923,7 @@ Object.assign(window.FitCarePlugin, {
         return this.t('conflict_tag', {
             name: conflict.protocol,
             tag: conflict.tag,
-            dose_time: conflict.dose_time || '—'
+            dose_time: conflict.dose_time || '-'
         });
     },
 
@@ -860,13 +936,13 @@ Object.assign(window.FitCarePlugin, {
         if (view === 'calendar') this.state.cursor = this.dateFromKey(this.state.selectedDate || this.todayKey());
         this.loadAll();
         this.render();
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (container) container.scrollTop = 0;
     },
 
     render() {
         if (this.isChild()) return;
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (!container) return;
         this.syncNav();
         const renderers = {
@@ -914,7 +990,7 @@ Object.assign(window.FitCarePlugin, {
                 this.closeModal();
                 return;
             case 'submit-form': {
-                const form = document.getElementById(el.dataset.form || '');
+                const form = this.el(el.dataset.form || '');
                 if (form) form.requestSubmit();
                 return;
             }
@@ -952,7 +1028,7 @@ Object.assign(window.FitCarePlugin, {
             case 'add-note':
                 this.openDayPanel(date, 'day');
                 setTimeout(() => {
-                    const note = document.getElementById('fit-day-note');
+                    const note = this.el('fit-day-note');
                     if (note) note.focus();
                 }, 80);
                 return;
@@ -968,7 +1044,7 @@ Object.assign(window.FitCarePlugin, {
                 return;
             }
             case 'save-note': {
-                const note = document.getElementById('fit-day-note');
+                const note = this.el('fit-day-note');
                 if (note) this.saveDayNote(date, note.value);
                 return;
             }
@@ -1008,6 +1084,9 @@ Object.assign(window.FitCarePlugin, {
             case 'chat-send':
                 this.sendChat();
                 return;
+            case 'chat-stop':
+                this.stopChat();
+                return;
             case 'chat-clear':
                 this.confirmDelete(() => {
                     window.DB.clearFitChatMessages(date);
@@ -1018,7 +1097,7 @@ Object.assign(window.FitCarePlugin, {
                 this.quickAddWater(date, Number(el.dataset.ml) || 250);
                 return;
             case 'meal-apply-kcal': {
-                const form = document.getElementById('fit-form-meal');
+                const form = this.el('fit-form-meal');
                 const input = form && form.elements.namedItem('calories');
                 if (input && el.dataset.kcal !== undefined) {
                     input.value = String(el.dataset.kcal);
@@ -1027,20 +1106,20 @@ Object.assign(window.FitCarePlugin, {
                 return;
             }
             case 'workout-add-ex': {
-                const rows = document.getElementById('fit-workout-ex-rows');
+                const rows = this.el('fit-workout-ex-rows');
                 if (rows) {
                     rows.insertAdjacentHTML('beforeend', this.workoutExerciseRow({}));
                     if (window.lucide) window.lucide.createIcons();
                     const last = rows.lastElementChild;
                     const inp = last && last.querySelector('input');
                     if (inp) inp.focus();
-                    this.updateWorkoutLivePreview(document.getElementById('fit-form-workout'));
+                    this.updateWorkoutLivePreview(this.el('fit-form-workout'));
                 }
                 return;
             }
             case 'workout-remove-ex': {
                 const row = el.closest('.fit-exercise-row');
-                const form = document.getElementById('fit-form-workout');
+                const form = this.el('fit-form-workout');
                 if (row) row.remove();
                 if (form) this.updateWorkoutLivePreview(form);
                 return;
@@ -1132,7 +1211,7 @@ Object.assign(window.FitCarePlugin, {
         return `
             <div class="fit-pager">
                 <button type="button" class="fit-btn-icon" data-fit-action="fit-page" data-key="${stateKey}" data-dir="-1" ${page === 0 ? 'disabled' : ''} aria-label="${this.esc(this.t('cal_prev'))}"><i data-lucide="chevron-left"></i></button>
-                <span class="fit-muted" style="font-size:.66rem">${from}–${to} · ${total}</span>
+                <span class="fit-muted" style="font-size:.66rem">${from}-${to} · ${total}</span>
                 <button type="button" class="fit-btn-icon" data-fit-action="fit-page" data-key="${stateKey}" data-dir="1" ${page >= pages - 1 ? 'disabled' : ''} aria-label="${this.esc(this.t('cal_next'))}"><i data-lucide="chevron-right"></i></button>
             </div>
         `;
@@ -1157,8 +1236,8 @@ Object.assign(window.FitCarePlugin, {
     // ---------- modal helpers ----------
     openModal(options) {
         const opts = options || {};
-        const modal = document.getElementById('fit-modal');
-        const card = document.getElementById('fit-modal-card');
+        const modal = this.el('fit-modal');
+        const card = this.el('fit-modal-card');
         if (!modal || !card) return;
         card.classList.toggle('is-wide', !!opts.wide);
         card.innerHTML = `
@@ -1185,8 +1264,8 @@ Object.assign(window.FitCarePlugin, {
     },
 
     closeModal() {
-        const modal = document.getElementById('fit-modal');
-        const card = document.getElementById('fit-modal-card');
+        const modal = this.el('fit-modal');
+        const card = this.el('fit-modal-card');
         if (modal) modal.classList.add('hidden');
         if (card) card.innerHTML = '';
         this._confirmCallback = null;
@@ -1356,11 +1435,11 @@ Object.assign(window.FitCarePlugin, {
                 <button type="button" class="fit-btn fit-btn-primary" data-fit-action="submit-form" data-form="fit-form-meal">${this.esc(this.t('save_meal'))}</button>
             `
         });
-        this.updateMealMacroPreview(document.getElementById('fit-form-meal'));
+        this.updateMealMacroPreview(this.el('fit-form-meal'));
     },
 
     updateMealMacroPreview(form) {
-        const box = document.getElementById('fit-meal-macro-hint');
+        const box = this.el('fit-meal-macro-hint');
         if (!form || !box || !window.FitCareEngine) return;
         const cal = this.fieldNumber(form, 'calories');
         const protein = this.fieldNumber(form, 'protein');
@@ -1458,7 +1537,7 @@ Object.assign(window.FitCarePlugin, {
     },
 
     updateWorkoutLivePreview(form) {
-        const box = document.getElementById('fit-workout-live-preview');
+        const box = this.el('fit-workout-live-preview');
         if (!form || !box || !window.FitCareEngine) return;
         const exercises = this.collectWorkoutExercises(form);
         const autoVol = window.FitCareEngine.calcWorkoutVolume(exercises);
@@ -1556,7 +1635,7 @@ Object.assign(window.FitCarePlugin, {
                 <button type="button" class="fit-btn fit-btn-primary" data-fit-action="submit-form" data-form="fit-form-workout">${this.esc(this.t('save_workout'))}</button>
             `
         });
-        this.updateWorkoutLivePreview(document.getElementById('fit-form-workout'));
+        this.updateWorkoutLivePreview(this.el('fit-form-workout'));
     },
 
     saveWorkout(form) {
@@ -1586,68 +1665,89 @@ Object.assign(window.FitCarePlugin, {
 
     openMetricsModal(date) {
         const log = this.getDaily(date) || {};
+        const hasMealsToday = this.getMeals(date).length > 0;
         const body = `
-            <form id="fit-form-metrics" data-fit-form="metrics" data-date="${date}" class="fit-form-grid">
-                <p class="fit-muted fit-span-2" style="margin:0;font-size:.7rem">${this.esc(this.t('measure_hint'))}</p>
-                <label class="fit-field"><span>${this.esc(this.t('metric_weight'))}, ${this.esc(this.t('kg'))}</span>
-                    <input class="fit-input" name="weight" type="number" min="1" step="0.1" value="${this.esc(log.weight !== null && log.weight !== undefined ? log.weight : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_body_fat'))}, %</span>
-                    <input class="fit-input" name="body_fat" type="number" min="0" max="75" step="0.1" value="${this.esc(log.body_fat !== null && log.body_fat !== undefined ? log.body_fat : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_muscle'))}, ${this.esc(this.t('kg'))}</span>
-                    <input class="fit-input" name="muscle_mass" type="number" min="0" step="0.1" value="${this.esc(log.muscle_mass !== null && log.muscle_mass !== undefined ? log.muscle_mass : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_water_pct'))}, %</span>
-                    <input class="fit-input" name="water_pct" type="number" min="0" max="100" step="0.1" value="${this.esc(log.water_pct !== null && log.water_pct !== undefined ? log.water_pct : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_bone'))}, ${this.esc(this.t('kg'))}</span>
-                    <input class="fit-input" name="bone_mass" type="number" min="0" step="0.1" value="${this.esc(log.bone_mass !== null && log.bone_mass !== undefined ? log.bone_mass : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_visceral'))}</span>
-                    <input class="fit-input" name="visceral_fat" type="number" min="0" max="60" step="0.1" value="${this.esc(log.visceral_fat !== null && log.visceral_fat !== undefined ? log.visceral_fat : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_steps'))}</span>
-                    <input class="fit-input" name="steps" type="number" min="0" step="1" value="${this.esc(log.steps !== null && log.steps !== undefined ? log.steps : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_sleep'))}, ${this.esc(this.t('h'))}</span>
-                    <input class="fit-input" name="sleep_hours" type="number" min="0" max="24" step="0.25" value="${this.esc(log.sleep_hours !== null && log.sleep_hours !== undefined ? log.sleep_hours : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_energy'))} (1–5)</span>
-                    <input class="fit-input" name="energy" type="number" min="1" max="5" step="1" value="${this.esc(log.energy !== null && log.energy !== undefined ? log.energy : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_mood'))} (1–5)</span>
-                    <input class="fit-input" name="mood" type="number" min="1" max="5" step="1" value="${this.esc(log.mood !== null && log.mood !== undefined ? log.mood : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_stress'))} (1–5)</span>
-                    <input class="fit-input" name="stress" type="number" min="1" max="5" step="1" value="${this.esc(log.stress !== null && log.stress !== undefined ? log.stress : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_water_ml'))}, ${this.esc(this.t('unit_ml'))}</span>
-                    <input class="fit-input" name="water_ml" type="number" min="0" step="50" value="${this.esc(log.water_ml !== null && log.water_ml !== undefined ? log.water_ml : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_calories'))}, ${this.esc(this.t('kcal'))}</span>
-                    <input class="fit-input" name="calories" type="number" min="0" step="1" value="${this.esc(log.calories !== null && log.calories !== undefined ? log.calories : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_protein'))}, ${this.esc(this.t('g'))}</span>
-                    <input class="fit-input" name="protein" type="number" min="0" step="0.1" value="${this.esc(log.protein !== null && log.protein !== undefined ? log.protein : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_carbs'))}, ${this.esc(this.t('g'))}</span>
-                    <input class="fit-input" name="carbs" type="number" min="0" step="0.1" value="${this.esc(log.carbs !== null && log.carbs !== undefined ? log.carbs : '')}">
-                </label>
-                <label class="fit-field"><span>${this.esc(this.t('metric_fat'))}, ${this.esc(this.t('g'))}</span>
-                    <input class="fit-input" name="fat" type="number" min="0" step="0.1" value="${this.esc(log.fat !== null && log.fat !== undefined ? log.fat : '')}">
-                </label>
-                <label class="fit-field fit-span-2"><span>${this.esc(this.t('symptoms'))} <small>${this.esc(this.t('optional'))}</small></span>
-                    <input class="fit-input" name="symptoms" maxlength="400" placeholder="${this.esc(this.t('symptoms_hint'))}" value="${this.esc(this.parseJson(log.symptoms, []).join(', '))}">
-                </label>
-                <label class="fit-field fit-span-2"><span>${this.esc(this.t('note'))} <small>${this.esc(this.t('optional'))}</small></span>
-                    <textarea class="fit-textarea" name="measurement_note" rows="2">${this.esc(log.measurement_note || '')}</textarea>
-                </label>
+            <form id="fit-form-metrics" data-fit-form="metrics" data-date="${date}" class="fit-stack" style="gap:14px">
+                <p class="fit-muted" style="margin:0;font-size:.76rem">${this.esc(this.t('measure_hint'))}</p>
+
+                <div class="fit-modal-section">
+                    <div class="fit-modal-section-title"><i data-lucide="scale"></i><span>${this.esc(this.t('metrics_group_body'))}</span></div>
+                    <div class="fit-form-grid">
+                        <label class="fit-field"><span>${this.esc(this.t('metric_weight'))}, ${this.esc(this.t('kg'))}</span>
+                            <input class="fit-input" name="weight" type="number" min="1" step="0.1" value="${this.esc(log.weight !== null && log.weight !== undefined ? log.weight : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_body_fat'))}, %</span>
+                            <input class="fit-input" name="body_fat" type="number" min="0" max="75" step="0.1" value="${this.esc(log.body_fat !== null && log.body_fat !== undefined ? log.body_fat : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_muscle'))}, ${this.esc(this.t('kg'))}</span>
+                            <input class="fit-input" name="muscle_mass" type="number" min="0" step="0.1" value="${this.esc(log.muscle_mass !== null && log.muscle_mass !== undefined ? log.muscle_mass : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_water_pct'))}, %</span>
+                            <input class="fit-input" name="water_pct" type="number" min="0" max="100" step="0.1" value="${this.esc(log.water_pct !== null && log.water_pct !== undefined ? log.water_pct : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_bone'))}, ${this.esc(this.t('kg'))}</span>
+                            <input class="fit-input" name="bone_mass" type="number" min="0" step="0.1" value="${this.esc(log.bone_mass !== null && log.bone_mass !== undefined ? log.bone_mass : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_visceral'))}</span>
+                            <input class="fit-input" name="visceral_fat" type="number" min="0" max="60" step="0.1" value="${this.esc(log.visceral_fat !== null && log.visceral_fat !== undefined ? log.visceral_fat : '')}">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="fit-modal-section">
+                    <div class="fit-modal-section-title"><i data-lucide="moon"></i><span>${this.esc(this.t('metrics_group_wellbeing'))}</span></div>
+                    <div class="fit-form-grid">
+                        <label class="fit-field"><span>${this.esc(this.t('metric_sleep'))}, ${this.esc(this.t('h'))}</span>
+                            <input class="fit-input" name="sleep_hours" type="number" min="0" max="24" step="0.25" value="${this.esc(log.sleep_hours !== null && log.sleep_hours !== undefined ? log.sleep_hours : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_steps'))}</span>
+                            <input class="fit-input" name="steps" type="number" min="0" step="1" value="${this.esc(log.steps !== null && log.steps !== undefined ? log.steps : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_energy'))} (1-5)</span>
+                            <input class="fit-input" name="energy" type="number" min="1" max="5" step="1" value="${this.esc(log.energy !== null && log.energy !== undefined ? log.energy : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_mood'))} (1-5)</span>
+                            <input class="fit-input" name="mood" type="number" min="1" max="5" step="1" value="${this.esc(log.mood !== null && log.mood !== undefined ? log.mood : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_stress'))} (1-5)</span>
+                            <input class="fit-input" name="stress" type="number" min="1" max="5" step="1" value="${this.esc(log.stress !== null && log.stress !== undefined ? log.stress : '')}">
+                        </label>
+                        <label class="fit-field fit-span-2"><span>${this.esc(this.t('symptoms'))} <small>${this.esc(this.t('optional'))}</small></span>
+                            <input class="fit-input" name="symptoms" maxlength="400" placeholder="${this.esc(this.t('symptoms_hint'))}" value="${this.esc(this.parseJson(log.symptoms, []).join(', '))}">
+                        </label>
+                        <label class="fit-field fit-span-2"><span>${this.esc(this.t('note'))} <small>${this.esc(this.t('optional'))}</small></span>
+                            <textarea class="fit-textarea" name="measurement_note" rows="2">${this.esc(log.measurement_note || '')}</textarea>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="fit-modal-section">
+                    <div class="fit-modal-section-title"><i data-lucide="droplets"></i><span>${this.esc(this.t('metrics_group_nutrition'))}</span></div>
+                    ${hasMealsToday ? `<p class="fit-muted" style="margin:0;font-size:.73rem;line-height:1.45">${this.esc(this.t('metrics_meals_override_hint'))}</p>` : ''}
+                    <div class="fit-form-grid">
+                        <label class="fit-field"><span>${this.esc(this.t('metric_water_ml'))}, ${this.esc(this.t('unit_ml'))}</span>
+                            <input class="fit-input" name="water_ml" type="number" min="0" step="50" value="${this.esc(log.water_ml !== null && log.water_ml !== undefined ? log.water_ml : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_calories'))}, ${this.esc(this.t('kcal'))}</span>
+                            <input class="fit-input" name="calories" type="number" min="0" step="1" value="${this.esc(log.calories !== null && log.calories !== undefined ? log.calories : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_protein'))}, ${this.esc(this.t('g'))}</span>
+                            <input class="fit-input" name="protein" type="number" min="0" step="0.1" value="${this.esc(log.protein !== null && log.protein !== undefined ? log.protein : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_carbs'))}, ${this.esc(this.t('g'))}</span>
+                            <input class="fit-input" name="carbs" type="number" min="0" step="0.1" value="${this.esc(log.carbs !== null && log.carbs !== undefined ? log.carbs : '')}">
+                        </label>
+                        <label class="fit-field"><span>${this.esc(this.t('metric_fat'))}, ${this.esc(this.t('g'))}</span>
+                            <input class="fit-input" name="fat" type="number" min="0" step="0.1" value="${this.esc(log.fat !== null && log.fat !== undefined ? log.fat : '')}">
+                        </label>
+                    </div>
+                </div>
             </form>
         `;
         this.openModal({
             title: this.t('modal_metrics'),
             subtitle: this.formatDate(date, { day: 'numeric', month: 'long' }),
+            wide: true,
             body,
             footer: `
                 <button type="button" class="fit-btn fit-btn-ghost" data-fit-action="close-modal">${this.esc(this.t('cancel'))}</button>
@@ -2126,9 +2226,22 @@ Object.assign(window.FitCarePlugin, {
         this.toast(this.t('toast_saved'), 'success');
     },
 
-    saveDayNote(date, value) {
+    saveDayNote(date, value, silent = false) {
         window.DB.patchFitDailyLog(date, { note: String(value || '') });
         if (this.state.noteDrafts) delete this.state.noteDrafts[date];
+        if (silent) {
+            this.loadAll();
+            const statusEl = this.el('fit-note-status');
+            if (statusEl) {
+                statusEl.textContent = this.t('note_autosaved');
+                statusEl.classList.add('is-visible');
+                if (this._noteStatusTimer) clearTimeout(this._noteStatusTimer);
+                this._noteStatusTimer = setTimeout(() => {
+                    statusEl.classList.remove('is-visible');
+                }, 1800);
+            }
+            return;
+        }
         this.refresh();
         this.toast(this.t('toast_saved'), 'success');
     },
@@ -2162,7 +2275,7 @@ Object.assign(window.FitCarePlugin, {
         if (daily.water_ml !== null && daily.water_ml !== undefined) nutParts.push(`water ${daily.water_ml} ml`);
         if (targets) {
             const tBits = [];
-            if (targets.calorieMin && targets.calorieMax) tBits.push(`${targets.calorieMin}–${targets.calorieMax} kcal`);
+            if (targets.calorieMin && targets.calorieMax) tBits.push(`${targets.calorieMin}-${targets.calorieMax} kcal`);
             else if (targets.calorieTarget) tBits.push(`${targets.calorieTarget} kcal`);
             if (targets.protein) tBits.push(`P ${targets.protein} g`);
             if (targets.carbs) tBits.push(`C ${targets.carbs} g`);
@@ -2219,7 +2332,7 @@ Object.assign(window.FitCarePlugin, {
 
         const doses = this.getDosesForDate(date).filter((dose) => dose.time);
         if (doses.length) {
-            lines.push(`Medication schedule (${date}): ${doses.map((dose) => `${dose.protocol.name}${dose.time ? ' ' + dose.time : ''} — ${dose.status || 'not logged'}`).join('; ')}.`);
+            lines.push(`Medication schedule (${date}): ${doses.map((dose) => `${dose.protocol.name}${dose.time ? ' ' + dose.time : ''} - ${dose.status || 'not logged'}`).join('; ')}.`);
         }
 
         const cycle = this.getCycleInfo(date);
@@ -2240,11 +2353,28 @@ Object.assign(window.FitCarePlugin, {
 
     async sendChat(overrideText = '') {
         if (this.isChild() || this.state.chatBusy) return;
-        const input = document.getElementById('fit-chat-input');
+        const input = this.el('fit-chat-input');
         const fromInput = !overrideText;
         const text = String(overrideText || (input ? input.value : '') || '').trim();
         if (!text) return;
         const date = this.state.selectedDate || this.todayKey();
+        const safetyHit = (window.Safety && typeof window.Safety.checkInput === 'function')
+            ? window.Safety.checkInput(text)
+            : null;
+        if (safetyHit) {
+            window.DB.saveFitChatMessage(date, 'user', text);
+            if (fromInput) this.setChatDraft(date, '');
+            const refusal = typeof window.Safety.getRefusal === 'function'
+                ? window.Safety.getRefusal(safetyHit)
+                : '';
+            window.DB.saveFitChatMessage(date, 'assistant', refusal || '', '');
+            this.state.chatError = '';
+            if (this.state.view === 'calendar' && this.state.selectedDate === date) {
+                this.updateDayPanel();
+                setTimeout(() => this.scrollChatToBottom(), 50);
+            }
+            return;
+        }
         const llm = window.app && window.app.llm;
         if (!llm || (llm.llmType !== 'custom' && !llm.apiKey)) {
             this.toast(this.t('chat_need_key'), 'error');
@@ -2252,14 +2382,17 @@ Object.assign(window.FitCarePlugin, {
         }
         const previous = this.getChatMessages(date);
         window.DB.saveFitChatMessage(date, 'user', text);
-        if (fromInput) this.state.chatDraft = '';
+        if (fromInput) this.setChatDraft(date, '');
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        this._chatAbortController = controller;
         this.state.chatBusy = true;
+        this.state.chatBusyDate = date;
         this.state.chatError = '';
         if (this.state.view === 'calendar') this.updateDayPanel();
         let didWrite = false;
         try {
             const sys = window.app && typeof window.app.updateSystemPrompt === 'function'
-                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'fit-care', isPrivate: false, minimalContext: true })
+                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'fit-care', isPrivate: false, minimalContext: true, skipSetLLM: true })
                 : null;
             const rawHistory = previous
                 .filter((message) => message.role === 'user' || message.role === 'assistant')
@@ -2280,15 +2413,31 @@ Object.assign(window.FitCarePlugin, {
                     eff.maxOutputTokens
                 )
                 : rawHistory;
+            const sendOptions = sys && sys.prompt ? { systemInstruction: sys.prompt, ageMode: sys.mode } : {};
+            if (controller) sendOptions.signal = controller.signal;
             let raw = await llm.sendMessage(
                 history,
                 prompt,
-                sys && sys.prompt ? { systemInstruction: sys.prompt, ageMode: sys.mode } : {}
+                sendOptions
             );
             if (raw === null || raw === undefined) throw new Error('Empty response');
             raw = String(raw);
+            if (window.Safety && typeof window.Safety.checkOutput === 'function' && window.Safety.checkOutput(raw)) {
+                raw = typeof window.Safety.getRefusal === 'function' ? window.Safety.getRefusal('output') : '';
+                window.DB.saveFitChatMessage(date, 'assistant', raw, '');
+                return;
+            }
             let actions = [];
             const triggers = window.Triggers;
+            if (triggers && typeof triggers.extractSuggestions === 'function') {
+                raw = triggers.extractSuggestions(raw).cleanResponse;
+            }
+            if (triggers && typeof triggers.extractMoodAndReaction === 'function') {
+                raw = triggers.extractMoodAndReaction(raw).cleanResponse;
+            }
+            if (triggers && typeof triggers.processResponseForMemory === 'function') {
+                raw = await triggers.processResponseForMemory(raw, false);
+            }
             if (triggers && typeof triggers.processResponseForFitCare === 'function') {
                 const res = triggers.processResponseForFitCare(raw, false, date, { returnDetails: true });
                 if (res && typeof res === 'object') {
@@ -2303,28 +2452,38 @@ Object.assign(window.FitCarePlugin, {
             }
             raw = String(raw)
                 .replace(/\[\[\s*TOOL[\s\S]*?\]\]/gi, '')
-                .replace(/\[\[\s*MEMORY[\s\S]*?\]\]/gi, '')
+                .replace(/\[\[\s*TASK[\s\S]*?\]\]/gi, '')
+                .replace(/\[\[\s*(?:MOOD|REACT)\s*:[\s\S]*?\]\]/gi, '')
+                .replace(/\[\[\s*MEMORY:[\s\S]*?\]\]/gi, '')
                 .replace(/\[\[\s*ARU_SUGGESTIONS[\s\S]*?\/\s*ARU_SUGGESTIONS\s*\]\]/gi, '')
                 .trim();
             const meta = actions.length ? JSON.stringify({ actions }) : '';
             window.DB.saveFitChatMessage(date, 'assistant', raw, meta);
         } catch (error) {
-            console.error('FitCare chat failed', error);
-            this.state.chatError = this.t('chat_failed');
+            if (!(error && error.name === 'AbortError')) {
+                console.error('FitCare chat failed', error);
+                this.state.chatError = this.t('chat_failed');
+            }
         } finally {
+            if (this._chatAbortController === controller) {
+                this._chatAbortController = null;
+            }
             this.state.chatBusy = false;
+            this.state.chatBusyDate = null;
             if (didWrite) {
                 this.loadAll();
                 this.render();
-            } else if (this.state.view === 'calendar') {
+            } else if (this.state.view === 'calendar' && this.state.selectedDate === date) {
                 this.updateDayPanel();
             }
-            setTimeout(() => this.scrollChatToBottom(), 50);
+            if (this.state.selectedDate === date) {
+                setTimeout(() => this.scrollChatToBottom(), 50);
+            }
         }
     },
 
     scrollChatToBottom() {
-        const thread = document.getElementById('fit-chat-thread');
+        const thread = this.el('fit-chat-thread');
         if (thread) thread.scrollTop = thread.scrollHeight;
     }
 });

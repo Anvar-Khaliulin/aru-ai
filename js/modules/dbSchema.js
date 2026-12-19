@@ -9,13 +9,14 @@ export const DBSchemaMethods = {
     initSchema() {
         // Core Tables
         this.run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`, [], false);
-        this.run(`CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`, [], false);
+        this.run(`CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, sort_order INTEGER DEFAULT 0, summary TEXT DEFAULT '', summary_msg_count INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`, [], false);
         this.run(`CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             chat_id INTEGER,
             role TEXT,
             content TEXT,
             emotion TEXT,
+            reaction TEXT DEFAULT '',
             is_html INTEGER DEFAULT 0,
             attachments TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -26,6 +27,7 @@ export const DBSchemaMethods = {
             content TEXT, 
             category TEXT, 
             embedding TEXT, 
+            updated_at TEXT DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )`, [], false);
         this.run(`CREATE TABLE IF NOT EXISTS _local_fact_embeddings (
@@ -33,6 +35,16 @@ export const DBSchemaMethods = {
             model TEXT NOT NULL,
             content TEXT NOT NULL,
             embedding TEXT NOT NULL
+        )`, [], false);
+        this.run(`CREATE TABLE IF NOT EXISTS _local_memory_index (
+            source_key TEXT PRIMARY KEY,
+            source_type TEXT NOT NULL,
+            chat_id INTEGER,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            model TEXT NOT NULL,
+            embedding TEXT NOT NULL,
+            updated_at TEXT DEFAULT ''
         )`, [], false);
         this.run(`CREATE TABLE IF NOT EXISTS modules_data (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -202,6 +214,22 @@ export const DBSchemaMethods = {
             }
             if (!this.hasColumn('chats', 'is_favorite')) {
                 this.run("ALTER TABLE chats ADD COLUMN is_favorite INTEGER DEFAULT 0", [], false);
+                changed = true;
+            }
+            if (!this.hasColumn('chats', 'summary')) {
+                this.run("ALTER TABLE chats ADD COLUMN summary TEXT DEFAULT ''", [], false);
+                changed = true;
+            }
+            if (!this.hasColumn('chats', 'summary_msg_count')) {
+                this.run("ALTER TABLE chats ADD COLUMN summary_msg_count INTEGER DEFAULT 0", [], false);
+                changed = true;
+            }
+            if (!this.hasColumn('messages', 'reaction')) {
+                this.run("ALTER TABLE messages ADD COLUMN reaction TEXT DEFAULT ''", [], false);
+                changed = true;
+            }
+            if (!this.hasColumn('memory_facts', 'updated_at')) {
+                this.run("ALTER TABLE memory_facts ADD COLUMN updated_at TEXT DEFAULT ''", [], false);
                 changed = true;
             }
             if (!this.tableExists('folders')) {
@@ -705,6 +733,19 @@ export const DBSchemaMethods = {
                     model TEXT NOT NULL,
                     content TEXT NOT NULL,
                     embedding TEXT NOT NULL
+                )`, [], false);
+                changed = true;
+            }
+            if (!this.tableExists('_local_memory_index')) {
+                this.run(`CREATE TABLE _local_memory_index (
+                    source_key TEXT PRIMARY KEY,
+                    source_type TEXT NOT NULL,
+                    chat_id INTEGER,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    embedding TEXT NOT NULL,
+                    updated_at TEXT DEFAULT ''
                 )`, [], false);
                 changed = true;
             }

@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — health screen: protocols and doses, health events,
+Aru Fit & Care - health screen: protocols and doses, health events,
 cycle tracking and the adult-only private section.
 ---chat.aru-lab.space---PWA---
 */
@@ -8,7 +8,7 @@ window.FitCarePlugin = window.FitCarePlugin || {};
 
 Object.assign(window.FitCarePlugin, {
     renderHealth() {
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (!container) return;
         const today = this.todayKey();
         const range = this.state.range;
@@ -114,7 +114,7 @@ Object.assign(window.FitCarePlugin, {
             chips.push(`<span class="rule">${this.esc(this.t('protocol_rule_avoid'))}: ${this.esc(avoid.join(', '))}</span>`);
         }
         return `
-            <div class="fit-protocol ${active ? '' : 'is-inactive'}">
+            <div class="fit-protocol ${active ? '' : 'is-inactive'}" data-kind="${this.esc(protocol.kind || 'medication')}">
                 <div class="fit-protocol-head">
                     <div style="min-width:0">
                         <h4>${this.esc(protocol.name || this.t('protocols'))}</h4>
@@ -142,7 +142,7 @@ Object.assign(window.FitCarePlugin, {
         const label = `${dose.protocol.name || ''}${dose.protocol.dosage ? ` · ${dose.protocol.dosage}` : ''}`;
         return `
             <div class="fit-dose ${missed ? 'is-missed' : ''}">
-                <span class="fit-dose-time">${this.esc(dose.time || '—')}</span>
+                <span class="fit-dose-time">${this.esc(dose.time || '-')}</span>
                 <div class="fit-dose-name">
                     <b>${this.esc(dose.protocol.name || this.t('med_protocol'))}</b>
                     <small>${this.esc(dose.protocol.dosage || '')}${skipped ? ` · ${this.esc(this.t('med_skipped'))}` : ''}${missed ? ` · ${this.esc(this.t('missed'))}` : ''}</small>
@@ -166,7 +166,7 @@ Object.assign(window.FitCarePlugin, {
         const type = this.t(`health_type_${event.type}`) || event.type;
         return `
             <div class="fit-dose" style="align-items:flex-start">
-                <span class="fit-dose-time">${this.esc(event.log_time || '—')}</span>
+                <span class="fit-dose-time">${this.esc(event.log_time || '-')}</span>
                 <div class="fit-dose-name">
                     <b>${this.esc(event.name || type)}</b>
                     <small>${this.esc(this.formatShortDate(event.log_date))} · ${this.esc(type)}${value ? ` · ${this.esc(value)}` : ''}</small>
@@ -209,16 +209,16 @@ Object.assign(window.FitCarePlugin, {
             const cycleLabel = (Number.isFinite(validLen) && validLen >= 15 && validLen <= 60)
                 ? this.esc(String(validLen))
                 : isCurrentLatest
-                    ? '—'
+                    ? '-'
                     : `<em class="fit-cycle-gap">${this.esc(this.t('cycle_gap'))}</em>`;
             return `
                 <div class="fit-cycle-history-row">
                     <b>${this.esc(this.formatShortDate(item.start_date))}</b>
                     <span title="${this.esc(this.t('cycle_avg'))} / ${this.esc(this.t('period_length'))}">
-                        ${cycleLabel} / ${this.esc(item.period_length || '—')}
+                        ${cycleLabel} / ${this.esc(item.period_length || '-')}
                     </span>
-                    <button type="button" class="fit-btn-icon" data-fit-action="health-cycle-edit" data-id="${item.id}" aria-label="${this.esc(this.t('edit'))}" style="width:22px;height:22px"><i data-lucide="pencil"></i></button>
-                    <button type="button" class="fit-btn-icon" data-fit-action="health-cycle-delete" data-id="${item.id}" aria-label="${this.esc(this.t('delete'))}" style="width:22px;height:22px"><i data-lucide="x"></i></button>
+                    <button type="button" class="fit-btn-icon" data-fit-action="health-cycle-edit" data-id="${item.id}" aria-label="${this.esc(this.t('edit'))}"><i data-lucide="pencil"></i></button>
+                    <button type="button" class="fit-btn-icon" data-fit-action="health-cycle-delete" data-id="${item.id}" aria-label="${this.esc(this.t('delete'))}"><i data-lucide="x"></i></button>
                 </div>
             `;
         }).join('');
@@ -274,11 +274,11 @@ Object.assign(window.FitCarePlugin, {
         const hasFertile = cycle.fertileStart >= 1 && cycle.fertileStart <= cycle.fertileEnd && cycle.fertileStart <= cycle.avg;
         const follicularEnd = hasFertile ? Math.max(periodLength, cycle.fertileStart - 1) : Math.max(periodLength, cycle.avg);
         const phaseRanges = {
-            menstrual: `1–${periodLength}`,
-            follicular: (hasFertile ? cycle.fertileStart : cycle.avg) > periodLength + 1 ? `${periodLength + 1}–${follicularEnd}` : '—',
-            fertile: hasFertile ? `${cycle.fertileStart}–${cycle.fertileEnd}` : '—',
-            ovulation: ovulationDay ? `${ovulationDay}` : '—',
-            luteal: (hasFertile && cycle.fertileEnd < cycle.avg) ? `${cycle.fertileEnd + 1}–${cycle.avg}` : (!hasFertile && periodLength < cycle.avg ? `${periodLength + 1}–${cycle.avg}` : '—')
+            menstrual: `1-${periodLength}`,
+            follicular: (hasFertile ? cycle.fertileStart : cycle.avg) > periodLength + 1 ? `${periodLength + 1}-${follicularEnd}` : '-',
+            fertile: hasFertile ? `${cycle.fertileStart}-${cycle.fertileEnd}` : '-',
+            ovulation: ovulationDay ? `${ovulationDay}` : '-',
+            luteal: (hasFertile && cycle.fertileEnd < cycle.avg) ? `${cycle.fertileEnd + 1}-${cycle.avg}` : (!hasFertile && periodLength < cycle.avg ? `${periodLength + 1}-${cycle.avg}` : '-')
         };
         const phases = ['menstrual', 'follicular', 'fertile', 'ovulation', 'luteal'].map((phase) => `
             <div class="fit-cycle-phase ${cycle.phase === phase ? 'is-current' : ''}">
@@ -307,7 +307,7 @@ Object.assign(window.FitCarePlugin, {
                     </div>
                     <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
                         ${nextPeriodLine ? `<b style="font-size:.84rem">${nextPeriodLine}</b>` : ''}
-                        ${hasFertile ? `<span class="fit-muted" style="font-size:.68rem">${this.esc(this.t('cycle_fertile'))}: ${this.esc(this.formatShortDate(this.addDays(cycle.cycleStart, cycle.fertileStart - 1)))} – ${this.esc(this.formatShortDate(this.addDays(cycle.cycleStart, cycle.fertileEnd - 1)))}</span>` : ''}
+                        ${hasFertile ? `<span class="fit-muted" style="font-size:.68rem">${this.esc(this.t('cycle_fertile'))}: ${this.esc(this.formatShortDate(this.addDays(cycle.cycleStart, cycle.fertileStart - 1)))} - ${this.esc(this.formatShortDate(this.addDays(cycle.cycleStart, cycle.fertileEnd - 1)))}</span>` : ''}
                         <span class="fit-muted" style="font-size:.68rem">${this.esc(this.t('cycle_avg'))}: ${cycle.avg} · ${this.esc(this.t(regularityLabel))}${lengths.length ? ` (${lengths.length})` : ''}</span>
                     </div>
                 </div>
@@ -362,7 +362,7 @@ Object.assign(window.FitCarePlugin, {
                     <div class="fit-stack" style="gap:5px">
                         ${this.pageSlice('intimacyPage', logs, 10).map((entry) => `
                             <div class="fit-dose">
-                                <span class="fit-dose-time">${this.esc(entry.log_time || '—')}</span>
+                                <span class="fit-dose-time">${this.esc(entry.log_time || '-')}</span>
                                 <div class="fit-dose-name">
                                     <b class="fit-row" style="gap:5px">
                                         <span class="fit-day-lock ${entry.protection ? '' : 'is-red'}"><i data-lucide="lock"></i></span>
@@ -389,8 +389,12 @@ Object.assign(window.FitCarePlugin, {
         const schedule = existing ? this.parseJson(existing.schedule, {}) : {};
         const rules = existing ? this.parseJson(existing.rules, {}) : {};
         const times = Array.isArray(schedule.times) ? schedule.times.join(', ') : '';
-        const days = Array.isArray(schedule.days) ? schedule.days.join(', ') : '';
+        const selectedDays = new Set(Array.isArray(schedule.days) ? schedule.days.map(Number).filter((d) => d >= 1 && d <= 7) : []);
+        const daysStr = [...selectedDays].sort((a, b) => a - b).join(', ');
         const avoid = Array.isArray(rules.avoid_tags) ? rules.avoid_tags.join(', ') : '';
+        const weekdayPills = [1, 2, 3, 4, 5, 6, 7].map((d) => `
+            <button type="button" class="fit-weekday-pill ${selectedDays.has(d) ? 'is-on' : ''}" data-fit-action="protocol-day-toggle" data-day="${d}" aria-pressed="${selectedDays.has(d) ? 'true' : 'false'}">${this.esc(this.t(`weekday_${d}`))}</button>
+        `).join('');
         const body = `
             <form id="fit-form-protocol" data-fit-form="protocol" data-id="${existing ? existing.id : ''}" class="fit-form-grid">
                 <label class="fit-field fit-span-2"><span>${this.esc(this.t('name'))}</span>
@@ -407,9 +411,10 @@ Object.assign(window.FitCarePlugin, {
                 <label class="fit-field fit-span-2"><span>${this.esc(this.t('protocol_times'))} <small>${this.esc(this.t('protocol_times_hint'))}</small></span>
                     <input class="fit-input" name="times" value="${this.esc(times)}" placeholder="08:00, 20:00">
                 </label>
-                <label class="fit-field fit-span-2"><span>${this.esc(this.t('protocol_days'))} <small>${this.esc(this.t('protocol_days_hint'))}</small></span>
-                    <input class="fit-input" name="days" value="${this.esc(days)}" placeholder="1, 2, 3, 4, 5">
-                </label>
+                <div class="fit-field fit-span-2"><span>${this.esc(this.t('protocol_days'))} <small>${this.esc(this.t('protocol_days_hint'))}</small></span>
+                    <input type="hidden" name="days" value="${this.esc(daysStr)}">
+                    <div class="fit-weekday-pills">${weekdayPills}</div>
+                </div>
                 <div class="fit-span-2">
                     <div class="fit-section-title"><i data-lucide="shield-check"></i>${this.esc(this.t('protocol_rules'))}</div>
                     <div class="fit-form-grid">
@@ -508,6 +513,21 @@ Object.assign(window.FitCarePlugin, {
             case 'health-new-protocol':
                 this.openProtocolModal(null);
                 return true;
+            case 'protocol-day-toggle': {
+                const form = el.closest('form');
+                const hidden = form && form.elements.namedItem('days');
+                const day = Number(el.dataset.day);
+                if (!hidden || !day) return true;
+                const current = String(hidden.value || '').split(/[,\s]+/).map(Number).filter((d) => d >= 1 && d <= 7);
+                const set = new Set(current);
+                if (set.has(day)) set.delete(day);
+                else set.add(day);
+                const next = [...set].sort((a, b) => a - b);
+                hidden.value = next.join(', ');
+                el.classList.toggle('is-on', set.has(day));
+                el.setAttribute('aria-pressed', set.has(day) ? 'true' : 'false');
+                return true;
+            }
             case 'health-edit-protocol': {
                 const protocol = window.DB.getFitProtocol(Number(el.dataset.id));
                 if (protocol) this.openProtocolModal(protocol);

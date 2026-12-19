@@ -9,6 +9,8 @@ import { DB } from './db.js';
 import { UI } from './ui.js';
 import { Tools } from './tools.js';
 import { PluginManager } from './pluginManager.js';
+import { Heuristics } from './heuristics.js';
+import { Safety } from './safety.js';
 
 const DONE_COL_RX = /готов|done|выполнен(?:о|ы|а|ные|ный|ная)|заверш|сделан|дайын|аяқтал|complete|finish/i;
 const WEEKDAY_MAP = [6, 0, 1, 2, 3, 4, 5]; // JS getDay() -> ISO-style 0=Mon..6=Sun
@@ -147,7 +149,7 @@ export const Dashboard = {
                 weather: asBool(s.dashboard_w_weather, true),
                 calendar: asBool(s.dashboard_w_calendar, true),
                 tasks: asBool(s.dashboard_w_tasks, true),
-                news: asBool(s.dashboard_w_news, true),
+                news: !isChild && asBool(s.dashboard_w_news, true),
                 fit: !isChild && asBool(s.dashboard_w_fit, true)
             }
         };
@@ -722,8 +724,9 @@ export const Dashboard = {
         const idx = srcCol.tasks.findIndex(t => String(t.id) === String(taskId));
         if (idx === -1) return false;
 
-        const doneCol = proj.columns.find(c => c.id !== srcCol.id && DONE_COL_RX.test(String(c.title || '')))
-            || (proj.columns.length > 1 ? proj.columns[proj.columns.length - 1] : null);
+        const doneCol = proj.columns.length > 1
+            ? proj.columns.find(c => String(c.id) !== String(srcCol.id) && DONE_COL_RX.test(String(c.title || '')))
+            : null;
         const task = srcCol.tasks[idx];
         task.done = true;
         task.completedAt = new Date().toISOString();
@@ -1276,10 +1279,10 @@ export const Dashboard = {
         }
 
         const tiles = [
-            { icon: 'droplets', color: 'text-sky-500', label: this.t('dashboard_fit_water', 'Вода'), val: fit.waterMl !== null ? `${fit.waterMl} ml` : '—' },
-            { icon: 'flame', color: 'text-orange-500', label: this.t('dashboard_fit_kcal', 'Ккал'), val: fit.calories !== null ? String(fit.calories) : '—' },
-            { icon: 'moon', color: 'text-indigo-500', label: this.t('dashboard_fit_sleep', 'Сон'), val: fit.sleepHours !== null ? `${fit.sleepHours} h` : '—' },
-            { icon: 'footprints', color: 'text-emerald-500', label: this.t('dashboard_fit_steps', 'Шаги'), val: fit.steps !== null ? Number(fit.steps).toLocaleString(this.locale()) : '—' }
+            { icon: 'droplets', color: 'text-sky-500', label: this.t('dashboard_fit_water', 'Вода'), val: fit.waterMl !== null ? `${fit.waterMl} ml` : '-' },
+            { icon: 'flame', color: 'text-orange-500', label: this.t('dashboard_fit_kcal', 'Ккал'), val: fit.calories !== null ? String(fit.calories) : '-' },
+            { icon: 'moon', color: 'text-indigo-500', label: this.t('dashboard_fit_sleep', 'Сон'), val: fit.sleepHours !== null ? `${fit.sleepHours} h` : '-' },
+            { icon: 'footprints', color: 'text-emerald-500', label: this.t('dashboard_fit_steps', 'Шаги'), val: fit.steps !== null ? Number(fit.steps).toLocaleString(this.locale()) : '-' }
         ];
         if (!fit.fitPrivate && fit.weight !== null && !macRail) {
             tiles.push({ icon: 'scale', color: 'text-violet-500', label: this.t('dashboard_fit_weight', 'Вес'), val: `${fit.weight} kg` });
@@ -1434,19 +1437,25 @@ export const Dashboard = {
                     <p class="dash-greet-date truncate">${this.esc(greet.dateLabel)}</p>
                 </div>
             </div>
-            ${canCloseToChat ? `
             <div class="dash-header-actions">
+                <button type="button" class="dash-chip dash-briefing-btn" data-dash-action="run-briefing" title="${this.esc(this.t('dashboard_briefing_btn', 'Брифинг от Ару'))}">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-aru-500"></i>
+                    <span>${this.esc(this.t('dashboard_briefing_btn', 'Брифинг от Ару'))}</span>
+                </button>
+                ${canCloseToChat ? `
                 <button type="button" class="dash-icon-btn" data-dash-action="close-dashboard" title="${this.esc(this.t('dashboard_back_to_chat', 'Вернуться к чату'))}">
                     <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>` : ''}
+                </button>` : ''}
+            </div>
         </header>`;
+        const briefingHTML = this._renderBriefingCardHTML();
 
         const anyWidgetEnabled = w.weather || w.calendar || w.tasks || w.news || w.fit;
         if (!anyWidgetEnabled) {
             root.innerHTML = `
             <div class="dash-shell">
                 ${headerHTML}
+                ${briefingHTML}
                 <div class="dash-card dash-all-off">
                     <i data-lucide="layout-dashboard" class="w-8 h-8 text-aru-500 opacity-80"></i>
                     <p class="text-sm font-medium">${this.esc(this.t('dashboard_all_widgets_off', 'Все виджеты скрыты. Включите нужные в настройках дашборда.'))}</p>
@@ -1483,6 +1492,7 @@ export const Dashboard = {
             root.innerHTML = `
             <div class="dash-shell is-mobile">
                 ${headerHTML}
+                ${briefingHTML}
                 ${w.weather ? this._renderWeatherCardHTML({ compact: true }) : ''}
                 ${segs.length > 1 ? `
                 <div class="dash-mobile-tabs" role="tablist">
@@ -1525,6 +1535,7 @@ export const Dashboard = {
         root.innerHTML = `
         <div class="dash-shell">
             ${headerHTML}
+            ${briefingHTML}
             <div class="dash-bento">${slots.join('')}</div>
         </div>`;
         window.lucide?.createIcons?.();
@@ -1638,6 +1649,25 @@ export const Dashboard = {
                 case 'refresh-news':
                     this.loadNews(true);
                     break;
+                case 'run-briefing':
+                    this.runBriefing({ force: false });
+                    break;
+                case 'refresh-briefing':
+                    this.runBriefing({ force: true });
+                    break;
+                case 'hide-briefing':
+                    if (this._briefing) {
+                        this._briefing.hidden = true;
+                        this._saveBriefingCache();
+                        this.renderStandardView();
+                    }
+                    break;
+                case 'discuss-briefing':
+                    this.discussBriefing();
+                    break;
+                case 'open-ai-settings':
+                    hostApp?.openSettings?.('general');
+                    break;
                 case 'cal-prev': {
                     const d = new Date(this._calYear, this._calMonth - 1, 1);
                     this._calYear = d.getFullYear();
@@ -1709,5 +1739,241 @@ export const Dashboard = {
                 if (this._desktopHost && window.DesktopMode?.active) this.renderDesktopRail();
             }
         });
+    },
+
+    // ---------- Morning / Day / Evening Briefing ----------
+
+    _briefing: null,
+
+    _briefingPeriod() {
+        const h = new Date().getHours();
+        if (h < 12) return 'morning';
+        if (h < 18) return 'day';
+        return 'evening';
+    },
+
+    _briefingStorageKey() {
+        const dbKey = DB.dbPath || state.currentDbName || 'default';
+        return `aru_dash_briefing_v1_${dbKey}`;
+    },
+
+    _loadBriefingCache() {
+        const todayKey = isoDateKey(new Date());
+        const period = this._briefingPeriod();
+        const lang = state.lang || 'ru';
+        if (this._briefing && this._briefing.dateKey === todayKey && this._briefing.period === period && this._briefing.lang === lang) {
+            return this._briefing;
+        }
+        try {
+            const raw = localStorage.getItem(this._briefingStorageKey());
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.dateKey === todayKey && parsed.period === period && parsed.lang === lang) {
+                    this._briefing = parsed;
+                    return this._briefing;
+                }
+            }
+        } catch (_) {}
+        this._briefing = { status: 'idle', text: '', period, dateKey: todayKey, lang, hidden: false, error: '', snapshot: '' };
+        return this._briefing;
+    },
+
+    _saveBriefingCache() {
+        if (!this._briefing) return;
+        try {
+            localStorage.setItem(this._briefingStorageKey(), JSON.stringify(this._briefing));
+        } catch (_) {}
+    },
+
+    _hasConfiguredAI() {
+        const s = state.userSettings || {};
+        const t = s.llm_type || 'gemini';
+        if (t === 'gemini') return !!String(s.gemini_key || '').trim();
+        if (t === 'openrouter') return !!String(s.openrouter_key || '').trim();
+        return !!String(s.custom_url || '').trim();
+    },
+
+    _buildBriefingSnapshot() {
+        const cfg = this.getConfig();
+        const w = cfg.widgets || {};
+        const lines = [];
+        const name = (state.userSettings?.user_name || '').trim();
+        if (name) lines.push(`User name: ${name}`);
+        lines.push(`Date & period: ${isoDateKey(new Date())} (${this._briefingPeriod()})`);
+
+        if (w.weather && this._weatherState?.data?.current) {
+            const wd = this._weatherState.data;
+            const cur = wd.current;
+            const todayDaily = (Array.isArray(wd.daily) && wd.daily[0]) ? wd.daily[0] : { min: cur.temp, max: cur.temp };
+            const desc = this.weatherVisual(cur.code, cur.isDay);
+            const windStr = cur.wind != null ? `${cur.wind}${cur.windUnit ? ' ' + cur.windUnit : ''}` : '';
+            const tempStr = Number.isFinite(Number(cur.temp)) ? `${Math.round(cur.temp)}C` : '';
+            const feelsStr = Number.isFinite(Number(cur.feelsLike)) ? ` (feels ${Math.round(cur.feelsLike)}C)` : '';
+            const rangeStr = (Number.isFinite(Number(todayDaily.max)) && Number.isFinite(Number(todayDaily.min)))
+                ? `, max/min ${Math.round(todayDaily.max)}/${Math.round(todayDaily.min)}C` : '';
+            lines.push(`Weather (${wd.name || cfg.weatherCity || ''}): ${tempStr}${feelsStr}, ${this.t(desc.labelKey, desc.fallback)}${windStr ? `, wind ${windStr}` : ''}${rangeStr}`);
+        }
+
+        if (w.tasks) {
+            const tasksSum = this.collectTasksSummary();
+            if (tasksSum.totalActive > 0) {
+                const top = tasksSum.items.slice(0, 5).map(it => `- ${it.title}${it.deadline ? ` (${it.deadline})` : ''}${it.isOverdue ? ' [OVERDUE]' : ''}`);
+                lines.push(`Tasks: active ${tasksSum.totalActive}, overdue ${tasksSum.overdueCount}, due today ${tasksSum.todayCount}, upcoming ${tasksSum.upcomingCount}\n${top.join('\n')}`);
+            } else {
+                lines.push('Tasks: no active tasks');
+            }
+        }
+
+        if (w.fit) {
+            const fit = this.collectFitSummary();
+            if (fit.allowed && fit.hasData) {
+                const parts = [];
+                if (fit.sleepHours !== null) parts.push(`sleep ${fit.sleepHours}h`);
+                if (fit.waterMl !== null) parts.push(`water ${fit.waterMl}ml`);
+                if (fit.calories !== null) parts.push(`calories ${fit.calories}`);
+                if (fit.steps !== null) parts.push(`steps ${fit.steps}`);
+                if (fit.workout) parts.push(`workout: ${fit.workout.title || 'session'} (${fit.workout.status})`);
+                else if (fit.planToday) parts.push(`planned workout: ${fit.planToday.title || fit.planToday.focus}`);
+                if (fit.medsTotal > 0) parts.push(`meds: ${fit.medsTaken}/${fit.medsTotal}`);
+                if (parts.length) lines.push(`Fit & Care today: ${parts.join(', ')}`);
+            }
+        }
+
+        const newsItems = this._newsState?.data?.items;
+        if (w.news && Array.isArray(newsItems) && newsItems.length > 0) {
+            const topNews = newsItems.slice(0, 3).map(n => `- ${n.title}`);
+            lines.push(`Top RSS headlines:\n${topNews.join('\n')}`);
+        }
+
+        const life = Heuristics.getLifeContextPrompt ? Heuristics.getLifeContextPrompt({ consumeAbsence: false }) : '';
+        if (life) lines.push(life);
+        return lines.join('\n\n');
+    },
+
+    _renderBriefingCardHTML() {
+        const b = this._loadBriefingCache();
+        if (b.hidden || b.status === 'idle') return '';
+
+        const periodTitleKey = b.period === 'morning'
+            ? 'dashboard_briefing_title_morning'
+            : (b.period === 'day' ? 'dashboard_briefing_title_day' : 'dashboard_briefing_title_evening');
+        const periodFallback = b.period === 'morning'
+            ? 'Утренний брифинг от Ару'
+            : (b.period === 'day' ? 'Дневной брифинг от Ару' : 'Вечерний брифинг от Ару');
+        const title = this.t(periodTitleKey, periodFallback);
+
+        let body = '';
+        if (b.status === 'loading') {
+            body = `
+            <div class="dash-briefing-loading">
+                <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-aru-500"></i>
+                <span>${this.esc(this.t('dashboard_briefing_loading', 'Ару собирает сводку дня…'))}</span>
+            </div>`;
+        } else if (b.status === 'no_key') {
+            body = `
+            <div class="dash-briefing-nokey">
+                <span>${this.esc(this.t('dashboard_briefing_no_key', 'Подключите модель ИИ в Настройках, чтобы Ару могла составлять живой брифинг по вашим данным.'))}</span>
+                <button type="button" class="dash-chip is-primary" data-dash-action="open-ai-settings">${this.esc(this.t('quick_start_open_settings', 'Открыть настройки'))}</button>
+            </div>`;
+        } else if (b.status === 'error') {
+            body = `<p class="text-xs text-rose-500">${this.esc(b.error || this.t('dashboard_briefing_err', 'Не удалось сформировать брифинг.'))}</p>`;
+        } else if (b.text) {
+            const rendered = UI.parseMarkdownWithMath ? UI.parseMarkdownWithMath(b.text) : `<p>${this.esc(b.text)}</p>`;
+            body = `<div class="dash-briefing-body prose prose-sm dark:prose-invert max-w-none">${rendered}</div>`;
+        }
+
+        return `
+        <section class="dash-card dash-briefing-card">
+            <div class="dash-card-head">
+                <div class="dash-card-title">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-aru-500 shrink-0"></i>
+                    <span>${this.esc(title)}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    ${b.status === 'ready' && b.text ? `
+                    <button type="button" class="dash-mini-pill" data-dash-action="discuss-briefing">
+                        <span>${this.esc(this.t('dashboard_briefing_discuss', 'Обсудить в чате'))}</span>
+                        <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                    </button>` : ''}
+                    <button type="button" class="dash-icon-btn" data-dash-action="refresh-briefing" title="${this.esc(this.t('dashboard_refresh', 'Обновить'))}">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 ${b.status === 'loading' ? 'animate-spin' : ''}"></i>
+                    </button>
+                    <button type="button" class="dash-icon-btn" data-dash-action="hide-briefing" title="${this.esc(this.t('dashboard_briefing_hide', 'Скрыть'))}">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+            ${body}
+        </section>`;
+    },
+
+    async runBriefing({ force = false } = {}) {
+        const b = this._loadBriefingCache();
+        b.hidden = false;
+        if (!force && b.status === 'ready' && b.text) {
+            this.renderStandardView();
+            return;
+        }
+        if (!this._hasConfiguredAI() || !(this.app?.llm || window.app?.llm)) {
+            b.status = 'no_key';
+            this.renderStandardView();
+            return;
+        }
+
+        b.status = 'loading';
+        b.error = '';
+        this.renderStandardView();
+
+        const llm = this.app?.llm || window.app?.llm;
+        try {
+            const snapshot = this._buildBriefingSnapshot();
+            const langNames = { ru: 'Russian', kk: 'Kazakh', en: 'English' };
+            const outLang = langNames[state.lang] || 'Russian';
+            const mode = state.userSettings?.user_mode || 'adult';
+            const modeSafetyRule = mode === 'child'
+                ? ' CHILD SAFETY (MANDATORY): forbid war details, violence, weapons, drugs, alcohol, tobacco, sex/pornography, or fraud; keep tone warm, simple, and encouraging.'
+                : (mode === 'teen' ? ' TEEN SAFETY: avoid dangerous, illegal, or explicit adult topics.' : '');
+            const sysInstr = `You are Aru (Ару), a warm female AI fox-girl companion (in Russian/gendered languages speak strictly in feminine gender: "я собрала", "я рада"). Write a concise, warm, practical daily briefing (under 140 words) in ${outLang}. Active age mode: ${mode}.${modeSafetyRule} Never invent weather, tasks, or news not present in the snapshot. Use short clean bullet points if helpful. Do NOT output [[...]] tags.`;
+            const prompt = `Create my ${b.period} briefing based on this local dashboard snapshot:\n\n${snapshot}`;
+
+            const raw = await llm.sendMessage([], prompt, {
+                systemInstruction: sysInstr,
+                ageMode: mode,
+                temperature: 0.75,
+                maxOutputTokens: 650
+            });
+            let clean = String(raw || '').replace(/\[\[[\s\S]*?\]\]/g, '').trim();
+            if (!clean) throw new Error('Empty response');
+            if (mode === 'child' && Safety.checkOutput(clean)) {
+                clean = Safety.getRefusal('output');
+            }
+
+            b.status = 'ready';
+            b.text = clean;
+            b.snapshot = snapshot;
+            b.generatedAt = Date.now();
+            this._saveBriefingCache();
+        } catch (e) {
+            b.status = 'error';
+            b.error = e?.message || 'Error';
+        } finally {
+            this.renderStandardView();
+        }
+    },
+
+    discussBriefing() {
+        const b = this._loadBriefingCache();
+        if (!b || !b.text) return;
+        this.close({ silent: true });
+        const hostApp = this.app || window.app;
+        hostApp?.newChat?.();
+        setTimeout(() => {
+            const inp = document.getElementById('prompt-input');
+            if (inp) {
+                inp.value = `${this.t('dashboard_briefing_discuss_prefix', 'Давай обсудим брифинг: ')}\n\n${b.text}`;
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+                inp.focus();
+            }
+        }, 60);
     }
 };

@@ -16,13 +16,25 @@ Object.assign(window.FitCarePlugin, {
     ],
 
     renderDashboard() {
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (!container) return;
         const stats = this.getDashboardStats();
         this._dashStats = stats;
         const ranges = [30, 90, 365].map((days) => `
             <button type="button" data-fit-action="dash-range" data-range="${days}" class="${this.state.dashRange === days ? 'is-active' : ''}">${this.esc(this.t(`range_${days}`))}</button>
         `).join('');
+        const hasNutrition = stats.avgCalories !== null || stats.avgProtein !== null || stats.avgCarbs !== null || stats.avgFat !== null;
+        const hasLoad = stats.doneWorkouts.length > 0 || (stats.load && stats.load.readiness);
+        const hasStrength = (stats.strengthProgress || []).length > 0;
+        const hasBody = !!stats.latestBody;
+
+        const readinessBadge = (stats.load && stats.load.readiness)
+            ? `<span class="fit-badge ${stats.load.readiness.level === 'high' ? 'fit-badge-green' : stats.load.readiness.level === 'moderate' ? 'fit-badge-amber' : 'fit-badge-danger'}">${this.esc(this.t(`readiness_${stats.load.readiness.level}`, { n: stats.load.readiness.score }))}</span>`
+            : '';
+        const acwrBadge = (stats.load && stats.load.acwr !== null)
+            ? `<span class="fit-badge ${stats.load.zone === 'optimal' ? 'fit-badge-green' : (stats.load.zone === 'overload' ? 'fit-badge-danger' : 'fit-badge-amber')}">${this.esc(this.t(`acwr_${stats.load.zone}`, { v: this.fmt(stats.load.acwr, 2) }))}</span>`
+            : '';
+
         container.innerHTML = `
             <div class="fit-page">
                 <div class="fit-page-head is-compact">
@@ -43,17 +55,7 @@ Object.assign(window.FitCarePlugin, {
                         </div>
                         ${this.renderWeightChart(stats)}
                     </section>
-                    <section class="fit-card">
-                        <div class="fit-card-head">
-                            <div>
-                                <h3>${this.esc(this.t('macro_balance'))}</h3>
-                                <p>${this.esc(this.t('avg_per_logged_day'))}</p>
-                            </div>
-                            <i data-lucide="utensils" style="width:16px;height:16px;color:var(--fit-amber)"></i>
-                        </div>
-                        ${this.renderDashboardNutrition(stats)}
-                    </section>
-                    <section class="fit-card">
+                    <section class="fit-card ${hasNutrition ? '' : 'fit-span-2'}">
                         <div class="fit-card-head">
                             <div>
                                 <h3>${this.esc(this.t('insights'))}</h3>
@@ -65,40 +67,57 @@ Object.assign(window.FitCarePlugin, {
                             <i data-lucide="sparkles"></i>${this.esc(this.t('ask_aru_dash'))}
                         </button>
                     </section>
-                    <section class="fit-card">
-                        <div class="fit-card-head">
-                            <div>
-                                <h3>${this.esc(this.t('workout_volume'))}</h3>
-                                <p>${this.esc(this.t('workouts_done', { n: stats.doneWorkouts.length }))}</p>
+                    ${hasNutrition ? `
+                        <section class="fit-card">
+                            <div class="fit-card-head">
+                                <div>
+                                    <h3>${this.esc(this.t('macro_balance'))}</h3>
+                                    <p>${this.esc(this.t('avg_per_logged_day'))}</p>
+                                </div>
+                                <i data-lucide="utensils" style="width:16px;height:16px;color:var(--fit-amber)"></i>
                             </div>
-                            ${stats.load && stats.load.acwr !== null
-                                ? `<span class="fit-badge ${stats.load.zone === 'optimal' ? 'fit-badge-green' : (stats.load.zone === 'overload' ? 'fit-badge-danger' : 'fit-badge-amber')}">${this.esc(this.t(`acwr_${stats.load.zone}`, { v: this.fmt(stats.load.acwr, 2) }))}</span>`
-                                : `<i data-lucide="bar-chart-3" style="width:16px;height:16px;color:var(--fit-violet)"></i>`}
-                        </div>
-                        ${this.renderTrainingLoad(stats)}
-                    </section>
-                    <section class="fit-card">
-                        <div class="fit-card-head">
-                            <div>
-                                <h3>${this.esc(this.t('strength_progress'))}</h3>
-                                <p>${this.esc(this.t('e1rm_label'))}</p>
+                            ${this.renderDashboardNutrition(stats)}
+                        </section>
+                    ` : ''}
+                    ${hasLoad ? `
+                        <section class="fit-card">
+                            <div class="fit-card-head">
+                                <div>
+                                    <h3>${this.esc(this.t('workout_volume'))}</h3>
+                                    <p>${this.esc(this.t('workouts_done', { n: stats.doneWorkouts.length }))}</p>
+                                </div>
+                                <div class="fit-row" style="gap:4px">
+                                    ${readinessBadge}
+                                    ${acwrBadge || (!readinessBadge ? `<i data-lucide="bar-chart-3" style="width:16px;height:16px;color:var(--fit-violet)"></i>` : '')}
+                                </div>
                             </div>
-                            <i data-lucide="trending-up" style="width:16px;height:16px;color:var(--fit-emerald)"></i>
-                        </div>
-                        ${this.renderStrengthProgress(stats)}
-                    </section>
-                    <section class="fit-card">
-                        <div class="fit-card-head">
-                            <div>
-                                <h3>${this.esc(this.t('body_comp'))}</h3>
-                                <p>${stats.latestBody ? this.esc(this.formatShortDate(stats.latestBodyDate)) : this.esc(this.t('latest'))}</p>
+                            ${this.renderTrainingLoad(stats)}
+                        </section>
+                    ` : ''}
+                    ${hasStrength ? `
+                        <section class="fit-card">
+                            <div class="fit-card-head">
+                                <div>
+                                    <h3>${this.esc(this.t('strength_progress'))}</h3>
+                                    <p>${this.esc(this.t('e1rm_label'))}</p>
+                                </div>
+                                <i data-lucide="trending-up" style="width:16px;height:16px;color:var(--fit-emerald)"></i>
                             </div>
-                            ${stats.load && stats.load.readiness
-                                ? `<span class="fit-badge ${stats.load.readiness.level === 'high' ? 'fit-badge-green' : stats.load.readiness.level === 'moderate' ? 'fit-badge-amber' : 'fit-badge-danger'}">${this.esc(this.t(`readiness_${stats.load.readiness.level}`, { n: stats.load.readiness.score }))}</span>`
-                                : `<i data-lucide="activity" style="width:16px;height:16px;color:var(--fit-violet)"></i>`}
-                        </div>
-                        ${this.renderBodyComposition(stats)}
-                    </section>
+                            ${this.renderStrengthProgress(stats)}
+                        </section>
+                    ` : ''}
+                    ${hasBody ? `
+                        <section class="fit-card">
+                            <div class="fit-card-head">
+                                <div>
+                                    <h3>${this.esc(this.t('body_comp'))}</h3>
+                                    <p>${stats.latestBody ? this.esc(this.formatShortDate(stats.latestBodyDate)) : this.esc(this.t('latest'))}</p>
+                                </div>
+                                <i data-lucide="activity" style="width:16px;height:16px;color:var(--fit-violet)"></i>
+                            </div>
+                            ${this.renderBodyComposition(stats)}
+                        </section>
+                    ` : ''}
                     ${this.renderDashboardCycle(stats)}
                     <section class="fit-card fit-span-2">
                         <div class="fit-card-head">
@@ -110,7 +129,7 @@ Object.assign(window.FitCarePlugin, {
                         </div>
                         ${this.renderActivityHeatmap(stats)}
                     </section>
-                    <p class="fit-muted" style="grid-column:1/-1;margin:0;text-align:center;font-size:.66rem">${this.esc(this.t('disclaimer_short'))}</p>
+                    <p class="fit-muted" style="grid-column:1/-1;margin:0;text-align:center;font-size:.72rem">${this.esc(this.t('disclaimer_short'))}</p>
                 </div>
             </div>
         `;
@@ -302,7 +321,7 @@ Object.assign(window.FitCarePlugin, {
         const g = this.t('g');
         const t = stats.targets;
 
-        const weightValue = stats.lastWeight ? `${this.fmt(stats.lastWeight.value)} ${kg}` : '—';
+        const weightValue = stats.lastWeight ? `${this.fmt(stats.lastWeight.value)} ${kg}` : '-';
         const weightHint = stats.lastWeight && stats.firstWeight
             ? `${this.t('kpi_change')}: ${stats.weightDelta > 0 ? '+' : ''}${this.fmt(stats.weightDelta)} ${kg}`
             : this.t('not_logged');
@@ -325,32 +344,34 @@ Object.assign(window.FitCarePlugin, {
             : this.t('not_logged');
 
         const readiness = stats.load && stats.load.readiness;
-        const lastCard = readiness
+        const recoveryCard = readiness
             ? {
                 icon: 'heart-pulse',
                 label: 'readiness',
                 value: `${readiness.score}/100`,
-                hint: this.t(`readiness_${readiness.level}`, { n: readiness.score })
+                hint: stats.avgSleep !== null ? `${this.t('kpi_sleep')}: ${this.fmt(stats.avgSleep)} ${h}` : this.t(`readiness_${readiness.level}`, { n: readiness.score })
             }
             : {
-                icon: 'flame',
-                label: 'kpi_streak',
-                value: stats.streak,
-                hint: this.t('range_summary', { n: stats.rangeDays, logged: stats.loggedDays })
+                icon: 'moon',
+                label: 'kpi_sleep',
+                value: stats.avgSleep !== null ? `${this.fmt(stats.avgSleep)} ${h}` : '-',
+                hint: sleepHint
             };
+
+        const calSub = stats.avgProtein !== null
+            ? `${this.t('protein_short')} ${this.fmt(stats.avgProtein, 0)} ${g}${t && t.protein ? ` / ${t.protein}${g}` : ''}`
+            : calHint;
 
         const cards = [
             { icon: 'scale', label: 'kpi_weight', value: weightValue, hint: weightHint },
-            { icon: 'flame', label: 'kpi_calories', value: stats.avgCalories !== null ? `${this.fmt(stats.avgCalories, 0)} ${kcal}` : '—', hint: calHint },
-            { icon: 'beef', label: 'kpi_protein', value: stats.avgProtein !== null ? `${this.fmt(stats.avgProtein, 0)} ${g}` : '—', hint: protHint },
+            { icon: 'flame', label: 'kpi_calories', value: stats.avgCalories !== null ? `${this.fmt(stats.avgCalories, 0)} ${kcal}` : '-', hint: calSub },
             {
                 icon: 'target',
                 label: 'kpi_adherence',
                 value: stats.adherence !== null ? `${stats.adherence}%` : stats.doneWorkouts.length,
-                hint: stats.plannedSessions ? `${stats.doneSessions}/${stats.plannedSessions} ${this.t('sessions')}` : `${stats.doneWorkouts.length} ${this.t('sessions')}`
+                hint: stats.plannedSessions ? `${stats.doneSessions}/${stats.plannedSessions} ${this.t('sessions')} · ${stats.streak}d` : `${stats.doneWorkouts.length} ${this.t('sessions')} · ${stats.streak}d`
             },
-            { icon: 'moon', label: 'kpi_sleep', value: stats.avgSleep !== null ? `${this.fmt(stats.avgSleep)} ${h}` : '—', hint: sleepHint },
-            lastCard
+            recoveryCard
         ];
         return cards.map((card) => `
             <div class="fit-kpi">
@@ -373,7 +394,7 @@ Object.assign(window.FitCarePlugin, {
                 <div class="fit-dash-macro-row">
                     <span>${this.esc(label)}</span>
                     <div class="fit-compo-track"><div class="fit-compo-fill ${cls}" style="width:${pct}%"></div></div>
-                    <b>${val !== null ? this.esc(this.fmt(val, 0)) : '—'}<small class="fit-muted">${this.esc(tgtText)}</small></b>
+                    <b>${val !== null ? this.esc(this.fmt(val, 0)) : '-'}<small class="fit-muted">${this.esc(tgtText)}</small></b>
                 </div>
             `;
         };
@@ -602,7 +623,7 @@ Object.assign(window.FitCarePlugin, {
                 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 9}" text-anchor="middle" style="font-size:8px">${this.esc(this.formatShortDate(bucket.from))}</text>`
                 : '';
             if (!height) return label;
-            const tooltip = `${this.formatShortDate(bucket.from)}–${this.formatShortDate(bucket.to)}: ${this.fmt(value)} ${unit} · ${bucket.count} ${this.t('sessions')}`;
+            const tooltip = `${this.formatShortDate(bucket.from)}-${this.formatShortDate(bucket.to)}: ${this.fmt(value)} ${unit} · ${bucket.count} ${this.t('sessions')}`;
             return `<rect class="bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${height.toFixed(1)}"><title>${this.esc(tooltip)}</title></rect>${label}`;
         });
 

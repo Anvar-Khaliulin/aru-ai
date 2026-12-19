@@ -1,32 +1,30 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — calendar, de-duplicated day panel and modern Aru day chat.
+Aru Fit & Care - calendar, de-duplicated day panel and modern Aru day chat.
 ---chat.aru-lab.space---PWA---
 */
 window.FitCarePlugin = window.FitCarePlugin || {};
 
 Object.assign(window.FitCarePlugin, {
     renderCalendarView() {
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (!container) return;
         const summary = this.calendarSummary();
         const wideChat = this.state.dayTab === 'aru' && this.state.chatWide;
         container.innerHTML = `
             <div class="fit-page">
-                <div class="fit-page-head is-compact">
-                    <h2>${this.esc(this.t('nav_calendar'))}</h2>
-                    <div class="fit-row">${summary}</div>
-                </div>
                 <div class="fit-cal-toolbar">
-                    <button type="button" class="fit-btn-icon" data-fit-action="cal-prev" aria-label="${this.esc(this.t('cal_prev'))}">
-                        <i data-lucide="chevron-left"></i>
-                    </button>
-                    <h3 class="fit-cal-title">${this.esc(this.calendarTitle())}</h3>
-                    <button type="button" class="fit-btn-icon" data-fit-action="cal-next" aria-label="${this.esc(this.t('cal_next'))}">
-                        <i data-lucide="chevron-right"></i>
-                    </button>
-                    <button type="button" class="fit-btn fit-btn-ghost fit-btn-xs" data-fit-action="cal-today">${this.esc(this.t('today'))}</button>
-                    <div class="fit-spacer"></div>
+                    <div class="fit-cal-nav-group">
+                        <button type="button" class="fit-btn-icon" data-fit-action="cal-prev" aria-label="${this.esc(this.t('cal_prev'))}">
+                            <i data-lucide="chevron-left"></i>
+                        </button>
+                        <h2 class="fit-cal-title">${this.esc(this.calendarTitle())}</h2>
+                        <button type="button" class="fit-btn-icon" data-fit-action="cal-next" aria-label="${this.esc(this.t('cal_next'))}">
+                            <i data-lucide="chevron-right"></i>
+                        </button>
+                        <button type="button" class="fit-btn fit-btn-ghost fit-btn-xs" data-fit-action="cal-today">${this.esc(this.t('today'))}</button>
+                    </div>
+                    <div class="fit-cal-summary-row">${summary}</div>
                     <div class="fit-range-switch" role="group">
                         <button type="button" data-fit-action="cal-mode" data-mode="month" class="${this.state.calendarMode === 'month' ? 'is-active' : ''}">${this.esc(this.t('cal_month_view'))}</button>
                         <button type="button" data-fit-action="cal-mode" data-mode="week" class="${this.state.calendarMode === 'week' ? 'is-active' : ''}">${this.esc(this.t('cal_week_view'))}</button>
@@ -51,7 +49,7 @@ Object.assign(window.FitCarePlugin, {
         if (this.state.calendarMode === 'week') {
             const start = this.dateKey(this.startOfWeek(this.state.cursor));
             const end = this.addDays(start, 6);
-            return `${this.formatShortDate(start)} – ${this.formatShortDate(end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+            return `${this.formatShortDate(start)} - ${this.formatShortDate(end, { day: 'numeric', month: 'short', year: 'numeric' })}`;
         }
         return this.state.cursor.toLocaleDateString(this.state.lang, { month: 'long', year: 'numeric' });
     },
@@ -98,7 +96,7 @@ Object.assign(window.FitCarePlugin, {
     renderCycleNotice() {
         const cycle = this.getCycleInfo(this.todayKey());
         if (!cycle.tracking || !cycle.hasData) return '';
-        if (cycle.confidence === 'recorded' || cycle.confidence === 'too_far') return '';
+        if (cycle.confidence === 'recorded' || cycle.confidence === 'too_far' || cycle.confidence === 'estimated') return '';
 
         if (cycle.paused || cycle.confidence === 'paused') {
             const days = cycle.daysSinceLastStartToday ?? cycle.daysSinceLastStart;
@@ -138,15 +136,13 @@ Object.assign(window.FitCarePlugin, {
 
     renderCalendarLegend() {
         const items = [
-            ['scale', 'cal_mark_weight', 'weight'],
             ['dumbbell', 'cal_mark_workout', 'workout-done'],
             ['utensils', 'cal_mark_meal', 'meal'],
             ['pill', 'cal_mark_med', 'med']
         ];
         if (this.cycleEnabled()) items.push(['droplet', 'cal_mark_cycle', 'cycle']);
-        if (this.state.showPrivate && this.intimacyEnabled()) items.push(['lock', 'cal_mark_intimacy', 'intimacy']);
         return `
-            <div class="fit-chart-legend" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--fit-border)">
+            <div class="fit-chart-legend fit-cal-legend">
                 ${items.map(([icon, label, cls]) => `<span class="fit-legend-item"><span class="fit-mark ${cls}"><i data-lucide="${icon}"></i></span>${this.esc(this.t(label))}</span>`).join('')}
             </div>
         `;
@@ -188,12 +184,11 @@ Object.assign(window.FitCarePlugin, {
         const sessionTitle = plan && !plan.isRest ? (plan.day.title || plan.day.focus || this.t('day_plan')) : '';
         const label = sessionTitle || (workout ? workout.title : '');
         const marks = [];
-        if (log.weight !== null && log.weight !== undefined) {
-            marks.push(`<span class="fit-mark weight" title="${this.esc(this.t('cal_mark_weight'))}"><i data-lucide="scale"></i></span>`);
-        }
         if (workout) {
             const cls = workout.status === 'done' ? 'workout-done' : workout.status === 'skipped' ? 'workout-skipped' : '';
             marks.push(`<span class="fit-mark ${cls}" title="${this.esc(workout.title)}"><i data-lucide="dumbbell"></i></span>`);
+        } else if (log.weight !== null && log.weight !== undefined) {
+            marks.push(`<span class="fit-mark weight" title="${this.esc(this.t('cal_mark_weight'))}"><i data-lucide="scale"></i></span>`);
         }
         if (meals.length) {
             marks.push(`<span class="fit-mark meal" title="${this.esc(this.t('cal_mark_meal'))}"><i data-lucide="utensils"></i></span>`);
@@ -201,11 +196,9 @@ Object.assign(window.FitCarePlugin, {
         const medCount = health.filter((entry) => entry.type === 'medication' && entry.status === 'taken').length;
         if (medCount) {
             marks.push(`<span class="fit-mark med" title="${this.esc(this.t('cal_mark_med'))}"><i data-lucide="pill"></i></span>`);
-        }
-        if (cycleLog && cycleLog.flow) {
+        } else if (cycleLog && cycleLog.flow) {
             marks.push(`<span class="fit-mark cycle" title="${this.esc(this.t('cal_mark_cycle'))}"><i data-lucide="droplet"></i></span>`);
-        }
-        if (log.note) {
+        } else if (log.note) {
             marks.push(`<span class="fit-mark note" title="${this.esc(this.t('day_note'))}"><i data-lucide="notebook-pen"></i></span>`);
         }
 
@@ -243,7 +236,7 @@ Object.assign(window.FitCarePlugin, {
         } else if (cycle.confidence === 'late') {
             titleBits.push(cycle.day != null ? this.t('cycle_late', { day: cycle.day, late: cycle.lateDays }) : this.t('cycle_phase_late'));
         }
-        if (intimacyEntries.length) titleBits.push(`${this.t('intimacy_title')}: ${intimacyEntries.map((entry) => entry.log_time || '—').join(', ')}`);
+        if (intimacyEntries.length) titleBits.push(`${this.t('intimacy_title')}: ${intimacyEntries.map((entry) => entry.log_time || '-').join(', ')}`);
         if (log.note) titleBits.push(this.t('day_note'));
         return `
             <button type="button" class="${classes}" data-fit-action="select-date" data-date="${key}" title="${this.esc(titleBits.join(' · '))}" aria-label="${this.esc(titleBits.join(', '))}">
@@ -251,9 +244,8 @@ Object.assign(window.FitCarePlugin, {
                     <span class="fit-day-num">${this.dateFromKey(key).getDate()}</span>
                     <span class="fit-row" style="gap:3px">${phaseDot}${lockBadge}</span>
                 </span>
-                ${label ? `<span class="fit-day-label">${this.esc(label)}</span>` : ''}
-                ${log.weight !== null && log.weight !== undefined ? `<span class="fit-day-weight">${this.esc(this.fmt(log.weight))} ${this.esc(this.t('kg'))}</span>` : ''}
-                <span class="fit-day-marks">${marks.slice(0, 5).join('')}</span>
+                ${label ? `<span class="fit-day-label">${this.esc(label)}</span>` : (log.weight !== null && log.weight !== undefined ? `<span class="fit-day-weight">${this.esc(this.fmt(log.weight))} ${this.esc(this.t('kg'))}</span>` : '')}
+                ${marks.length ? `<span class="fit-day-marks">${marks.slice(0, 3).join('')}</span>` : ''}
             </button>
         `;
     },
@@ -319,9 +311,10 @@ Object.assign(window.FitCarePlugin, {
     },
 
     updateDayPanel() {
-        const layout = document.querySelector('#fit-view .fit-cal-layout');
+        const view = this.el('fit-view');
+        const layout = view ? view.querySelector('.fit-cal-layout') : null;
         if (layout) layout.classList.toggle('is-chat-wide', this.state.dayTab === 'aru' && !!this.state.chatWide);
-        const panel = document.getElementById('fit-day-panel');
+        const panel = this.el('fit-day-panel');
         if (!panel) return;
         panel.innerHTML = this.renderDayPanelContent();
         if (window.lucide) window.lucide.createIcons();
@@ -354,6 +347,14 @@ Object.assign(window.FitCarePlugin, {
                 </button>
             </div>
         `;
+        const isChat = this.state.dayTab === 'aru';
+        const hasChatMsgs = isChat && this.getChatMessages(date).length > 0;
+        const headActions = isChat ? `
+            <button type="button" class="fit-btn-icon" data-fit-action="chat-toggle-wide" title="${this.esc(this.t(this.state.chatWide ? 'chat_collapse' : 'chat_expand'))}" aria-label="${this.esc(this.t(this.state.chatWide ? 'chat_collapse' : 'chat_expand'))}">
+                <i data-lucide="${this.state.chatWide ? 'minimize-2' : 'maximize-2'}"></i>
+            </button>
+            ${hasChatMsgs ? `<button type="button" class="fit-btn-icon" data-fit-action="chat-clear" data-date="${date}" title="${this.esc(this.t('chat_clear'))}" aria-label="${this.esc(this.t('chat_clear'))}"><i data-lucide="trash-2"></i></button>` : ''}
+        ` : '';
         return `
             <header class="fit-day-head">
                 <div class="fit-day-head-top">
@@ -362,6 +363,7 @@ Object.assign(window.FitCarePlugin, {
                         ${phaseBadge ? `<p>${phaseBadge}</p>` : ''}
                     </div>
                     <div class="fit-row" style="gap:2px;flex-wrap:nowrap">
+                        ${headActions}
                         <button type="button" class="fit-btn-icon" data-fit-action="day-prev" data-date="${date}" aria-label="${this.esc(this.t('cal_prev'))}"><i data-lucide="chevron-left"></i></button>
                         <button type="button" class="fit-btn-icon" data-fit-action="day-next" data-date="${date}" aria-label="${this.esc(this.t('cal_next'))}"><i data-lucide="chevron-right"></i></button>
                     </div>
@@ -369,7 +371,7 @@ Object.assign(window.FitCarePlugin, {
                 ${tabs}
             </header>
             <div class="fit-day-body">
-                ${this.state.dayTab === 'aru' ? this.renderDayChat(date) : this.renderDayContent(date)}
+                ${isChat ? this.renderDayChat(date) : this.renderDayContent(date)}
             </div>
         `;
     },
@@ -377,21 +379,64 @@ Object.assign(window.FitCarePlugin, {
     renderDayContent(date) {
         const log = this.getDaily(date) || {};
         const alerts = this.getDayAlerts(date);
+        const nutSection = this.renderNutritionSection(date, log);
+        const trainSection = this.renderTrainingSection(date);
+        const metricsSection = this.renderMetricsSection(date, log);
+        const careSection = this.renderCareSection(date);
+        const hasAnyContent = Boolean(alerts.length || nutSection || trainSection || metricsSection || careSection);
+
+        const quickActions = [
+            { action: 'add-meal', icon: 'utensils', label: this.t('add_meal') },
+            { action: 'add-workout', icon: 'dumbbell', label: this.t('add_workout') },
+            { action: 'add-metrics', icon: 'scale', label: this.t('add_metrics') },
+            { action: 'quick-water', icon: 'droplets', label: this.t('water_add_250'), extra: 'data-ml="250"' },
+            { action: 'add-med', icon: 'pill', label: this.t('add_med') },
+            { action: 'add-health', icon: 'heart-pulse', label: this.t('add_health') }
+        ];
+        if (this.cycleEnabled()) {
+            quickActions.push({ action: 'add-cycle', icon: 'droplet', label: this.t('cycle') });
+        }
+        if (this.intimacyEnabled() && this.state.showPrivate) {
+            quickActions.push({ action: 'add-intimacy', icon: 'lock', label: this.t('intimacy_title') });
+        }
+
+        const quickbar = `
+            <div class="fit-day-quickbar">
+                ${quickActions.map((q) => `
+                    <button type="button" class="fit-day-quick-btn" data-fit-action="${q.action}" data-date="${date}" ${q.extra || ''}>
+                        <i data-lucide="${q.icon}"></i><span>${this.esc(q.label)}</span>
+                    </button>
+                `).join('')}
+            </div>
+        `;
+
+        const emptyCard = !hasAnyContent ? `
+            <div class="fit-day-empty-card">
+                <i data-lucide="sun"></i>
+                <strong>${this.esc(this.t('day_empty_title'))}</strong>
+                <span>${this.esc(this.t('day_empty_hint'))}</span>
+            </div>
+        ` : '';
+
         return `
+            ${quickbar}
             ${alerts.length ? `
                 <section class="fit-day-section">
                     <div class="fit-day-section-head"><h4><i data-lucide="shield-check"></i>${this.esc(this.t('day_alerts'))}</h4></div>
                     ${alerts.map((alert) => `<div class="fit-alert fit-alert-${alert.type}"><i data-lucide="${alert.icon}"></i><span>${this.esc(alert.text)}</span></div>`).join('')}
                 </section>
             ` : ''}
-            ${this.renderNutritionSection(date, log)}
-            ${this.renderTrainingSection(date)}
-            ${this.renderMetricsSection(date, log)}
-            ${this.renderCareSection(date)}
+            ${nutSection}
+            ${trainSection}
+            ${metricsSection}
+            ${careSection}
+            ${emptyCard}
             <section class="fit-day-section">
-                <div class="fit-day-section-head"><h4><i data-lucide="notebook-pen"></i>${this.esc(this.t('day_note'))}</h4></div>
+                <div class="fit-day-section-head">
+                    <h4><i data-lucide="notebook-pen"></i>${this.esc(this.t('day_note'))}</h4>
+                    <span id="fit-note-status" class="fit-note-status">${this.esc(this.t('note_autosaved'))}</span>
+                </div>
                 <textarea id="fit-day-note" class="fit-note-box" data-date="${date}" placeholder="${this.esc(this.t('note_placeholder'))}">${this.esc((this.state.noteDrafts && Object.prototype.hasOwnProperty.call(this.state.noteDrafts, date)) ? this.state.noteDrafts[date] : (log.note || ''))}</textarea>
-                <button type="button" class="fit-btn fit-btn-soft fit-btn-xs" data-fit-action="save-note" data-date="${date}" style="align-self:flex-start"><i data-lucide="save"></i>${this.esc(this.t('save_note'))}</button>
             </section>
         `;
     },
@@ -418,7 +463,7 @@ Object.assign(window.FitCarePlugin, {
         const macroItem = (cls, shortKey, val, targetVal) => {
             const hasVal = val !== null && val !== undefined;
             const pct = targetVal && hasVal ? Math.min(100, Math.round((val / targetVal) * 100)) : 0;
-            const valText = hasVal ? this.fmt(val, 0) : '—';
+            const valText = hasVal ? this.fmt(val, 0) : '-';
             const tgtText = targetVal ? `/${targetVal}${this.t('g')}` : this.t('g');
             return `
                 <div class="fit-macro-bar ${cls}">
@@ -428,10 +473,13 @@ Object.assign(window.FitCarePlugin, {
             `;
         };
 
+        const hasNutritionData = meals.length > 0 || kcal !== null || nut.protein !== null || nut.carbs !== null || nut.fat !== null || waterVal !== null;
+        if (!hasNutritionData) return '';
+
         const showMacros = kcal !== null || nut.protein !== null || nut.carbs !== null || nut.fat !== null || calTarget || waterVal !== null;
         const kcalSubtitleParts = [];
         if (targets && targets.calorieMin && targets.calorieMax) {
-            kcalSubtitleParts.push(`${targets.calorieMin}–${targets.calorieMax} ${this.t('kcal')}`);
+            kcalSubtitleParts.push(`${targets.calorieMin}-${targets.calorieMax} ${this.t('kcal')}`);
         }
         if (burnTotal > 0) {
             kcalSubtitleParts.push(this.t('workout_burn_est', { n: burnTotal }));
@@ -477,7 +525,7 @@ Object.assign(window.FitCarePlugin, {
                 ${showMacros ? `
                     <div class="fit-nut-card">
                         <div class="fit-nut-kcal-row">
-                            <span class="fit-nut-kcal-val">${kcal !== null ? `${nut.hasEstimated ? '~' : ''}${this.esc(this.fmt(kcal, 0))}` : '—'} <small>${calTarget ? `/ ${this.esc(this.fmt(calTarget, 0))} ` : ''}${this.esc(this.t('kcal'))}</small></span>
+                            <span class="fit-nut-kcal-val">${kcal !== null ? `${nut.hasEstimated ? '~' : ''}${this.esc(this.fmt(kcal, 0))}` : '-'} <small>${calTarget ? `/ ${this.esc(this.fmt(calTarget, 0))} ` : ''}${this.esc(this.t('kcal'))}</small></span>
                             <span class="fit-nut-water"><i data-lucide="droplets"></i>${waterVal !== null ? this.esc(this.fmt(waterVal, 0)) : '0'} / ${this.esc(this.fmt(waterTarget, 0))} ${this.esc(this.t('unit_ml'))}</span>
                         </div>
                         ${calTarget ? `<div class="fit-nut-track ${overCorridor ? 'is-over' : ''}"><i style="width:${calPct}%"></i></div>` : ''}
@@ -582,8 +630,10 @@ Object.assign(window.FitCarePlugin, {
         }).join('');
 
         const emptyHtml = (!planHtml && !extrasHtml)
-            ? `<div class="fit-empty" style="padding:11px"><span>${this.esc(this.t('no_actual_workouts'))}</span>${!this.state.activePlan ? `<button type="button" class="fit-btn fit-btn-soft fit-btn-xs" data-fit-action="view-plan">${this.esc(this.t('view_plan'))}</button>` : ''}</div>`
+            ? ''
             : '';
+
+        if (!planHtml && !extrasHtml) return '';
 
         return `
             <section class="fit-day-section">
@@ -612,6 +662,7 @@ Object.assign(window.FitCarePlugin, {
         ];
         const filled = metrics.filter((m) => log[m.key] !== null && log[m.key] !== undefined);
         const symptoms = this.parseJson(log.symptoms, []);
+        if (!filled.length && !symptoms.length && !log.measurement_note) return '';
         const pills = filled.map((m) => {
             const val = log[m.key];
             const suffix = m.unit ? (m.unit === '%' || m.unit === '/5' ? m.unit : ' ' + this.t(m.unit)) : '';
@@ -678,8 +729,9 @@ Object.assign(window.FitCarePlugin, {
                 });
             }
         }
+        if (!events.length) return '';
         events.sort((a, b) => (a.time || '12:00').localeCompare(b.time || '12:00'));
-        const body = events.length ? `
+        const body = `
             <div class="fit-timeline">
                 ${events.map((event, index) => `
                     <div class="fit-timeline-item">
@@ -701,7 +753,7 @@ Object.assign(window.FitCarePlugin, {
                     </div>
                 `).join('')}
             </div>
-        ` : `<div class="fit-empty" style="padding:10px"><span>${this.esc(this.t('no_events_today'))}</span></div>`;
+        `;
 
         return `
             <section class="fit-day-section">
@@ -794,7 +846,8 @@ Object.assign(window.FitCarePlugin, {
 
     renderDayChat(date) {
         const messages = this.getChatMessages(date);
-        const busy = this.state.chatBusy;
+        const busy = !!this.state.chatBusy;
+        const busyThisDay = busy && (!this.state.chatBusyDate || this.state.chatBusyDate === date);
         const error = this.state.chatError;
         const thread = messages.length
             ? messages.map((message) => {
@@ -838,34 +891,19 @@ Object.assign(window.FitCarePlugin, {
 
         return `
             <div class="fit-chat">
-                <div class="fit-chat-head">
-                    <div class="fit-chat-head-id">
-                        <img class="fit-chat-avatar sm" src="media/int/aru.png" alt="Aru">
-                        <div>
-                            <b>Aru</b>
-                            <span>${this.esc(this.t('chat_context_pill'))}</span>
-                        </div>
-                    </div>
-                    <div class="fit-row" style="gap:3px">
-                        <button type="button" class="fit-btn-icon" data-fit-action="chat-toggle-wide" title="${this.esc(this.t(this.state.chatWide ? 'chat_collapse' : 'chat_expand'))}" aria-label="${this.esc(this.t(this.state.chatWide ? 'chat_collapse' : 'chat_expand'))}">
-                            <i data-lucide="${this.state.chatWide ? 'minimize-2' : 'maximize-2'}"></i>
-                        </button>
-                        ${messages.length ? `<button type="button" class="fit-btn-icon" data-fit-action="chat-clear" data-date="${date}" title="${this.esc(this.t('chat_clear'))}" aria-label="${this.esc(this.t('chat_clear'))}"><i data-lucide="trash-2"></i></button>` : ''}
-                    </div>
-                </div>
                 <div id="fit-chat-thread" class="fit-chat-thread">
                     ${thread}
-                    ${busy ? `<div class="fit-chat-row is-assistant"><img class="fit-chat-avatar" src="media/int/aru.png" alt="Aru"><div class="fit-chat-bubble assistant fit-chat-typing-dots"><i></i><i></i><i></i></div></div>` : ''}
+                    ${busyThisDay ? `<div class="fit-chat-row is-assistant"><img class="fit-chat-avatar" src="media/int/aru.png" alt="Aru"><div class="fit-chat-bubble assistant fit-chat-typing-dots"><i></i><i></i><i></i></div></div>` : ''}
                 </div>
                 ${error ? `<div class="fit-alert fit-alert-danger"><i data-lucide="circle-alert"></i><span>${this.esc(error)}</span></div>` : ''}
                 <div class="fit-chat-chips">
                     ${chips.map((c) => `<button type="button" class="fit-chat-chip" data-fit-action="chat-chip" data-prompt="${this.esc(c.prompt)}" ${busy ? 'disabled' : ''}>${this.esc(c.label)}</button>`).join('')}
                 </div>
                 <div class="fit-chat-composer">
-                    <textarea id="fit-chat-input" rows="2" placeholder="${this.esc(this.t('chat_placeholder'))}" aria-label="${this.esc(this.t('aru_tab'))}">${this.esc(this.state.chatDraft || '')}</textarea>
-                    <button type="button" class="fit-chat-send" data-fit-action="chat-send" aria-label="${this.esc(this.t('chat_send'))}" ${busy ? 'disabled' : ''}>
-                        <i data-lucide="arrow-up"></i>
-                    </button>
+                    <textarea id="fit-chat-input" rows="1" placeholder="${this.esc(this.t('chat_placeholder'))}" aria-label="${this.esc(this.t('aru_tab'))}">${this.esc(this.getChatDraft(date))}</textarea>
+                    ${busy
+                        ? `<button type="button" class="fit-chat-send is-stop" data-fit-action="chat-stop" aria-label="${this.esc(this.t('cancel'))}" title="${this.esc(this.t('cancel'))}"><i data-lucide="square"></i></button>`
+                        : `<button type="button" class="fit-chat-send" data-fit-action="chat-send" aria-label="${this.esc(this.t('chat_send'))}"><i data-lucide="send"></i></button>`}
                 </div>
             </div>
         `;
@@ -968,9 +1006,9 @@ Object.assign(window.FitCarePlugin, {
         this.state.chatError = '';
         this.loadAll();
         this.render();
-        if ((document.getElementById('fit-view')?.clientWidth || window.innerWidth) <= 1080) {
+        if ((this.el('fit-view')?.clientWidth || window.innerWidth) <= 1080) {
             setTimeout(() => {
-                const panel = document.getElementById('fit-day-panel');
+                const panel = this.el('fit-day-panel');
                 if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }, 40);
         }
@@ -998,23 +1036,28 @@ Object.assign(window.FitCarePlugin, {
     openDayPanel(date, tab, draft, autoSend = false) {
         this.state.view = 'calendar';
         localStorage.setItem('aru_fit_view', 'calendar');
-        this.state.selectedDate = date || this.todayKey();
-        this.state.cursor = this.dateFromKey(this.state.selectedDate);
+        const targetDate = date || this.todayKey();
+        this.state.selectedDate = targetDate;
+        this.state.cursor = this.dateFromKey(targetDate);
         this.state.dayTab = tab === 'day' ? 'day' : 'aru';
-        this.state.chatDraft = autoSend ? '' : (draft || '');
+        if (autoSend) {
+            this.setChatDraft(targetDate, '');
+        } else if (draft !== undefined) {
+            this.setChatDraft(targetDate, draft || '');
+        }
         this.loadAll();
         this.render();
-        const container = document.getElementById('fit-view');
+        const container = this.el('fit-view');
         if (container) container.scrollTop = 0;
         setTimeout(() => {
-            const panel = document.getElementById('fit-day-panel');
-            if (panel && (document.getElementById('fit-view')?.clientWidth || window.innerWidth) <= 1080) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const panel = this.el('fit-day-panel');
+            if (panel && (this.el('fit-view')?.clientWidth || window.innerWidth) <= 1080) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
             if (this.state.dayTab === 'aru') {
                 this.scrollChatToBottom();
                 if (autoSend && draft) {
                     void this.sendChat(draft);
                 } else {
-                    const input = document.getElementById('fit-chat-input');
+                    const input = this.el('fit-chat-input');
                     if (input && window.innerWidth > 760) input.focus({ preventScroll: true });
                 }
             }

@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Task Manager Plugin v2 — calm, modern Trello-style Kanban & List styles
+Task Manager Plugin v2 - calm, modern Trello-style Kanban & List styles
 Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & Fit & Care v2).
 ---chat.aru-lab.space---PWA---
 */
@@ -210,6 +210,66 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     }
 }
 
+#task-plugin-root .task-proj-action-btn,
+.task-plugin-root .task-proj-action-btn {
+    border: 0;
+    background: transparent;
+    color: var(--task-subtle);
+    padding: 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 140ms ease, background-color 140ms ease;
+}
+
+#task-plugin-root .task-proj-action-btn:hover,
+.task-plugin-root .task-proj-action-btn:hover {
+    color: var(--task-accent);
+    background: var(--task-hover);
+}
+
+#task-plugin-root .task-proj-action-btn.is-danger:hover,
+.task-plugin-root .task-proj-action-btn.is-danger:hover {
+    color: var(--task-rose);
+}
+
+#task-plugin-root .task-col-action-btn,
+.task-plugin-root .task-col-action-btn {
+    border: 0;
+    background: transparent;
+    color: var(--task-subtle);
+    padding: 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 140ms ease, background-color 140ms ease;
+}
+
+#task-plugin-root .task-col-action-btn:hover,
+.task-plugin-root .task-col-action-btn:hover {
+    background: var(--task-hover);
+    color: var(--task-text);
+}
+
+#task-plugin-root .task-col-action-btn.is-clear:hover,
+.task-plugin-root .task-col-action-btn.is-clear:hover {
+    color: var(--task-emerald);
+}
+
+#task-plugin-root .task-col-action-btn.is-edit:hover,
+.task-plugin-root .task-col-action-btn.is-edit:hover {
+    color: var(--task-accent);
+}
+
+#task-plugin-root .task-col-action-btn.is-danger:hover,
+.task-plugin-root .task-col-action-btn.is-danger:hover {
+    color: var(--task-rose);
+}
+
 /* ---------- Header & Toolbar ---------- */
 #task-board,
 .task-board {
@@ -346,18 +406,21 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-search-input {
     width: 100%;
     padding: 6px 28px 6px 30px;
-    border: 1px solid var(--task-border);
+    border: 1px solid transparent;
     border-radius: 9px;
     background: var(--task-muted);
     color: var(--task-text);
     font-size: 0.78rem;
     outline: none;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition: background-color 150ms ease;
 }
 
-.task-search-input:focus {
-    background: var(--task-bg);
-    border-color: var(--task-accent);
+.task-search-input:focus,
+.task-search-input:focus-visible {
+    background: var(--task-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .task-search-clear {
@@ -549,12 +612,26 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     position: relative;
     padding: 11px 12px;
     border: 1px solid var(--task-border);
-    border-left: 3px solid transparent;
     border-radius: 12px;
     background: var(--task-card);
     box-shadow: var(--task-shadow);
     cursor: grab;
+    outline: none;
     transition: box-shadow 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+#task-plugin-root .task-card::before,
+.task-plugin-root .task-card::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease, background-color 150ms ease;
 }
 
 #task-plugin-root .task-card:hover,
@@ -562,16 +639,59 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     box-shadow: var(--task-shadow-hover);
 }
 
-#task-plugin-root .task-card.prio-urgent { border-left-color: var(--task-rose); }
-#task-plugin-root .task-card.prio-high { border-left-color: var(--task-orange); }
-#task-plugin-root .task-card.prio-medium { border-left-color: var(--task-amber); }
-#task-plugin-root .task-card.prio-low { border-left-color: var(--task-blue); }
+#task-plugin-root .task-card:focus-visible,
+.task-plugin-root .task-card:focus-visible {
+    border-color: var(--task-accent);
+    box-shadow: 0 0 0 2px var(--task-accent-soft), var(--task-shadow);
+}
 
-#task-plugin-root .task-card.is-done {
+#task-plugin-root .task-card.prio-urgent,
+#task-plugin-root .task-card.prio-high,
+#task-plugin-root .task-card.prio-medium,
+#task-plugin-root .task-card.prio-low,
+.task-plugin-root .task-card.prio-urgent,
+.task-plugin-root .task-card.prio-high,
+.task-plugin-root .task-card.prio-medium,
+.task-plugin-root .task-card.prio-low {
+    padding-left: 16px;
+}
+
+#task-plugin-root .task-card.prio-urgent::before,
+.task-plugin-root .task-card.prio-urgent::before {
+    opacity: 1;
+    background-color: var(--task-rose);
+}
+
+#task-plugin-root .task-card.prio-high::before,
+.task-plugin-root .task-card.prio-high::before {
+    opacity: 1;
+    background-color: var(--task-orange);
+}
+
+#task-plugin-root .task-card.prio-medium::before,
+.task-plugin-root .task-card.prio-medium::before {
+    opacity: 1;
+    background-color: var(--task-amber);
+}
+
+#task-plugin-root .task-card.prio-low::before,
+.task-plugin-root .task-card.prio-low::before {
+    opacity: 1;
+    background-color: var(--task-blue);
+}
+
+#task-plugin-root .task-card.is-done,
+.task-plugin-root .task-card.is-done {
     opacity: 0.72;
 }
 
-#task-plugin-root .task-card.is-done .task-card-title {
+#task-plugin-root .task-card.is-done::before,
+.task-plugin-root .task-card.is-done::before {
+    opacity: 0.45;
+}
+
+#task-plugin-root .task-card.is-done .task-card-title,
+.task-plugin-root .task-card.is-done .task-card-title {
     text-decoration: line-through;
     color: var(--task-subtle);
 }
@@ -710,9 +830,16 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     margin: 4px 10px 10px;
     padding: 9px;
     border-radius: 12px;
-    background: var(--task-card);
-    border: 1px solid var(--task-accent);
-    box-shadow: var(--task-shadow);
+    background: var(--task-muted);
+    border: 1px solid transparent;
+    box-shadow: none;
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.task-inline-add:focus-within {
+    background: var(--task-hover);
+    border-color: transparent;
+    box-shadow: var(--aru-shadow-sm, var(--task-shadow));
 }
 
 .task-inline-input {
@@ -724,6 +851,14 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     color: var(--task-text);
     font-size: 0.82rem;
     font-weight: 500;
+}
+
+.task-inline-input:focus,
+.task-inline-input:focus-visible {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .task-inline-actions {
@@ -777,7 +912,9 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     border-bottom: 1px solid var(--task-border);
 }
 
-.task-list-row {
+#task-plugin-root .task-list-row,
+.task-plugin-root .task-list-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -785,31 +922,127 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     background: var(--task-card);
     border-bottom: 1px solid var(--task-border);
     cursor: pointer;
+    outline: none;
     transition: background-color 140ms ease;
 }
 
-.task-list-row:last-child {
+#task-plugin-root .task-list-row::before,
+.task-plugin-root .task-list-row::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+#task-plugin-root .task-list-row.prio-urgent,
+#task-plugin-root .task-list-row.prio-high,
+#task-plugin-root .task-list-row.prio-medium,
+#task-plugin-root .task-list-row.prio-low,
+.task-plugin-root .task-list-row.prio-urgent,
+.task-plugin-root .task-list-row.prio-high,
+.task-plugin-root .task-list-row.prio-medium,
+.task-plugin-root .task-list-row.prio-low {
+    padding-left: 18px;
+}
+
+#task-plugin-root .task-list-row.prio-urgent::before,
+.task-plugin-root .task-list-row.prio-urgent::before { opacity: 1; background-color: var(--task-rose); }
+#task-plugin-root .task-list-row.prio-high::before,
+.task-plugin-root .task-list-row.prio-high::before { opacity: 1; background-color: var(--task-orange); }
+#task-plugin-root .task-list-row.prio-medium::before,
+.task-plugin-root .task-list-row.prio-medium::before { opacity: 1; background-color: var(--task-amber); }
+#task-plugin-root .task-list-row.prio-low::before,
+.task-plugin-root .task-list-row.prio-low::before { opacity: 1; background-color: var(--task-blue); }
+
+#task-plugin-root .task-list-row:last-child,
+.task-plugin-root .task-list-row:last-child {
     border-bottom: 0;
 }
 
-.task-list-row:hover {
+#task-plugin-root .task-list-row:hover,
+.task-plugin-root .task-list-row:hover {
     background: var(--task-muted);
 }
 
-.task-list-row.is-done .task-card-title {
+#task-plugin-root .task-list-row:focus-visible,
+.task-plugin-root .task-list-row:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--task-accent);
+}
+
+#task-plugin-root .task-list-row.is-done .task-card-title,
+.task-plugin-root .task-list-row.is-done .task-card-title {
     text-decoration: line-through;
     color: var(--task-subtle);
+}
+
+#task-plugin-root .task-list-row.is-done::before,
+.task-plugin-root .task-list-row.is-done::before {
+    opacity: 0.45;
+}
+
+#task-plugin-root .task-list-group-empty,
+.task-plugin-root .task-list-group-empty {
+    padding: 16px;
+    font-size: 0.76rem;
+    font-style: italic;
+    color: var(--task-subtle);
+}
+
+#task-plugin-root .task-list-done-title,
+.task-plugin-root .task-list-done-title {
+    color: var(--task-emerald);
+}
+
+#task-plugin-root .task-empty-state,
+.task-plugin-root .task-empty-state {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    gap: 12px;
+    color: var(--task-subtle);
+}
+
+#task-plugin-root .task-empty-state p,
+.task-plugin-root .task-empty-state p {
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+#task-plugin-root .task-empty-icon,
+.task-plugin-root .task-empty-icon {
+    opacity: 0.6;
 }
 
 .task-list-col-select {
     padding: 4px 8px;
     border-radius: 8px;
-    border: 1px solid var(--task-border);
+    border: 1px solid transparent;
     background: var(--task-muted);
     color: var(--task-text);
     font-size: 0.72rem;
     font-weight: 600;
     max-width: 140px;
+    outline: none;
+    transition: background-color 150ms ease;
+}
+
+.task-list-col-select:focus,
+.task-list-col-select:focus-visible {
+    background: var(--task-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 /* ---------- Buttons ---------- */
@@ -866,6 +1099,58 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 #task-plugin-root .btn-task-outline:hover:not(:disabled),
 .task-plugin-root .btn-task-outline:hover:not(:disabled) {
     background: var(--task-hover);
+}
+
+#task-plugin-root .btn-task-danger,
+.task-plugin-root .btn-task-danger {
+    padding: 9px 12px;
+    background: rgba(239, 68, 68, 0.12);
+    color: var(--task-rose);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#task-plugin-root .btn-task-danger:hover:not(:disabled),
+.task-plugin-root .btn-task-danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.22);
+}
+
+#task-plugin-root .task-modal-footer,
+.task-plugin-root .task-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--task-border);
+}
+
+#task-plugin-root .task-ai-hint,
+.task-plugin-root .task-ai-hint {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--task-subtle);
+}
+
+#task-plugin-root .task-ai-loading,
+.task-plugin-root .task-ai-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--task-accent);
+}
+
+#task-plugin-root .task-error-text,
+.task-plugin-root .task-error-text {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--task-rose);
 }
 
 /* ---------- Modal ---------- */
@@ -939,19 +1224,23 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-plugin-root .task-modal-input {
     width: 100%;
     padding: 9px 11px;
-    border: 1px solid var(--task-border);
+    border: 1px solid transparent;
     border-radius: 10px;
     outline: none;
     background: var(--task-muted);
     color: var(--task-text);
     font-size: 0.84rem;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition: background-color 150ms ease;
 }
 
 #task-plugin-root .task-modal-input:focus,
-.task-plugin-root .task-modal-input:focus {
-    background: var(--task-bg);
-    border-color: var(--task-accent);
+#task-plugin-root .task-modal-input:focus-visible,
+.task-plugin-root .task-modal-input:focus,
+.task-plugin-root .task-modal-input:focus-visible {
+    background: var(--task-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .task-prio-pills {

@@ -37,8 +37,11 @@ export const Network = {
         const isLoopback = this._isLoopback(hostname);
         const isLocal = isLoopback || this._isPrivateNetwork(hostname);
 
-        // 1. Direct Routes (Always direct if cors_safe or localhost with priority)
-        if (context === 'cors_safe' || (localhostPriority && isLocal)) {
+        // 1. Direct Routes:
+        //    - cors_safe endpoints are always direct
+        //    - loopback hosts are direct when localhostPriority is on
+        //    - non-loopback private LAN hosts are direct when localhostPriority is on UNLESS user configured a custom HTTPS proxy
+        if (context === 'cors_safe' || (localhostPriority && (isLoopback || (isLocal && strategy !== 'custom')))) {
             console.log(`Network: Direct route for ${this._redactUrl(url)} (Context: ${context}, Local: ${isLocal})`);
             return this._fetchDirect(url, this._withAddressSpace(requestOptions, isLocal, isLoopback), timeout);
         }
@@ -65,6 +68,9 @@ export const Network = {
                 return await this._fetchDirect(url, this._withAddressSpace(requestOptions, isLocal, isLoopback), timeout);
             } catch (e) {
                 if (e instanceof TypeError || (e && e.isNetworkError)) {
+                    if (e && typeof e.message === 'string' && e.message.startsWith('Mixed Content:')) {
+                        throw e;
+                    }
                     if (context === 'llm_api' || isLocal || hasCredentials || method !== 'GET') {
                         throw new Error(`Direct request to ${this._redactUrl(url)} failed (CORS or network). For your privacy, Aru never routes LLM prompts, local network servers, or API keys through public proxies. Enable CORS on the server (e.g. OLLAMA_ORIGINS="*") or configure your own trusted proxy in Settings → Network.`);
                     }
@@ -115,7 +121,9 @@ export const Network = {
     // Masks credentials in query strings before they reach the console
     // (e.g. the Gemini key travels as ?key=... and must not end up in logs).
     _redactUrl(url) {
-        return (url || '').replace(/([?&](?:key|api_key|apikey|token)=)[^&\s]+/gi, '$1***');
+        return String(url || '')
+            .replace(/([a-z][a-z0-9+.-]*:\/\/)([^\/:@\s]+:[^\/@\s]*@)/gi, '$1***@')
+            .replace(/([?&](?:key|api_key|apikey|token|access_token)=)[^&\s]+/gi, '$1***');
     },
 
     _isLoopback(hostname) {
@@ -240,7 +248,7 @@ export const Network = {
             // Create a fake response object that looks like a real fetch response
             return new Response(json.contents, {
                 status: 200,
-                headers: { 'Content-Type': 'text/html' } // AllOrigins usually returns HTML/XML
+                headers: { 'Content-Type': json.status?.content_type || 'text/html' }
             });
         }
 

@@ -657,7 +657,17 @@
     "chat_chip_plan": "Build plan",
     "chat_chip_plan_prompt": "Create a realistic 4-week training plan based on my goal and recent Fit & Care data.",
     "chat_context_pill": "Day journal attached",
-    "chat_open_day": "Open Day"
+    "chat_open_day": "Open Day",
+    "day_empty_title": "No entries for this day yet",
+    "day_empty_hint": "Use the quick actions above or ask Aru in the day chat.",
+    "metrics_group_body": "Body composition",
+    "metrics_group_wellbeing": "Wellbeing & activity",
+    "metrics_group_nutrition": "Water & daily nutrition",
+    "metrics_meals_override_hint": "Meals are already logged today - their totals take priority over manual calorie/macro fields here.",
+    "settings_group_targets": "Targets & calculator",
+    "settings_save_all": "Save settings",
+    "plan_week_select": "Select week",
+    "note_autosaved": "Saved"
   },
   "ru": {
     "subtitle": "Приватный дневник здоровья, тренировок и самочувствия",
@@ -1317,7 +1327,17 @@
     "chat_chip_plan": "Составь план",
     "chat_chip_plan_prompt": "Составь реалистичный план тренировок на 4 недели с учётом моей цели и недавних данных.",
     "chat_context_pill": "Контекст дня подключён",
-    "chat_open_day": "Открыть День"
+    "chat_open_day": "Открыть День",
+    "day_empty_title": "За этот день пока нет записей",
+    "day_empty_hint": "Добавь запись кнопками выше или напиши Ару во вкладке чата.",
+    "metrics_group_body": "Тело и состав",
+    "metrics_group_wellbeing": "Сон, шаги и самочувствие",
+    "metrics_group_nutrition": "Вода и итоги дня",
+    "metrics_meals_override_hint": "За этот день уже есть приемы пищи - итоговые калории и макросы берутся из них.",
+    "settings_group_targets": "Цели и калькулятор норм",
+    "settings_save_all": "Сохранить настройки",
+    "plan_week_select": "Выбрать неделю",
+    "note_autosaved": "Сохранено"
   },
   "kk": {
     "subtitle": "Денсаулық, жаттығу және әл-ауқат күнделігі",
@@ -1977,6 +1997,16 @@
     "chat_chip_plan": "Жоспар құр",
     "chat_chip_plan_prompt": "Менің мақсатым мен соңғы деректерім бойынша 4 апталық нақты жаттығу жоспарын құр.",
     "chat_context_pill": "Күн контексті қосулы",
-    "chat_open_day": "Күнді ашу"
+    "chat_open_day": "Күнді ашу",
+    "day_empty_title": "Бұл күнге әлі жазба жоқ",
+    "day_empty_hint": "Жоғарыдағы батырмаларды қолдан немесе чатта Аруға жаз.",
+    "metrics_group_body": "Дене және құрамы",
+    "metrics_group_wellbeing": "Ұйқы, қадам және күй",
+    "metrics_group_nutrition": "Су және күн қорытындысы",
+    "metrics_meals_override_hint": "Бүгінге тамақтану жазбалары бар - қорытынды КБЖУ солардан есептеледі.",
+    "settings_group_targets": "Мақсаттар мен калькулятор",
+    "settings_save_all": "Баптауларды сақтау",
+    "plan_week_select": "Аптаны таңдау",
+    "note_autosaved": "Сақталды"
   }
 }

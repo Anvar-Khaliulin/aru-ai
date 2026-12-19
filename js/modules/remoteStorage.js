@@ -559,14 +559,25 @@ const WebDAVAdapter = {
                 : customProxy + encodeURIComponent(url);
             res = await fetchWithTimeout(proxyUrl, fetchOpts, timeoutMs);
         } else {
+            let host = '';
+            try { host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch (_) {}
+            const isLoopback = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1';
+            const isPrivate = isLoopback || !host.includes('.') || host.endsWith('.local') || host.endsWith('.lan')
+                || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host);
+            if (isPrivate) {
+                fetchOpts.targetAddressSpace = isLoopback ? 'loopback' : 'local';
+            }
             try {
                 res = await fetchWithTimeout(url, fetchOpts, timeoutMs);
             } catch (e) {
                 if (e?.name === 'AbortError' || options.signal?.aborted) throw e;
                 const t = translations();
+                if (window.location.protocol === 'https:' && /^http:/i.test(url)) {
+                    throw new Error(t.remote_error_webdav_mixed || 'Mixed Content: браузер заблокировал HTTP-запрос WebDAV со страницы HTTPS. Используйте HTTPS-адрес WebDAV или обратный прокси на том же домене.');
+                }
                 const isCors = e.name === 'TypeError' || /fetch/i.test(e.message);
                 if (isCors) {
-                    throw new Error(t.remote_error_webdav_cors || 'WebDAV запрос заблокирован браузером (CORS). Для работы WebDAV в браузере требуется: 1) Включить CORS на сервере WebDAV (методы PROPFIND, MKCOL, заголовки Authorization, Depth), либо 2) Использовать обратный прокси на своём сервере (например /webdav), либо 3) Указать персональный CORS-прокси в настройках Сети.');
+                    throw new Error(t.remote_error_webdav_cors || 'WebDAV запрос заблокирован браузером (CORS). Для работы WebDAV в браузере требуется: 1) Включить CORS на сервере WebDAV (методы PROPFIND, MKCOL, заголовки Authorization, Depth), либо 2) Использовать обратный прокси на своём сервере (например /webdav). Обычные ?url= CORS-прокси не подходят для WebDAV.');
                 }
                 throw e;
             }

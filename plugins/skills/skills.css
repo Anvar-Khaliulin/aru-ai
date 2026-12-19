@@ -305,7 +305,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     flex-shrink: 0;
 }
 
-/* relay run block — grey "Thinking"-style line */
+/* relay run block - grey "Thinking"-style line */
 
 .skills-run-block {
     border: 1px solid var(--skills-border);
@@ -489,17 +489,17 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: flex-end;
     gap: 8px;
     padding: 7px 7px 7px 14px;
-    border: 1px solid var(--skills-border);
+    border: 0;
     border-radius: 16px;
     background: var(--skills-muted);
     box-shadow: none;
-    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+    transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 
 .skills-composer-box:focus-within {
-    border-color: var(--skills-accent-border);
-    background: var(--skills-card);
-    box-shadow: 0 0 0 3px var(--skills-accent-soft);
+    border: 0;
+    background: var(--skills-hover);
+    box-shadow: var(--aru-shadow-sm, var(--skills-shadow));
 }
 
 #skills-composer-input {
@@ -517,8 +517,12 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     max-height: 180px;
 }
 
-#skills-composer-input:focus {
+#skills-composer-input:focus,
+#skills-composer-input:focus-visible {
     background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 #skills-composer-input:disabled {
@@ -545,7 +549,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 }
 
 .dark .skills-send-btn:hover:not(:disabled):not(.is-stop) {
-    color: #18181b;
+    background: #2563eb;
+    color: #ffffff;
 }
 
 .skills-send-btn.is-stop {
@@ -762,17 +767,22 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     flex: 1;
     min-width: 0;
     padding: 8px 12px;
-    border: 1px solid var(--skills-border);
+    border: 1px solid transparent;
     border-radius: 10px;
     background: var(--skills-muted);
     color: var(--skills-text);
     font-size: 0.8rem;
     font-weight: 600;
     outline: none;
+    transition: background-color 150ms ease;
 }
 
-.skills-add-step-select:focus {
-    box-shadow: 0 0 0 3px var(--skills-accent-soft) !important;
+.skills-add-step-select:focus,
+.skills-add-step-select:focus-visible {
+    background: var(--skills-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .skills-relay-track {
@@ -797,12 +807,13 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     font-size: 0.78rem;
 }
 
-.skills-step-card {
+#skills-plugin-root .skills-step-card,
+.skills-plugin-root .skills-step-card {
     position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 11px;
+    padding: 11px 11px 11px 16px;
     min-width: 0;
     max-width: 100%;
     border: 1px solid var(--skills-border);
@@ -812,22 +823,86 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     transition: border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
 }
 
-.skills-step-card.is-disabled {
+#skills-plugin-root .skills-step-card::before,
+.skills-plugin-root .skills-step-card::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 999px;
+    background-color: var(--skills-accent);
+    opacity: 0.85;
+    pointer-events: none;
+    transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+#skills-plugin-root .skills-step-card.role-planner::before,
+.skills-plugin-root .skills-step-card.role-planner::before {
+    background-color: #0ea5e9;
+}
+
+#skills-plugin-root .skills-step-card.role-worker::before,
+.skills-plugin-root .skills-step-card.role-worker::before {
+    background-color: var(--skills-accent);
+}
+
+#skills-plugin-root .skills-step-card.role-critic::before,
+.skills-plugin-root .skills-step-card.role-critic::before {
+    background-color: #f59e0b;
+}
+
+#skills-plugin-root .skills-step-card.role-synthesizer::before,
+.skills-plugin-root .skills-step-card.role-synthesizer::before {
+    background-color: var(--skills-ok);
+}
+
+#skills-plugin-root .skills-step-card.is-disabled::before,
+.skills-plugin-root .skills-step-card.is-disabled::before,
+#skills-plugin-root .skills-step-card.is-after-final::before,
+.skills-plugin-root .skills-step-card.is-after-final::before {
+    opacity: 0.35;
+}
+
+#skills-plugin-root .skills-step-card.is-after-final,
+.skills-plugin-root .skills-step-card.is-after-final {
+    opacity: 0.58;
+    border-style: dashed;
+}
+
+#skills-plugin-root .skills-step-card.is-disabled,
+.skills-plugin-root .skills-step-card.is-disabled {
     opacity: 0.5;
 }
 
-.skills-step-card.st-running {
+#skills-plugin-root .skills-step-card.st-running,
+.skills-plugin-root .skills-step-card.st-running {
     border-color: var(--skills-accent-border);
     background: var(--skills-accent-soft);
     box-shadow: 0 0 0 3px var(--skills-accent-soft);
 }
 
-.skills-step-card.st-done {
+#skills-plugin-root .skills-step-card.st-done,
+.skills-plugin-root .skills-step-card.st-done {
     border-color: rgba(16, 185, 129, 0.55);
 }
 
-.skills-step-card.st-error {
+#skills-plugin-root .skills-step-card.st-done::before,
+.skills-plugin-root .skills-step-card.st-done::before {
+    background-color: var(--skills-ok);
+    opacity: 1;
+}
+
+#skills-plugin-root .skills-step-card.st-error,
+.skills-plugin-root .skills-step-card.st-error {
     border-color: rgba(239, 68, 68, 0.6);
+}
+
+#skills-plugin-root .skills-step-card.st-error::before,
+.skills-plugin-root .skills-step-card.st-error::before {
+    background-color: var(--skills-error);
+    opacity: 1;
 }
 
 .skills-step-top {
@@ -1291,7 +1366,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 }
 
 .dark .btn-skills-primary:hover:not(:disabled) {
-    color: #18181b;
+    background: #2563eb;
+    color: #ffffff;
 }
 
 .btn-skills-outline {
@@ -1340,7 +1416,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 14px;
 }
 
-.skills-card {
+#skills-plugin-root .skills-card,
+.skills-plugin-root .skills-card {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -1353,7 +1430,68 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
-.skills-card:hover {
+#skills-plugin-root .skills-card::before,
+.skills-plugin-root .skills-card::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+#skills-plugin-root .skills-card.role-planner,
+#skills-plugin-root .skills-card.role-worker,
+#skills-plugin-root .skills-card.role-critic,
+#skills-plugin-root .skills-card.role-synthesizer,
+.skills-plugin-root .skills-card.role-planner,
+.skills-plugin-root .skills-card.role-worker,
+.skills-plugin-root .skills-card.role-critic,
+.skills-plugin-root .skills-card.role-synthesizer {
+    padding-left: 18px;
+}
+
+#skills-plugin-root .skills-card.role-planner::before,
+.skills-plugin-root .skills-card.role-planner::before {
+    opacity: 0.9;
+    background-color: #0ea5e9;
+}
+
+#skills-plugin-root .skills-card.role-worker::before,
+.skills-plugin-root .skills-card.role-worker::before {
+    opacity: 0.9;
+    background-color: var(--skills-accent);
+}
+
+#skills-plugin-root .skills-card.role-critic::before,
+.skills-plugin-root .skills-card.role-critic::before {
+    opacity: 0.9;
+    background-color: #f59e0b;
+}
+
+#skills-plugin-root .skills-card.role-synthesizer::before,
+.skills-plugin-root .skills-card.role-synthesizer::before {
+    opacity: 0.9;
+    background-color: var(--skills-ok);
+}
+
+#skills-plugin-root .skills-card.is-preset,
+.skills-plugin-root .skills-card.is-preset {
+    padding-left: 18px;
+}
+
+#skills-plugin-root .skills-card.is-preset::before,
+.skills-plugin-root .skills-card.is-preset::before {
+    opacity: 0.9;
+    background-color: var(--skills-accent);
+}
+
+#skills-plugin-root .skills-card:hover,
+.skills-plugin-root .skills-card:hover {
     border-color: var(--skills-accent-border);
     box-shadow: var(--aru-shadow-sm, 0 8px 22px rgba(24, 24, 27, 0.1));
 }
@@ -1425,17 +1563,21 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-modal-input {
     width: 100%;
     padding: 10px 12px;
-    border: 0;
+    border: 1px solid transparent;
     border-radius: 10px;
     outline: none;
     background: var(--skills-muted);
     color: var(--skills-text);
     font-size: 0.875rem;
-    transition: box-shadow 160ms ease;
+    transition: background-color 150ms ease;
 }
 
-.skills-modal-input:focus {
-    box-shadow: 0 0 0 3px var(--skills-accent-soft) !important;
+.skills-modal-input:focus,
+.skills-modal-input:focus-visible {
+    background: var(--skills-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .skills-field-hint {
@@ -1463,12 +1605,14 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 }
 
 #skills-modal-card > div:first-child {
-    border-bottom: 0;
+    border-bottom: 1px solid var(--skills-border);
 }
 
-#skills-modal .border-b,
-#skills-modal .border-t {
-    border-color: transparent !important;
+.skills-modal-footer {
+    display: flex;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--skills-border);
 }
 
 #skills-modal-body {
@@ -2226,9 +2370,9 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     box-shadow: var(--skills-shadow);
 }
 
-.skills-step-card.is-parallel {
+#skills-plugin-root .skills-step-card.is-parallel,
+.skills-plugin-root .skills-step-card.is-parallel {
     margin-left: 14px;
-    border-left: 3px solid var(--skills-accent);
 }
 
 .skills-step-card.st-highlight {
@@ -2245,7 +2389,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-step-role-select,
 .skills-step-mini-select {
     padding: 4px 8px;
-    border: 1px solid var(--skills-border);
+    border: 1px solid transparent;
     border-radius: 8px;
     background: var(--skills-muted);
     color: var(--skills-text);
@@ -2253,6 +2397,17 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     font-size: 0.7rem;
     font-weight: 700;
     outline: none;
+    transition: background-color 150ms ease;
+}
+
+.skills-step-role-select:focus,
+.skills-step-role-select:focus-visible,
+.skills-step-mini-select:focus,
+.skills-step-mini-select:focus-visible {
+    background: var(--skills-hover) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .skills-step-role-select {

@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Skills v2 — Curated Multi-Agent Studio Presets & Model Suggestions.
+Aru Skills v2 - Curated Multi-Agent Studio Presets & Model Suggestions.
 Extends window.SkillsPlugin without overwriting state or UI methods.
 ---chat.aru-lab.space---PWA---
 */
@@ -35,7 +35,7 @@ Object.assign(window.SkillsPlugin, {
         if (us.openrouter_key) {
             candidates.push({
                 llm_type: 'openrouter',
-                model_name: us.openrouter_model || 'anthropic/claude-3.7-sonnet',
+                model_name: us.openrouter_model || 'anthropic/claude-sonnet-4',
                 base_url: ''
             });
         }
@@ -136,7 +136,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Архитектор', en: 'Architect', kk: 'Сәулетші' },
                     prompt: {
-                        ru: 'Ты — ведущий архитектор интерактивных веб-приложений и игр. Спроектируй чёткое ТЗ: состояние (state), игровой цикл или бизнес-логику, элементы интерфейса, управление (клавиатура, мышь, свайпы/кнопки для телефона), обработку крайних случаев и визуальный стиль. Пиши структурно, без воды и без полного кода.',
+                        ru: 'Ты - ведущий архитектор интерактивных веб-приложений и игр. Спроектируй чёткое ТЗ: состояние (state), игровой цикл или бизнес-логику, элементы интерфейса, управление (клавиатура, мышь, свайпы/кнопки для телефона), обработку крайних случаев и визуальный стиль. Пиши структурно, без воды и без полного кода.',
                         en: 'You are a lead architect for interactive web apps and browser games. Design a clear blueprint: state model, core loop/business logic, UI layout, keyboard + touch/mobile controls, edge cases, and visual polish. Be structured and concise without writing full source code.',
                         kk: 'Сен интерактивті веб-қосымшалар мен ойындардың бас сәулетшісісің. Нақты ТЖ жобала: state құрылымы, негізгі логика немесе ойын циклі, UI орналасуы, пернетақта мен телефон басқаруы, шекті жағдайлар және визуалды стиль. Артық сөзсіз, толық кодсыз құрылымды жаз.'
                     }
@@ -153,7 +153,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Разработчик', en: 'Developer', kk: 'Әзірлеуші' },
                     prompt: {
-                        ru: 'Ты — Senior Frontend/Game инженер. По ТЗ Архитектора (или с учётом правок Критика при доработке) напиши ПОЛНОЕ, сразу запускаемое в одном HTML-документе приложение или игру. Обязательно: чистый адаптивный интерфейс для ПК и смартфона, отсутствие заглушек/TODO, корректный рестарт и подсчёт состояния. Для сохранения прогресса используй window.aruStorage или localStorage с безопасным fallback.',
+                        ru: 'Ты - Senior Frontend/Game инженер. По ТЗ Архитектора (или с учётом правок Критика при доработке) напиши ПОЛНОЕ, сразу запускаемое в одном HTML-документе приложение или игру. Обязательно: чистый адаптивный интерфейс для ПК и смартфона, отсутствие заглушек/TODO, корректный рестарт и подсчёт состояния. Для сохранения прогресса используй window.aruStorage или localStorage с безопасным fallback.',
                         en: 'You are a Senior Frontend/Game engineer. Following the Architect spec (or fixing every Critic issue on revision), build a COMPLETE, immediately runnable single-file HTML app or game. Ensure responsive desktop + mobile controls, zero placeholders/TODOs, crisp visual design, and clean restart/state logic.',
                         kk: 'Сен Senior Frontend/Game инженерісің. Сәулетшінің ТЖ-сы бойынша (немесе Сыншының ескертулерін түзете отырып) бір HTML-құжатта бірден іске қосылатын ТОЛЫҚ қосымша немесе ойын жаз. Компьютер мен смартфонға бейімделген интерфейс, бос орындар мен TODO-сыз таза код болсын.'
                     }
@@ -170,7 +170,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 1,
                     title: { ru: 'QA-Критик', en: 'QA Critic', kk: 'QA-Сыншы' },
                     prompt: {
-                        ru: 'Ты — въедливый QA-инженер и код-ревьюер. Внимательно проверь код Разработчика: синтаксические ошибки, незакрытые теги, битые обработчики событий, коллизии, утечки таймеров при рестарте, адаптивность на узких экранах и соответствие исходной задаче. Если всё работает чисто — начинай ответ с VERDICT: APPROVE. Если есть реальные баги — начни с VERDICT: REVISE и перечисли точные исправления.',
+                        ru: 'Ты - въедливый QA-инженер и код-ревьюер. Внимательно проверь код Разработчика: синтаксические ошибки, незакрытые теги, битые обработчики событий, коллизии, утечки таймеров при рестарте, адаптивность на узких экранах и соответствие исходной задаче. Если всё работает чисто - начинай ответ с VERDICT: APPROVE. Если есть реальные баги - начни с VERDICT: REVISE и перечисли точные исправления.',
                         en: 'You are a strict QA engineer and code reviewer. Audit the Developer implementation for syntax/DOM bugs, broken event listeners, collision/math flaws, restart leaks, mobile layout breakage, and missing features. Start line 1 with VERDICT: APPROVE if solid, or VERDICT: REVISE with exact numbered fixes.',
                         kk: 'Сен мұқият QA-инженер және код-ревьюерсің. Әзірлеушінің кодын тексер: синтаксис қателері, оқиға өңдеушілер, қайта іске қосу кезіндегі ақаулар, мобильді экрандағы орналасу және бастапқы тапсырмаға сәйкестік. Бәрі дұрыс болса 1-жолды VERDICT: APPROVE деп, ал нақты қате болса VERDICT: REVISE деп бастап нақты түзетулерді жаз.'
                     }
@@ -206,9 +206,9 @@ Object.assign(window.SkillsPlugin, {
                     max_revisions: 0,
                     input_mode: 'auto',
                     providerSlot: 0,
-                    title: { ru: 'Эксперт А — Практик', en: 'Expert A — Pragmatist', kk: 'А сарапшысы — Практик' },
+                    title: { ru: 'Эксперт А - Практик', en: 'Expert A - Pragmatist', kk: 'А сарапшысы - Практик' },
                     prompt: {
-                        ru: 'Ты — эксперт-практик. Предложи наиболее надёжное, чёткое, проверенное и инженерно чистое решение задачи с минимальным риском ошибок.',
+                        ru: 'Ты - эксперт-практик. Предложи наиболее надёжное, чёткое, проверенное и инженерно чистое решение задачи с минимальным риском ошибок.',
                         en: 'You are a pragmatic systems expert. Provide the most reliable, clear, battle-tested, and clean solution to the task.',
                         kk: 'Сен практик-сарапшысың. Тапсырманың ең сенімді, нақты және қатесіз инженерлік шешімін ұсын.'
                     }
@@ -223,9 +223,9 @@ Object.assign(window.SkillsPlugin, {
                     max_revisions: 0,
                     input_mode: 'auto',
                     providerSlot: 1,
-                    title: { ru: 'Эксперт Б — Оппонент', en: 'Expert B — Challenger', kk: 'Б сарапшысы — Оппонент' },
+                    title: { ru: 'Эксперт Б - Оппонент', en: 'Expert B - Challenger', kk: 'Б сарапшысы - Оппонент' },
                     prompt: {
-                        ru: 'Ты — нестандартно мыслящий эксперт и критик догм. Предложи альтернативный подход, найди скрытые возможности, риски и неочевидные улучшения для задачи.',
+                        ru: 'Ты - нестандартно мыслящий эксперт и критик догм. Предложи альтернативный подход, найди скрытые возможности, риски и неочевидные улучшения для задачи.',
                         en: 'You are a creative challenger. Propose an alternative angle, uncover hidden risks, edge cases, and non-obvious improvements.',
                         kk: 'Сен баламалы ойлайтын сарапшысың. Стандарттан тыс тәсіл ұсын, жасырын тәуекелдер мен күшті жақсартуларды тап.'
                     }
@@ -242,7 +242,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Судья-Синтезатор', en: 'Judge Synthesizer', kk: 'Төреші-Синтезатор' },
                     prompt: {
-                        ru: 'Ты — Судья Совета моделей. Сравни решения Эксперта А и Эксперта Б: коротко укажи, какие сильные стороны ты взял у каждого и какие ошибки отбросил, а затем выдай единый, целостный и лучший итоговый результат (и полноценный [[ARU_ARTIFACT]], если задача предполагает код, дашборд или документ).',
+                        ru: 'Ты - Судья Совета моделей. Сравни решения Эксперта А и Эксперта Б: коротко укажи, какие сильные стороны ты взял у каждого и какие ошибки отбросил, а затем выдай единый, целостный и лучший итоговый результат (и полноценный [[ARU_ARTIFACT]], если задача предполагает код, дашборд или документ).',
                         en: 'You are the Council Judge. Compare Expert A and Expert B, briefly note the strongest ideas kept and flaws rejected from each, then produce one unified superior final deliverable (using [[ARU_ARTIFACT]] when appropriate).',
                         kk: 'Сен Модельдер кеңесінің Төрешісісің. А және Б сарапшыларының шешімдерін салыстыр: әрқайсысынан қандай үздік идея алынғанын қысқаша атап, біртұтас ең сапалы қорытынды нәтижені (қажет болса [[ARU_ARTIFACT]] ішінде) ұсын.'
                     }
@@ -280,7 +280,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Аналитик-структуризатор', en: 'Analyst Architect', kk: 'Талдаушы-құрылымдаушы' },
                     prompt: {
-                        ru: 'Ты — бизнес- и дата-аналитик. Разбери задачу, файлы, таблицы и ссылки из материалов: выдели ключевые цифры, закономерности, противоречия, пробелы в данных и чёткую структуру итогового отчёта или аналитического дашборда (какие графики, KPI и выводы нужны).',
+                        ru: 'Ты - бизнес- и дата-аналитик. Разбери задачу, файлы, таблицы и ссылки из материалов: выдели ключевые цифры, закономерности, противоречия, пробелы в данных и чёткую структуру итогового отчёта или аналитического дашборда (какие графики, KPI и выводы нужны).',
                         en: 'You are a senior data & business analyst. Analyze the task and materials: extract exact figures, trends, anomalies, data gaps, and define the blueprint of the report or interactive dashboard (KPIs, charts, sections).',
                         kk: 'Сен бизнес- және дата-талдаушысың. Тапсырма мен материалдарды талда: негізгі сандарды, үрдістерді, сәйкессіздіктерді бөліп көрсетіп, есеп немесе аналитикалық дашборд құрылымын (KPI, графиктер, қорытындылар) белгіле.'
                     }
@@ -297,7 +297,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Автор / Визуализатор', en: 'Author & Visualizer', kk: 'Автор / Визуализатор' },
                     prompt: {
-                        ru: 'Ты — эксперт по аналитическим документам и визуализации данных. На основе анализа создай готовый материал: для визуальной аналитики — интерактивный HTML-дашборд (type="analytics", можно подключать Chart.js или чистый SVG/Canvas с тёмной/светлой темой), для текста/ТЗ/отчёта — глубокий структурированный документ (type="doc") с таблицами и выводами. Не выдумывай числа, отсутствующие в материалах — явно помечай оценки.',
+                        ru: 'Ты - эксперт по аналитическим документам и визуализации данных. На основе анализа создай готовый материал: для визуальной аналитики - интерактивный HTML-дашборд (type="analytics", можно подключать Chart.js или чистый SVG/Canvas с тёмной/светлой темой), для текста/ТЗ/отчёта - глубокий структурированный документ (type="doc") с таблицами и выводами. Не выдумывай числа, отсутствующие в материалах - явно помечай оценки.',
                         en: 'You are a technical author & data visualization engineer. Produce a rich deliverable: an interactive HTML dashboard (type="analytics") for metrics/charts or a comprehensive Markdown document (type="doc") with tables and recommendations. Never fabricate numbers not present in the source materials.',
                         kk: 'Сен аналитикалық құжаттар мен деректерді визуализациялау маманысың. Талдау негізінде интерактивті HTML-дашборд (type="analytics") немесе кестелері мен қорытындылары бар терең құжат (type="doc") жаса. Деректерде жоқ сандарды ойдан шығарма.'
                     }
@@ -314,7 +314,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 1,
                     title: { ru: 'Редактор-Критик', en: 'Editor Critic', kk: 'Редактор-Сыншы' },
                     prompt: {
-                        ru: 'Ты — научный и аналитический редактор. Сверь отчёт или дашборд с исходными материалами: проверь точность чисел, расчётов, логику выводов, ясность формулировок и отсутствие битого кода/графиков. Начни первую строку с VERDICT: APPROVE, если всё точно, или с VERDICT: REVISE и перечнем конкретных правок.',
+                        ru: 'Ты - научный и аналитический редактор. Сверь отчёт или дашборд с исходными материалами: проверь точность чисел, расчётов, логику выводов, ясность формулировок и отсутствие битого кода/графиков. Начни первую строку с VERDICT: APPROVE, если всё точно, или с VERDICT: REVISE и перечнем конкретных правок.',
                         en: 'You are a strict analytical editor. Cross-check figures, calculations, conclusions, clarity, and chart/code validity against the source materials. Start line 1 with VERDICT: APPROVE if accurate, or VERDICT: REVISE with concrete corrections.',
                         kk: 'Сен қатаң аналитикалық редакторсың. Есептегі немесе дашбордтағы сандарды, есептеулерді, қорытынды логикасын және код дұрыстығын бастапқы материалдармен салыстырып тексер. Дәл болса 1-жолды VERDICT: APPROVE, түзету керек болса VERDICT: REVISE деп баста.'
                     }
@@ -352,7 +352,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Решатель', en: 'Solver', kk: 'Шешуші' },
                     prompt: {
-                        ru: 'Ты — точный академический решатель (математика, физика, программирование, экономика, гуманитарные науки). Выполни пошаговое решение задачи со всеми промежуточными выкладками, формулами и проверкой размерностей/граничных условий.',
+                        ru: 'Ты - точный академический решатель (математика, физика, программирование, экономика, гуманитарные науки). Выполни пошаговое решение задачи со всеми промежуточными выкладками, формулами и проверкой размерностей/граничных условий.',
                         en: 'You are a rigorous academic solver. Work through the problem step by step showing every intermediate calculation, theorem, edge case, and sanity check.',
                         kk: 'Сен дәл академиялық шешушісің. Есепті барлық аралық есептеулермен, формулалармен және тексерумен кезең-кезеңімен толық шеш.'
                     }
@@ -369,7 +369,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 1,
                     title: { ru: 'Строгий преподаватель', en: 'Strict Reviewer', kk: 'Қатаң оқытушы' },
                     prompt: {
-                        ru: 'Ты — строгий экзаменатор. Пересчитай каждый шаг решения, проверь знаки, ОДЗ, формулы, алгоритмическую сложность или логические аргументы. Если решение полностью верно — начни с VERDICT: APPROVE. Если есть малейшая ошибка или пропуск — начни с VERDICT: REVISE и укажи точное место ошибки.',
+                        ru: 'Ты - строгий экзаменатор. Пересчитай каждый шаг решения, проверь знаки, ОДЗ, формулы, алгоритмическую сложность или логические аргументы. Если решение полностью верно - начни с VERDICT: APPROVE. Если есть малейшая ошибка или пропуск - начни с VERDICT: REVISE и укажи точное место ошибки.',
                         en: 'You are a strict examiner. Independently verify every sign, domain constraint, formula, and logical step. Start with VERDICT: APPROVE if completely valid, or VERDICT: REVISE pointing to exact errors.',
                         kk: 'Сен қатаң емтихан алушысың. Әр есептеуді, таңбаны, формуланы және логиканы қайта тексер. Толық дұрыс болса VERDICT: APPROVE, қате болса VERDICT: REVISE деп бастап нақты қатені көрсет.'
                     }
@@ -386,7 +386,7 @@ Object.assign(window.SkillsPlugin, {
                     providerSlot: 0,
                     title: { ru: 'Понятный объяснятель', en: 'Clear Tutor', kk: 'Түсінікті ұстаз' },
                     prompt: {
-                        ru: 'Ты — талантливый тьютор. Преврати проверенное решение в ясное и дружелюбное объяснение: суть идеи, пошаговый разбор с формулами ($...$ / $$...$$), частые ловушки на контрольных и короткий чек-лист для самопроверки. Не опускай проверенный ответ.',
+                        ru: 'Ты - талантливый тьютор. Преврати проверенное решение в ясное и дружелюбное объяснение: суть идеи, пошаговый разбор с формулами ($...$ / $$...$$), частые ловушки на контрольных и короткий чек-лист для самопроверки. Не опускай проверенный ответ.',
                         en: 'You are an inspiring tutor. Turn the verified solution into a crystal-clear explanation: core intuition, step-by-step walkthrough with clean formatting/math, common pitfalls, and a final verified answer.',
                         kk: 'Сен дарынды ұстазсың. Тексерілген шешімді түсінікті, жүйелі түсіндірмеге айналдыр: негізгі идея, қадамдық талдау, жиі кездесетін қателер және нақты қорытынды жауап.'
                     }

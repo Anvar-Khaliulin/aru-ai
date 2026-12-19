@@ -267,6 +267,12 @@ textarea:not(#prompt-input):focus-visible {
     box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.24);
 }
 
+/* Plugin inputs match main app modals/composer: gentle darkening only, no focus rings or outlines. */
+:is(#task-plugin-root, .task-plugin-root, #skills-plugin-root, .skills-plugin-root, #fit-care-plugin-root, .fit-care-plugin-root) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]), textarea, select):is(:focus, :focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
 @media (hover: none) {
     .msg-actions,
     .tab-item button {
@@ -1772,6 +1778,45 @@ body.chats-dragging .folder-dropzone:hover {
 .msg-files-badge-wrap {
     position: relative;
     align-self: flex-end;
+}
+
+.aru-user-bubble {
+    position: relative;
+}
+
+.aru-user-bubble:has(.aru-msg-reaction) + .msg-files-badge-wrap {
+    margin-top: 6px;
+}
+
+.aru-msg-reaction {
+    position: absolute;
+    right: 8px;
+    bottom: -11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(24, 24, 27, 0.1);
+    box-shadow: 0 3px 10px rgba(24, 24, 27, 0.14);
+    font-size: 13px;
+    line-height: 1;
+    user-select: none;
+    z-index: 3;
+    animation: aruReactionPop 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.dark .aru-msg-reaction {
+    background: #27272a;
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes aruReactionPop {
+    0% { opacity: 0; transform: scale(0.45) translateY(4px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .msg-files-badge {

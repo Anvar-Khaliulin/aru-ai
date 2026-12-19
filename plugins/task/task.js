@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Task Manager Plugin v2 — Trello-style Kanban & List workspace, filters, priorities,
+Task Manager Plugin v2 - Trello-style Kanban & List workspace, filters, priorities,
 tags, subtasks, inline quick-add, export/import, and Aru AI planning helpers.
 ---chat.aru-lab.space---PWA---
 */
@@ -25,12 +25,22 @@ window.TaskPlugin = {
         aiBusy: false
     },
     _modalDraft: null,
+    _activeModalKind: null,
+    _aiReqSeq: 0,
     sortables: [], // Runtime only, not in state
     // This script runs before js/app.js (and therefore before DB.init()), so
     // persistence must wait until the real database has been read at least once.
     _dbReady: false,
     _domMounted: false,
     _globalListenersBound: false,
+
+    _sameId(a, b) {
+        return a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b);
+    },
+
+    _activeProject() {
+        return this.state.projects.find(p => this._sameId(p.id, this.state.activeProjectId)) || null;
+    },
 
     _rootEl() {
         const all = document.querySelectorAll ? document.querySelectorAll('#task-plugin-root') : [];
@@ -114,6 +124,8 @@ window.TaskPlugin = {
                 if (nowDone !== null) {
                     const row = btn.closest('[data-task-row]');
                     btn.classList.toggle('is-checked', !!nowDone);
+                    const updated = this._findProjectAndColumn(null, taskId, projId || null);
+                    if (updated && updated.col) btn.dataset.colId = String(updated.col.id);
                     if (row) row.classList.toggle('is-done', !!nowDone);
                 }
             }
@@ -138,6 +150,9 @@ window.TaskPlugin = {
             const taskId = actionEl.dataset.taskId || '';
 
             switch (action) {
+                case 'toggle-sidebar':
+                    this.toggleSidebar();
+                    break;
                 case 'add-project':
                     this.addProject();
                     break;
@@ -192,7 +207,7 @@ window.TaskPlugin = {
                     break;
                 case 'toggle-tag-filter': {
                     const tag = actionEl.dataset.tag || '';
-                    this.ui.tagFilter = this.ui.tagFilter === tag ? '' : tag;
+                    this.ui.tagFilter = this.ui.tagFilter.toLowerCase() === tag.toLowerCase() ? '' : tag;
                     this.renderToolbar();
                     this.renderBoard();
                     break;
@@ -330,12 +345,27 @@ window.TaskPlugin = {
         });
 
         root.addEventListener('change', (e) => {
+            if (e.target && e.target.id === 'task-edit-project') {
+                const colSel = this._byId('task-edit-column');
+                const nextProj = this.state.projects.find(p => this._sameId(p.id, e.target.value));
+                if (colSel && nextProj) {
+                    const cols = (nextProj.columns && nextProj.columns.length) ? nextProj.columns : [];
+                    const wantDone = !!(this._modalDraft && this._modalDraft.done);
+                    const preferred = (wantDone && cols.find(c => this.isDoneColumn(c, nextProj)))
+                        || cols.find(c => !this.isDoneColumn(c, nextProj))
+                        || cols[0];
+                    colSel.innerHTML = cols.map(c =>
+                        `<option value="${this.esc(c.id)}" ${preferred && this._sameId(c.id, preferred.id) ? 'selected' : ''}>${this.esc(c.title)}</option>`
+                    ).join('');
+                }
+                return;
+            }
             const sel = e.target && e.target.closest ? e.target.closest('[data-task-move-col]') : null;
             if (sel && root.contains(sel)) {
                 const taskId = sel.dataset.taskId;
                 const fromColId = sel.dataset.fromColId;
                 const toColId = sel.value;
-                if (taskId && fromColId && toColId && fromColId !== toColId) {
+                if (taskId && fromColId && toColId && !this._sameId(fromColId, toColId)) {
                     this.moveTaskToColumn(fromColId, taskId, toColId);
                 }
                 return;
@@ -358,6 +388,15 @@ window.TaskPlugin = {
                     this.ui.inlineAddColId = null;
                     this.renderBoard();
                 }
+                return;
+            }
+            if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest) {
+                if (e.target.closest('button, input, select, textarea, a')) return;
+                const cardEl = e.target.closest('[data-task-action="open-task"]');
+                if (cardEl && root.contains(cardEl)) {
+                    e.preventDefault();
+                    this.openTaskModal(cardEl.dataset.colId || '', cardEl.dataset.taskId || null);
+                }
             }
         });
 
@@ -365,6 +404,11 @@ window.TaskPlugin = {
         if (colsEl && !colsEl._scrollBound) {
             colsEl._scrollBound = true;
             colsEl.addEventListener('scroll', () => this.updateScrollArrows(), { passive: true });
+            if (typeof ResizeObserver !== 'undefined' && !root._taskResizeObserver) {
+                const ro = new ResizeObserver(() => this.updateScrollArrows());
+                ro.observe(colsEl);
+                root._taskResizeObserver = ro;
+            }
         }
     },
 
@@ -422,6 +466,11 @@ window.TaskPlugin = {
         this.closeTaskModal();
         this.sortables.forEach(s => { try { s.destroy(); } catch (_) {} });
         this.sortables = [];
+        const root = this._rootEl();
+        if (root && root._taskResizeObserver) {
+            try { root._taskResizeObserver.disconnect(); } catch (_) {}
+            root._taskResizeObserver = null;
+        }
         this._domMounted = false;
     },
 
@@ -477,7 +526,7 @@ window.TaskPlugin = {
     toInputValue(raw) {
         const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(raw || '').trim());
         if (!m) return '';
-        return m[1] + 'T' + (m[2] || '18') + ':' + (m[3] || '00');
+        return m[1] + 'T' + (m[2] || '23') + ':' + (m[3] || '59');
     },
 
     _presetDeadlineValue(preset) {
@@ -515,7 +564,7 @@ window.TaskPlugin = {
     isTaskDueToday(task, col, project, now = new Date()) {
         if (!task || !task.deadline || this.isTaskDone(task, col, project)) return false;
         const d = this.parseDeadline(task.deadline);
-        return !!(d && d.getTime() >= now.getTime() && d.toDateString() === now.toDateString());
+        return !!(d && d.toDateString() === now.toDateString());
     },
 
     normalizeTask(raw) {
@@ -631,9 +680,9 @@ window.TaskPlugin = {
             const saved = window.DB.getPluginData('task');
             if (saved && Array.isArray(saved.projects)) {
                 this.state.projects = saved.projects;
-                const activeExists = saved.projects.some(p => p.id === saved.activeProjectId);
-                this.state.activeProjectId = activeExists
-                    ? saved.activeProjectId
+                const activeProj = saved.projects.find(p => this._sameId(p.id, saved.activeProjectId));
+                this.state.activeProjectId = activeProj
+                    ? activeProj.id
                     : (saved.projects.length > 0 ? saved.projects[0].id : null);
                 return;
             }
@@ -668,7 +717,7 @@ window.TaskPlugin = {
     },
 
     syncHeader() {
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         const nameEl = this._byId('active-project-name');
         if (nameEl) {
             nameEl.innerText = project ? project.name : this.getT('task_empty_board', 'Select a project');
@@ -732,7 +781,7 @@ window.TaskPlugin = {
     },
 
     async renameProject(id) {
-        const project = this.state.projects.find(p => p.id === id);
+        const project = this.state.projects.find(p => this._sameId(p.id, id));
         if (!project) return;
         const raw = await window.UI.prompt(this.getT('task_rename_project', 'Rename project') + ':', project.name);
         const name = raw ? raw.trim() : '';
@@ -743,7 +792,7 @@ window.TaskPlugin = {
     },
 
     cycleProjectColor(id) {
-        const project = this.state.projects.find(p => p.id === id);
+        const project = this.state.projects.find(p => this._sameId(p.id, id));
         if (!project) return;
         const cur = this.getProjectColor(project);
         const next = this.PROJECT_COLORS[(this.PROJECT_COLORS.indexOf(cur) + 1) % this.PROJECT_COLORS.length];
@@ -775,15 +824,15 @@ window.TaskPlugin = {
                 ? `<span class="task-proj-badge is-overdue">${st.overdue}</span>`
                 : (activeCount > 0 ? `<span class="task-proj-badge">${activeCount}</span>` : '');
             return `
-            <div class="project-node group ${p.id === this.state.activeProjectId ? 'active' : ''}" data-task-action="select-project" data-project-id="${this.esc(p.id)}">
+            <div class="project-node group ${this._sameId(p.id, this.state.activeProjectId) ? 'active' : ''}" data-task-action="select-project" data-project-id="${this.esc(p.id)}">
                 <button type="button" class="task-project-dot is-${color}" data-task-action="cycle-color" data-project-id="${this.esc(p.id)}" title="${this.esc(this.getT('task_project_color', 'Project color'))}" aria-label="${this.esc(this.getT('task_project_color', 'Project color'))}"></button>
                 <span class="flex-1 truncate">${this.esc(p.name)}</span>
                 ${badge}
                 <div class="project-actions shrink-0">
-                    <button type="button" class="p-1 hover:text-purple-500 transition" title="${this.esc(this.getT('task_rename_project', 'Rename project'))}" data-task-action="rename-project" data-project-id="${this.esc(p.id)}">
+                    <button type="button" class="task-proj-action-btn" title="${this.esc(this.getT('task_rename_project', 'Rename project'))}" data-task-action="rename-project" data-project-id="${this.esc(p.id)}">
                         <i data-lucide="pencil" class="w-3 h-3"></i>
                     </button>
-                    <button type="button" class="p-1 hover:text-red-500 transition" title="${this.esc(this.getT('task_delete', 'Delete'))}" data-task-action="delete-project" data-project-id="${this.esc(p.id)}">
+                    <button type="button" class="task-proj-action-btn is-danger" title="${this.esc(this.getT('task_delete', 'Delete'))}" data-task-action="delete-project" data-project-id="${this.esc(p.id)}">
                         <i data-lucide="trash-2" class="w-3 h-3"></i>
                     </button>
                 </div>
@@ -796,7 +845,7 @@ window.TaskPlugin = {
     renderToolbar() {
         const toolbar = this._byId('task-toolbar');
         if (!toolbar) return;
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) {
             toolbar.classList.add('hidden');
             return;
@@ -830,8 +879,16 @@ window.TaskPlugin = {
                 }
             }
             if (tags.length) {
+                let visibleTags = tags.slice(0, 10);
+                if (this.ui.tagFilter) {
+                    const want = this.ui.tagFilter.toLowerCase();
+                    const activeTag = tags.find(t => t.toLowerCase() === want);
+                    if (activeTag && !visibleTags.some(t => t.toLowerCase() === want)) {
+                        visibleTags = [...visibleTags.slice(0, 9), activeTag];
+                    }
+                }
                 tagWrap.classList.remove('hidden');
-                tagWrap.innerHTML = tags.slice(0, 10).map(tag => `
+                tagWrap.innerHTML = visibleTags.map(tag => `
                     <button type="button" class="task-filter-pill ${this.ui.tagFilter.toLowerCase() === tag.toLowerCase() ? 'is-active' : ''}" data-task-action="toggle-tag-filter" data-tag="${this.esc(tag)}">#${this.esc(tag)}</button>
                 `).join('');
             } else {
@@ -858,10 +915,15 @@ window.TaskPlugin = {
         }
         const q = this.ui.search.trim().toLowerCase();
         if (q) {
+            const rawTags = Array.isArray(task.tags) ? task.tags : [];
+            const tagTerms = rawTags.flatMap(t => {
+                const clean = String(t || '').trim().replace(/^#+/, '');
+                return clean ? [clean, '#' + clean] : [];
+            });
             const haystack = [
                 task.title || '',
                 task.desc || '',
-                ...(Array.isArray(task.tags) ? task.tags : []),
+                ...tagTerms,
                 ...(Array.isArray(task.subtasks) ? task.subtasks.map(s => s.title || '') : [])
             ].join(' ').toLowerCase();
             if (!haystack.includes(q)) return false;
@@ -904,7 +966,7 @@ window.TaskPlugin = {
             : '';
         const hasMeta = !!(prioBadge || deadlineBadge || subBadge || tagChips);
         return `
-            <div class="task-card ${prioClass} ${done ? 'is-done' : ''}" data-id="${this.esc(t.id)}" data-task-action="open-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}">
+            <div class="task-card ${prioClass} ${done ? 'is-done' : ''}" tabindex="0" data-id="${this.esc(t.id)}" data-task-action="open-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}">
                 <div class="task-card-top">
                     <button type="button" class="task-check-btn ${done ? 'is-checked' : ''}" data-task-action="toggle-done" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}" title="${this.esc(this.getT(done ? 'task_mark_undone' : 'task_mark_done', 'Toggle done'))}" aria-label="${this.esc(this.getT(done ? 'task_mark_undone' : 'task_mark_done', 'Toggle done'))}">
                         <i data-lucide="check" class="w-3 h-3"></i>
@@ -926,12 +988,12 @@ window.TaskPlugin = {
         this.sortables = [];
 
         this.syncHeader();
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) {
             container.classList.remove('is-list-mode');
             container.innerHTML = `
-                <div class="flex-1 flex flex-col items-center justify-center text-gray-400 opacity-75 p-8 text-center gap-4">
-                    <i data-lucide="clipboard-check" class="w-16 h-16 opacity-60"></i>
+                <div class="task-empty-state">
+                    <i data-lucide="clipboard-check" class="w-16 h-16 task-empty-icon"></i>
                     <p>${this.esc(this.getT('task_empty_board'))}</p>
                 </div>`;
             this.updateScrollArrows();
@@ -942,9 +1004,9 @@ window.TaskPlugin = {
         if (!project.columns || project.columns.length === 0) {
             container.classList.remove('is-list-mode');
             container.innerHTML = `
-                <div class="flex-1 flex flex-col items-center justify-center text-gray-400 p-8 text-center gap-4">
-                    <i data-lucide="columns" class="w-12 h-12 opacity-60"></i>
-                    <p class="text-sm">${this.esc(this.getT('task_empty_columns', 'No columns yet. Add one to organize tasks.'))}</p>
+                <div class="task-empty-state">
+                    <i data-lucide="columns" class="w-12 h-12 task-empty-icon"></i>
+                    <p>${this.esc(this.getT('task_empty_columns', 'No columns yet. Add one to organize tasks.'))}</p>
                     <button type="button" class="btn-task btn-task-primary flex items-center gap-2" data-task-action="add-column">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         ${this.esc(this.getT('task_add_first_column', 'Add Column'))}
@@ -972,7 +1034,7 @@ window.TaskPlugin = {
             const allTasks = Array.isArray(col.tasks) ? col.tasks : [];
             const visibleTasks = filtering ? allTasks.filter(t => this.taskMatchesFilters(t, col, project)) : allTasks;
             totalVisible += visibleTasks.length;
-            const inlineActive = this.ui.inlineAddColId === col.id;
+            const inlineActive = this._sameId(this.ui.inlineAddColId, col.id);
             const countText = filtering && visibleTasks.length !== allTasks.length
                 ? `${visibleTasks.length}/${allTasks.length}`
                 : `${allTasks.length}`;
@@ -987,13 +1049,13 @@ window.TaskPlugin = {
                     </div>
                     <div class="flex items-center gap-0.5 shrink-0">
                         ${isDoneCol && allTasks.length > 0 ? `
-                        <button type="button" class="p-1.5 text-gray-400 hover:text-emerald-500 transition rounded-lg" title="${this.esc(this.getT('task_clear_done', 'Clear done'))}" data-task-action="clear-done-col" data-col-id="${this.esc(col.id)}">
+                        <button type="button" class="task-col-action-btn is-clear" title="${this.esc(this.getT('task_clear_done', 'Clear done'))}" data-task-action="clear-done-col" data-col-id="${this.esc(col.id)}">
                             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                         </button>` : ''}
-                        <button type="button" class="p-1.5 text-gray-400 hover:text-purple-500 transition rounded-lg" title="${this.esc(this.getT('task_rename_column', 'Rename column'))}" data-task-action="rename-column" data-col-id="${this.esc(col.id)}">
+                        <button type="button" class="task-col-action-btn is-edit" title="${this.esc(this.getT('task_rename_column', 'Rename column'))}" data-task-action="rename-column" data-col-id="${this.esc(col.id)}">
                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                         </button>
-                        <button type="button" class="p-1.5 text-gray-400 hover:text-red-500 transition rounded-lg" title="${this.esc(this.getT('task_delete', 'Delete'))}" data-task-action="delete-column" data-col-id="${this.esc(col.id)}">
+                        <button type="button" class="task-col-action-btn is-danger" title="${this.esc(this.getT('task_delete', 'Delete'))}" data-task-action="delete-column" data-col-id="${this.esc(col.id)}">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -1020,6 +1082,18 @@ window.TaskPlugin = {
                 </button>`}
             </div>`;
         }).join('');
+
+        if (filtering && totalVisible === 0) {
+            container.innerHTML = `
+                <div class="task-empty-state">
+                    <i data-lucide="search-x" class="w-10 h-10 task-empty-icon"></i>
+                    <p>${this.esc(this.getT('task_no_matches', 'No matching tasks.'))}</p>
+                    <button type="button" class="btn-task btn-task-outline" data-task-action="clear-filters">${this.esc(this.getT('task_filter_clear', 'Reset filters'))}</button>
+                </div>`;
+            this.updateScrollArrows();
+            this._refreshIcons();
+            return;
+        }
 
         container.innerHTML = colsHtml;
 
@@ -1068,7 +1142,7 @@ window.TaskPlugin = {
             <section class="task-list-group" data-col-id="${this.esc(col.id)}">
                 <header class="task-list-group-head">
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm ${isDoneCol ? 'text-emerald-500' : ''}">${this.esc(col.title)}</span>
+                        <span class="font-bold text-sm ${isDoneCol ? 'task-list-done-title' : ''}">${this.esc(col.title)}</span>
                         <span class="column-count">${tasks.length}</span>
                     </div>
                     <button type="button" class="btn-task btn-task-outline" style="padding:4px 9px;font-size:0.7rem" data-task-action="add-task" data-col-id="${this.esc(col.id)}">
@@ -1079,13 +1153,15 @@ window.TaskPlugin = {
                     ${tasks.length ? tasks.map(raw => {
                         const t = Object.assign({ priority: 'none', tags: [], subtasks: [], done: false }, raw);
                         const done = this.isTaskDone(t, col, project);
+                        const prioClass = (t.priority && t.priority !== 'none') ? `prio-${this.esc(t.priority)}` : '';
                         const dlBadge = this.renderDeadlineBadge(t, col, project);
                         const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
                         const subBadge = subs.length ? `<span class="task-meta-chip">${subs.filter(s => s && s.done).length}/${subs.length}</span>` : '';
-                        const colOpts = project.columns.map(c => `<option value="${this.esc(c.id)}" ${c.id === col.id ? 'selected' : ''}>${this.esc(c.title)}</option>`).join('');
+                        const colOpts = project.columns.map(c => `<option value="${this.esc(c.id)}" ${this._sameId(c.id, col.id) ? 'selected' : ''}>${this.esc(c.title)}</option>`).join('');
+                        const toggleTitle = this.getT(done ? 'task_mark_undone' : 'task_mark_done', 'Toggle done');
                         return `
-                        <div class="task-list-row ${done ? 'is-done' : ''}" data-task-action="open-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}">
-                            <button type="button" class="task-check-btn ${done ? 'is-checked' : ''}" data-task-action="toggle-done" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}">
+                        <div class="task-list-row ${prioClass} ${done ? 'is-done' : ''}" tabindex="0" data-task-action="open-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}">
+                            <button type="button" class="task-check-btn ${done ? 'is-checked' : ''}" data-task-action="toggle-done" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(t.id)}" title="${this.esc(toggleTitle)}" aria-label="${this.esc(toggleTitle)}">
                                 <i data-lucide="check" class="w-3 h-3"></i>
                             </button>
                             <div class="flex-1 min-w-0">
@@ -1098,15 +1174,15 @@ window.TaskPlugin = {
                             </div>
                             <select class="task-list-col-select" data-task-move-col data-task-id="${this.esc(t.id)}" data-from-col-id="${this.esc(col.id)}" onclick="event.stopPropagation()">${colOpts}</select>
                         </div>`;
-                    }).join('') : `<div class="p-4 text-xs text-gray-400 italic">${this.esc(this.getT('task_show_no_tasks', 'No tasks yet.'))}</div>`}
+                    }).join('') : `<div class="task-list-group-empty">${this.esc(this.getT('task_show_no_tasks', 'No tasks yet.'))}</div>`}
                 </div>
             </section>`;
         }).filter(Boolean).join('');
 
         container.innerHTML = groupsHtml || `
-            <div class="flex-1 flex flex-col items-center justify-center text-gray-400 p-8 text-center gap-3">
-                <i data-lucide="search-x" class="w-10 h-10 opacity-60"></i>
-                <p class="text-sm">${this.esc(this.getT('task_no_matches', 'No matching tasks.'))}</p>
+            <div class="task-empty-state">
+                <i data-lucide="search-x" class="w-10 h-10 task-empty-icon"></i>
+                <p>${this.esc(this.getT('task_no_matches', 'No matching tasks.'))}</p>
                 <button type="button" class="btn-task btn-task-outline" data-task-action="clear-filters">${this.esc(this.getT('task_filter_clear', 'Reset filters'))}</button>
             </div>`;
     },
@@ -1167,6 +1243,7 @@ window.TaskPlugin = {
             done: this.isDoneColumn(col, project)
         });
         this.ui.inlineAddColId = null;
+        this.renderToolbar();
         this.renderBoard();
         this.renderProjects();
         this.saveState();
@@ -1183,16 +1260,17 @@ window.TaskPlugin = {
         if (project.columns.length > 1) {
             const doneCol = project.columns.find(c => this.isDoneColumn(c, project));
             const todoCol = project.columns.find(c => !this.isDoneColumn(c, project)) || project.columns[0];
-            if (nextDone && doneCol && doneCol !== col) {
-                col.tasks = col.tasks.filter(t => t.id !== task.id);
+            if (nextDone && doneCol && !this._sameId(doneCol.id, col.id)) {
+                col.tasks = col.tasks.filter(t => !this._sameId(t.id, task.id));
                 doneCol.tasks.unshift(task);
-            } else if (!nextDone && this.isDoneColumn(col, project) && todoCol && todoCol !== col) {
-                col.tasks = col.tasks.filter(t => t.id !== task.id);
+            } else if (!nextDone && this.isDoneColumn(col, project) && todoCol && !this._sameId(todoCol.id, col.id)) {
+                col.tasks = col.tasks.filter(t => !this._sameId(t.id, task.id));
                 todoCol.tasks.push(task);
             }
         }
 
         this.renderProjects();
+        this.renderToolbar();
         this.renderBoard();
         this.saveState();
         return nextDone;
@@ -1201,9 +1279,9 @@ window.TaskPlugin = {
     moveTaskToColumn(fromColId, taskId, toColId) {
         const { project, col, task } = this._findProjectAndColumn(fromColId, taskId);
         if (!project || !col || !task) return;
-        const toCol = project.columns.find(c => String(c.id) === String(toColId));
-        if (!toCol || toCol === col) return;
-        col.tasks = col.tasks.filter(t => t.id !== task.id);
+        const toCol = project.columns.find(c => this._sameId(c.id, toColId));
+        if (!toCol || this._sameId(toCol.id, col.id)) return;
+        col.tasks = col.tasks.filter(t => !this._sameId(t.id, task.id));
         toCol.tasks.push(task);
         if (this.isDoneColumn(toCol, project)) {
             task.done = true;
@@ -1213,13 +1291,14 @@ window.TaskPlugin = {
             task.completedAt = '';
         }
         this.renderProjects();
+        this.renderToolbar();
         this.renderBoard();
         this.saveState();
     },
 
     handleColumnReorder(evt) {
         if (!evt || evt.oldIndex === evt.newIndex) return;
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project || !Array.isArray(project.columns)) return;
         const [moved] = project.columns.splice(evt.oldIndex, 1);
         if (!moved) return;
@@ -1229,27 +1308,35 @@ window.TaskPlugin = {
     },
 
     handleTaskMove(evt) {
-        if (evt.from === evt.to && evt.oldIndex === evt.newIndex) return;
-        const fromColId = (evt.from.dataset && evt.from.dataset.listColId) || evt.from.id.replace('list-', '');
-        const toColId = (evt.to.dataset && evt.to.dataset.listColId) || evt.to.id.replace('list-', '');
-        const taskId = evt.item.getAttribute('data-id');
-        const newIndex = evt.newIndex;
+        if (!evt || (evt.from === evt.to && evt.oldIndex === evt.newIndex)) return;
+        const fromColId = (evt.from.dataset && evt.from.dataset.listColId) || evt.from.id.replace(/^list-/, '');
+        const toColId = (evt.to.dataset && evt.to.dataset.listColId) || evt.to.id.replace(/^list-/, '');
+        const taskId = evt.item.getAttribute('data-id') || (evt.item.dataset && evt.item.dataset.taskId);
 
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) return;
 
-        const fromCol = project.columns.find(c => c.id === fromColId);
-        const toCol = project.columns.find(c => c.id === toColId);
+        const fromCol = project.columns.find(c => this._sameId(c.id, fromColId));
+        const toCol = project.columns.find(c => this._sameId(c.id, toColId));
         if (!fromCol || !toCol) return;
 
-        const taskIndex = fromCol.tasks.findIndex(t => t.id === taskId);
+        const taskIndex = fromCol.tasks.findIndex(t => this._sameId(t.id, taskId));
         if (taskIndex === -1) return;
 
         const [task] = fromCol.tasks.splice(taskIndex, 1);
         if (!task) return;
 
-        toCol.tasks.splice(newIndex, 0, task);
-        evt.item.dataset.colId = toColId;
+        // Compute destination index relative to the next DOM sibling inside the unfiltered array
+        const nextEl = evt.item && evt.item.nextElementSibling;
+        const nextTaskId = nextEl && ((nextEl.dataset && nextEl.dataset.taskId) || (nextEl.getAttribute && nextEl.getAttribute('data-id')));
+        const nextIdx = nextTaskId ? toCol.tasks.findIndex(t => this._sameId(t.id, nextTaskId)) : -1;
+        if (nextIdx !== -1) {
+            toCol.tasks.splice(nextIdx, 0, task);
+        } else {
+            toCol.tasks.push(task);
+        }
+
+        evt.item.dataset.colId = String(toCol.id);
 
         if (this.isDoneColumn(toCol, project)) {
             task.done = true;
@@ -1259,19 +1346,30 @@ window.TaskPlugin = {
             task.completedAt = '';
         }
 
-        // Scoped inside live root (avoids mutating Desktop Mode cloned snapshots)
-        const fromBadge = this._q(`[data-col-count="${fromColId}"]`);
-        if (fromBadge) fromBadge.textContent = String(fromCol.tasks.length);
-        const toBadge = this._q(`[data-col-count="${toColId}"]`);
-        if (toBadge) toBadge.textContent = String(toCol.tasks.length);
+        // Scoped inside live root without CSS attribute selector interpolation
+        const root = this._rootEl();
+        if (root) {
+            const filtering = this.hasActiveFilters();
+            const fmtCount = (column) => {
+                const all = Array.isArray(column.tasks) ? column.tasks : [];
+                if (!filtering) return String(all.length);
+                const vis = all.filter(item => this.taskMatchesFilters(item, column, project)).length;
+                return vis !== all.length ? `${vis}/${all.length}` : String(all.length);
+            };
+            root.querySelectorAll('[data-col-count]').forEach(el => {
+                if (this._sameId(el.dataset.colCount, fromCol.id)) el.textContent = fmtCount(fromCol);
+                else if (this._sameId(el.dataset.colCount, toCol.id)) el.textContent = fmtCount(toCol);
+            });
+        }
 
         this.renderProjects();
+        this.renderToolbar();
         this.renderBoard();
         this.saveState();
     },
 
     async addColumn() {
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) return;
 
         const raw = await window.UI.prompt(this.getT('task_new_column') + ':');
@@ -1288,9 +1386,9 @@ window.TaskPlugin = {
     },
 
     async renameColumn(colId) {
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) return;
-        const col = project.columns.find(c => c.id === colId);
+        const col = project.columns.find(c => this._sameId(c.id, colId));
         if (!col) return;
         const raw = await window.UI.prompt(this.getT('task_rename_column', 'Rename column') + ':', col.title);
         const title = raw ? raw.trim() : '';
@@ -1301,13 +1399,14 @@ window.TaskPlugin = {
     },
 
     async clearDoneColumn(colId) {
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) return;
-        const col = project.columns.find(c => c.id === colId);
+        const col = project.columns.find(c => this._sameId(c.id, colId));
         if (!col || !col.tasks.length) return;
         if (!(await window.UI.confirm(this.getT('task_confirm_clear_done', 'Remove all completed tasks in this column?')))) return;
         col.tasks = [];
         this.renderProjects();
+        this.renderToolbar();
         this.renderBoard();
         this.saveState();
     },
@@ -1400,6 +1499,7 @@ window.TaskPlugin = {
         if (!project || !col) return;
         const base = task ? this.normalizeTask(task) : this.normalizeTask(Object.assign({ done: this.isDoneColumn(col, project) }, prefill || {}));
 
+        this._activeModalKind = 'task';
         this._modalDraft = {
             colId: col.id,
             taskId: task ? task.id : null,
@@ -1417,10 +1517,10 @@ window.TaskPlugin = {
         if (titleHead) titleHead.textContent = this.getT('task_modal_header', 'Task');
 
         const projOptions = this.state.projects.map(p =>
-            `<option value="${this.esc(p.id)}" ${p.id === project.id ? 'selected' : ''}>${this.esc(p.name)}</option>`
+            `<option value="${this.esc(p.id)}" ${this._sameId(p.id, project.id) ? 'selected' : ''}>${this.esc(p.name)}</option>`
         ).join('');
         const colOptions = project.columns.map(c =>
-            `<option value="${this.esc(c.id)}" ${c.id === col.id ? 'selected' : ''}>${this.esc(c.title)}</option>`
+            `<option value="${this.esc(c.id)}" ${this._sameId(c.id, col.id) ? 'selected' : ''}>${this.esc(c.title)}</option>`
         ).join('');
 
         content.innerHTML = `
@@ -1486,7 +1586,7 @@ window.TaskPlugin = {
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-2 pt-3 border-t border-gray-100 dark:border-gray-700">
+            <div class="task-modal-footer">
                 <button type="button" class="btn-task btn-task-primary flex-1" data-task-action="save-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(taskId || '')}">
                     ${this.esc(taskId ? this.getT('task_save') : this.getT('task_create'))}
                 </button>
@@ -1497,7 +1597,7 @@ window.TaskPlugin = {
                 <button type="button" class="btn-task btn-task-outline" title="${this.esc(this.getT('task_duplicate', 'Duplicate'))}" data-task-action="duplicate-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(taskId)}">
                     <i data-lucide="copy" class="w-4 h-4"></i>
                 </button>
-                <button type="button" class="px-3 py-2 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-600 dark:text-red-400 rounded-xl font-bold transition" title="${this.esc(this.getT('task_delete'))}" data-task-action="delete-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(taskId)}">
+                <button type="button" class="btn-task btn-task-danger" title="${this.esc(this.getT('task_delete'))}" data-task-action="delete-task" data-col-id="${this.esc(col.id)}" data-task-id="${this.esc(taskId)}">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>` : ''}
             </div>
@@ -1542,6 +1642,7 @@ window.TaskPlugin = {
     },
 
     closeTaskModal() {
+        this._activeModalKind = null;
         this._modalDraft = null;
         this._syncModalHeaderToggle();
         const modal = this._byId('task-detail-modal');
@@ -1569,28 +1670,32 @@ window.TaskPlugin = {
         if (!project || !col) return;
 
         const targetProjectId = (projSelectEl && projSelectEl.value) ? projSelectEl.value : project.id;
-        const targetProject = this.state.projects.find(p => String(p.id) === String(targetProjectId)) || project;
+        const targetProject = this.state.projects.find(p => this._sameId(p.id, targetProjectId)) || project;
         if (!targetProject.columns || targetProject.columns.length === 0) {
             targetProject.columns = this.getDefaultColumns();
         }
 
+        const draft = this._modalDraft || { priority: 'none', tags: [], subtasks: [], done: false };
+        const selectedColId = (colSelectEl && colSelectEl.value) ? colSelectEl.value : '';
         let targetCol = col;
-        if (targetProject !== project) {
-            const draftDone = this._modalDraft ? !!this._modalDraft.done : false;
-            targetCol = (draftDone && targetProject.columns.find(c => this.isDoneColumn(c, targetProject)))
+        if (!this._sameId(targetProject.id, project.id)) {
+            const chosenCol = selectedColId ? targetProject.columns.find(c => this._sameId(c.id, selectedColId)) : null;
+            targetCol = chosenCol
+                || (draft.done && targetProject.columns.find(c => this.isDoneColumn(c, targetProject)))
                 || targetProject.columns.find(c => !this.isDoneColumn(c, targetProject))
                 || targetProject.columns[0];
         } else {
-            const targetColId = (colSelectEl && colSelectEl.value) ? colSelectEl.value : col.id;
-            targetCol = project.columns.find(c => String(c.id) === String(targetColId)) || col;
+            targetCol = (selectedColId && targetProject.columns.find(c => this._sameId(c.id, selectedColId))) || col;
         }
 
-        const draft = this._modalDraft || { priority: 'none', tags: [], subtasks: [], done: false };
         let finalDone = !!draft.done;
-        if (targetCol !== col) {
+        if (!this._sameId(targetCol.id, col.id)) {
             if (this.isDoneColumn(targetCol, targetProject)) finalDone = true;
             else if (this.isDoneColumn(col, project)) finalDone = false;
-        } else if (this.isDoneColumn(targetCol, targetProject) && !finalDone && targetProject.columns.length > 1) {
+        } else if (finalDone && !this.isDoneColumn(targetCol, targetProject) && targetProject.columns.length > 1) {
+            const doneCol = targetProject.columns.find(c => this.isDoneColumn(c, targetProject));
+            if (doneCol) targetCol = doneCol;
+        } else if (!finalDone && this.isDoneColumn(targetCol, targetProject) && targetProject.columns.length > 1) {
             // Reopened inside a Done column -> move back to first active column automatically
             const todoCol = targetProject.columns.find(c => !this.isDoneColumn(c, targetProject));
             if (todoCol) targetCol = todoCol;
@@ -1608,8 +1713,8 @@ window.TaskPlugin = {
             task.subtasks = draft.subtasks.map(s => ({ ...s }));
             task.done = finalDone;
             task.completedAt = completedAt;
-            if (targetCol !== col) {
-                col.tasks = col.tasks.filter(t => t.id !== task.id);
+            if (!this._sameId(targetCol.id, col.id)) {
+                col.tasks = col.tasks.filter(t => !this._sameId(t.id, task.id));
                 targetCol.tasks.push(task);
             }
         } else {
@@ -1642,10 +1747,11 @@ window.TaskPlugin = {
         copy.done = false;
         copy.completedAt = '';
         copy.subtasks = copy.subtasks.map(s => ({ ...s, id: this._uid('s'), done: false }));
-        const idx = col.tasks.findIndex(t => t.id === task.id);
+        const idx = col.tasks.findIndex(t => this._sameId(t.id, task.id));
         col.tasks.splice(idx >= 0 ? idx + 1 : col.tasks.length, 0, copy);
         this.closeTaskModal();
         this.renderProjects();
+        this.renderToolbar();
         this.renderBoard();
         this.saveState();
     },
@@ -1654,7 +1760,7 @@ window.TaskPlugin = {
         if (!(await window.UI.confirm(this.getT('task_confirm_delete', 'Delete this task?')))) return;
         const { col, task } = this._findProjectAndColumn(colId, taskId);
         if (!col || !task) return;
-        col.tasks = col.tasks.filter(t => t.id !== task.id);
+        col.tasks = col.tasks.filter(t => !this._sameId(t.id, task.id));
 
         this.closeTaskModal();
         this.renderProjects();
@@ -1665,9 +1771,9 @@ window.TaskPlugin = {
 
     async deleteColumn(colId) {
         if (!(await window.UI.confirm(this.getT('task_confirm_delete_column', 'Delete column with all tasks?')))) return;
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) return;
-        project.columns = project.columns.filter(c => c.id !== colId);
+        project.columns = project.columns.filter(c => !this._sameId(c.id, colId));
         this.renderProjects();
         this.renderToolbar();
         this.renderBoard();
@@ -1676,8 +1782,8 @@ window.TaskPlugin = {
 
     async deleteProject(id) {
         if (!(await window.UI.confirm(this.getT('task_confirm_delete_project', 'Delete project with all tasks?')))) return;
-        this.state.projects = this.state.projects.filter(p => p.id !== id);
-        if (this.state.activeProjectId === id) {
+        this.state.projects = this.state.projects.filter(p => !this._sameId(p.id, id));
+        if (this._sameId(this.state.activeProjectId, id)) {
             this.state.activeProjectId = this.state.projects.length > 0 ? this.state.projects[0].id : null;
         }
         this.selectProject(this.state.activeProjectId);
@@ -1745,16 +1851,24 @@ window.TaskPlugin = {
         }
 
         const btn = this._byId('btn-task-ai-breakdown');
+        const reqSeq = ++this._aiReqSeq;
+        const draftRef = this._modalDraft;
         this.ui.aiBusy = true;
         if (btn) btn.disabled = true;
 
         try {
             const lang = (window.aruState && window.aruState.lang) || 'ru';
             const sys = window.app && typeof window.app.updateSystemPrompt === 'function'
-                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'task', isPrivate: false })
+                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'task', isPrivate: false }, { skipSetLLM: true })
                 : null;
             const prompt = `Break the following task into 3 to 6 short, actionable checklist subtasks in language "${lang}". Return ONLY a valid JSON array of concise strings, with no extra prose or tags.\nTask: ${title}${desc ? `\nDetails: ${desc}` : ''}`;
             const raw = await llm.sendMessage([], prompt, sys && sys.prompt ? { systemInstruction: sys.prompt, ageMode: sys.mode } : {});
+            if (reqSeq !== this._aiReqSeq || draftRef !== this._modalDraft || this._activeModalKind !== 'task') return;
+            if (safety && typeof safety.isChildMode === 'function' && safety.isChildMode()
+                && typeof safety.checkOutput === 'function' && safety.checkOutput(raw)) {
+                window.UI?.showToast?.(this.getT('task_ai_blocked_child', safety.getRefusal('output')), 'shield');
+                return;
+            }
             const steps = this._parseAiSubtasks(raw);
             if (!steps.length) throw new Error('No subtasks parsed');
             for (const step of steps) {
@@ -1765,6 +1879,7 @@ window.TaskPlugin = {
             this._renderModalSubtasks();
             window.UI?.showToast?.(this.getT('task_ai_apply', 'Subtasks added'), 'sparkles');
         } catch (err) {
+            if (reqSeq !== this._aiReqSeq || draftRef !== this._modalDraft || this._activeModalKind !== 'task') return;
             console.error('TaskPlugin: aiBreakDownTask failed', err);
             window.UI?.showToast?.(this.getT('task_ai_error', 'AI request failed.'), 'alert-circle');
         } finally {
@@ -1774,7 +1889,8 @@ window.TaskPlugin = {
     },
 
     async openAiPlannerModal() {
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        if (this.ui.aiBusy) return;
+        const project = this._activeProject();
         if (!project) return;
         const llm = window.app && window.app.llm;
         if (!llm || (llm.llmType !== 'custom' && !llm.apiKey)) {
@@ -1782,17 +1898,43 @@ window.TaskPlugin = {
             return;
         }
 
+        const activeTasks = [];
+        for (const col of (project.columns || [])) {
+            for (const t of (col.tasks || [])) {
+                if (this.isTaskDone(t, col, project)) continue;
+                const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
+                activeTasks.push(`- [${col.title}] "${t.title}"${t.priority && t.priority !== 'none' ? ` [prio:${t.priority}]` : ''}${t.deadline ? ` [due:${t.deadline}]` : ''}${subs.length ? ` [sub:${subs.filter(s => s.done).length}/${subs.length}]` : ''}`);
+            }
+        }
+
+        const safety = window.Safety;
+        if (safety && typeof safety.isChildMode === 'function' && safety.isChildMode()) {
+            const hit = typeof safety.checkInput === 'function'
+                ? safety.checkInput(`${project.name} ${activeTasks.slice(0, 40).join(' ')}`)
+                : null;
+            if (hit) {
+                window.UI?.showToast?.(this.getT('task_ai_blocked_child', safety.getRefusal(hit)), 'shield');
+                return;
+            }
+        }
+
         this._modalDraft = null;
+        this._activeModalKind = 'ai-plan';
+        const reqSeq = ++this._aiReqSeq;
+        this.ui.aiBusy = true;
         this._syncModalHeaderToggle();
         const modal = this._byId('task-detail-modal');
         const content = this._byId('task-modal-content');
         const titleHead = this._byId('task-modal-title');
-        if (!modal || !content) return;
+        if (!modal || !content) {
+            this.ui.aiBusy = false;
+            return;
+        }
         if (titleHead) titleHead.textContent = this.getT('task_ai_plan_title', 'Smart Project Plan');
 
         content.innerHTML = `
-            <p class="text-xs text-gray-500 m-0">${this.esc(this.getT('task_ai_plan_hint', 'Aru is analyzing your tasks...'))}</p>
-            <div class="flex items-center gap-2.5 py-6 justify-center text-sm font-medium text-purple-600 dark:text-purple-300">
+            <p class="task-ai-hint">${this.esc(this.getT('task_ai_plan_hint', 'Aru is analyzing your tasks...'))}</p>
+            <div class="task-ai-loading">
                 <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
                 <span>${this.esc(this.getT('task_ai_loading', 'Aru is thinking...'))}</span>
             </div>`;
@@ -1800,43 +1942,45 @@ window.TaskPlugin = {
         this._refreshIcons();
 
         try {
-            const activeTasks = [];
-            for (const col of (project.columns || [])) {
-                for (const t of (col.tasks || [])) {
-                    if (this.isTaskDone(t, col, project)) continue;
-                    const subs = Array.isArray(t.subtasks) ? t.subtasks : [];
-                    activeTasks.push(`- [${col.title}] "${t.title}"${t.priority && t.priority !== 'none' ? ` [prio:${t.priority}]` : ''}${t.deadline ? ` [due:${t.deadline}]` : ''}${subs.length ? ` [sub:${subs.filter(s => s.done).length}/${subs.length}]` : ''}`);
-                }
-            }
             const lang = (window.aruState && window.aruState.lang) || 'ru';
             const sys = window.app && typeof window.app.updateSystemPrompt === 'function'
-                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'task', isPrivate: false })
+                ? window.app.updateSystemPrompt({ type: 'plugin', pluginId: 'task', isPrivate: false }, { skipSetLLM: true })
                 : null;
             const prompt = `Review active tasks in project "${project.name}" and write a short, practical plan in language "${lang}" (1. Top 3 priorities for today, 2. Overdue triage if any, 3. Quick next wins). Output ONLY clean Markdown prose/lists. Do NOT include any [[TOOL:...]], [[TASK:...]], [[ARU_SUGGESTIONS]], or other [[...]] system tags.\nTasks:\n${activeTasks.slice(0, 40).join('\n') || '(no active tasks)'}`;
             const raw = await llm.sendMessage([], prompt, sys && sys.prompt ? { systemInstruction: sys.prompt, ageMode: sys.mode } : {});
-            const cleaned = this._stripChatTags(raw);
+            let cleaned = this._stripChatTags(raw);
+            if (safety && typeof safety.isChildMode === 'function' && safety.isChildMode()
+                && typeof safety.checkOutput === 'function' && safety.checkOutput(cleaned)) {
+                cleaned = safety.getRefusal('output');
+            }
+            const curModal = this._byId('task-detail-modal');
+            if (reqSeq !== this._aiReqSeq || this._activeModalKind !== 'ai-plan' || !curModal || curModal.classList.contains('hidden')) return;
             const rendered = (window.UI && typeof window.UI.parseMarkdownWithMath === 'function')
                 ? window.UI.parseMarkdownWithMath(cleaned)
                 : `<pre class="whitespace-pre-wrap text-xs">${this.esc(cleaned)}</pre>`;
-            if (!this._byId('task-detail-modal') || this._byId('task-detail-modal').classList.contains('hidden')) return;
             content.innerHTML = `
                 <div class="prose prose-sm dark:prose-invert max-w-none break-words">${rendered}</div>
-                <div class="flex justify-end pt-2 border-t border-gray-100 dark:border-gray-700">
+                <div class="task-modal-footer">
                     <button type="button" class="btn-task btn-task-outline" data-task-action="close-modal">${this.esc(this.getT('task_cancel', 'Close'))}</button>
                 </div>`;
         } catch (err) {
+            const curModal = this._byId('task-detail-modal');
+            if (reqSeq !== this._aiReqSeq || this._activeModalKind !== 'ai-plan' || !curModal || curModal.classList.contains('hidden')) return;
             console.error('TaskPlugin: openAiPlannerModal failed', err);
             content.innerHTML = `
-                <p class="text-xs text-red-500 m-0">${this.esc(this.getT('task_ai_error', 'AI request failed.'))}</p>
-                <div class="flex justify-end pt-2">
+                <p class="task-error-text">${this.esc(this.getT('task_ai_error', 'AI request failed.'))}</p>
+                <div class="task-modal-footer">
                     <button type="button" class="btn-task btn-task-outline" data-task-action="close-modal">${this.esc(this.getT('task_cancel', 'Close'))}</button>
                 </div>`;
+        } finally {
+            this.ui.aiBusy = false;
         }
     },
 
     // ---------- Backup: Export (Markdown / JSON) & Import ----------
 
     openBackupModal() {
+        this._activeModalKind = 'backup';
         this._modalDraft = null;
         this._syncModalHeaderToggle();
         const modal = this._byId('task-detail-modal');
@@ -1844,7 +1988,7 @@ window.TaskPlugin = {
         const titleHead = this._byId('task-modal-title');
         if (!modal || !content) return;
         if (titleHead) titleHead.textContent = this.getT('task_export_import', 'Backup');
-        const hasProject = !!this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const hasProject = !!this._activeProject();
 
         content.innerHTML = `
             <div class="flex flex-col gap-2.5">
@@ -1858,7 +2002,7 @@ window.TaskPlugin = {
                     <i data-lucide="upload" class="w-4 h-4"></i>${this.esc(this.getT('task_import_json', 'Import JSON'))}
                 </button>
             </div>
-            <div class="flex justify-end pt-2 border-t border-gray-100 dark:border-gray-700">
+            <div class="task-modal-footer">
                 <button type="button" class="btn-task btn-task-outline" data-task-action="close-modal">${this.esc(this.getT('task_cancel', 'Cancel'))}</button>
             </div>`;
         modal.classList.remove('hidden');
@@ -1878,13 +2022,13 @@ window.TaskPlugin = {
     },
 
     buildMarkdownExport(project) {
-        const p = project || this.state.projects.find(item => item.id === this.state.activeProjectId);
+        const p = project || this._activeProject();
         if (!p) return '';
         const lines = [`# ${p.name}`, ''];
         for (const col of (p.columns || [])) {
             lines.push(`## ${col.title}`);
             if (!col.tasks || col.tasks.length === 0) {
-                lines.push('_—_');
+                lines.push('-');
             } else {
                 for (const t of col.tasks) {
                     const mark = this.isTaskDone(t, col, p) ? 'x' : ' ';
@@ -1905,7 +2049,7 @@ window.TaskPlugin = {
     },
 
     exportMarkdown() {
-        const project = this.state.projects.find(p => p.id === this.state.activeProjectId);
+        const project = this._activeProject();
         if (!project) return;
         const safeName = String(project.name || 'tasks').toLowerCase().replace(/[^a-z0-9а-яё\-]+/gi, '-').replace(/^-|-$/g, '') || 'tasks';
         this._downloadFile(`aru-tasks-${safeName}.md`, this.buildMarkdownExport(project), 'text/markdown;charset=utf-8');
@@ -1933,20 +2077,44 @@ window.TaskPlugin = {
             if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.projects)) {
                 throw new Error('Invalid tasks backup');
             }
+            const rawProjects = parsed.projects.filter(p => p && typeof p.name === 'string' && p.name.trim());
+            if (!rawProjects.length) {
+                throw new Error('No valid projects in backup');
+            }
             if (!(await window.UI.confirm(this.getT('task_import_confirm', 'Replace current boards?')))) return;
-            const projects = parsed.projects.filter(p => p && typeof p.name === 'string').map(p => ({
-                id: String(p.id || this._uid('p')),
-                name: p.name,
-                color: this.PROJECT_COLORS.includes(p.color) ? p.color : 'violet',
-                columns: Array.isArray(p.columns) ? p.columns.map(c => ({
-                    id: String(c.id || this._uid('c')),
-                    title: String(c.title || 'Column'),
-                    tasks: Array.isArray(c.tasks) ? c.tasks.map(t => this.normalizeTask(t)) : []
-                })) : this.getDefaultColumns()
+
+            const seenProjectIds = new Set();
+            const seenColIds = new Set();
+            const seenTaskIds = new Set();
+            const uniqueId = (rawId, prefix, seen) => {
+                let id = rawId !== null && rawId !== undefined && String(rawId).trim()
+                    ? String(rawId).trim()
+                    : this._uid(prefix);
+                while (seen.has(id)) id = this._uid(prefix);
+                seen.add(id);
+                return id;
+            };
+
+            const projects = rawProjects.map((p, idx) => ({
+                id: uniqueId(p.id, 'p', seenProjectIds),
+                name: p.name.trim(),
+                color: this.PROJECT_COLORS.includes(p.color)
+                    ? p.color
+                    : this.PROJECT_COLORS[idx % this.PROJECT_COLORS.length],
+                columns: Array.isArray(p.columns) && p.columns.length ? p.columns.map(c => ({
+                    id: uniqueId(c && c.id, 'c', seenColIds),
+                    title: String((c && c.title) || 'Column').trim() || 'Column',
+                    tasks: Array.isArray(c && c.tasks) ? c.tasks.map(t => {
+                        const nt = this.normalizeTask(t);
+                        nt.id = uniqueId(nt.id, 't', seenTaskIds);
+                        return nt;
+                    }) : []
+                })) : this.getDefaultColumns().map(c => ({ ...c, id: uniqueId(c.id, 'c', seenColIds) }))
             }));
+
             this.state.projects = projects;
-            const activeExists = projects.some(p => p.id === parsed.activeProjectId);
-            this.state.activeProjectId = activeExists ? parsed.activeProjectId : (projects[0] ? projects[0].id : null);
+            const activeProj = projects.find(p => this._sameId(p.id, parsed.activeProjectId));
+            this.state.activeProjectId = activeProj ? activeProj.id : projects[0].id;
             this.closeTaskModal();
             this.selectProject(this.state.activeProjectId);
             this.saveState();
@@ -1969,7 +2137,7 @@ window.TaskPlugin = {
             if (window.DB && window.DB.db) {
                 this._dbReady = true;
             } else {
-                console.warn('Task Plugin: save skipped — DB not initialized yet');
+                console.warn('Task Plugin: save skipped - DB not initialized yet');
                 return;
             }
         }

@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-care-plugin-root.
+Aru Fit & Care - calm modern styles, scoped to #fit-care-plugin-root / .fit-care-plugin-root.
 ---chat.aru-lab.space---PWA---
 */
 #fit-care-plugin-root,
@@ -17,18 +17,19 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     --fit-amber-soft: #fef7ee;
     --fit-sky: #2c82b5;
     --fit-sky-soft: #eff7fc;
-    --fit-bg: var(--aru-bg, #f4f4f6);
-    --fit-card: var(--aru-surface, #ffffff);
-    --fit-card-2: var(--aru-surface-muted, #f4f4f6);
+    --fit-bg: var(--aru-surface, #ffffff);
+    --fit-card: var(--aru-surface-muted, #f6f6f9);
+    --fit-card-2: var(--aru-surface, #ffffff);
+    --fit-card-inset: var(--aru-surface-hover, #ececf2);
     --fit-text: var(--aru-text, #1c1c1e);
     --fit-subtle: var(--aru-text-muted, #6e6e73);
-    --fit-faint: var(--aru-text-faint, #9a9aa0);
-    --fit-border: var(--aru-border, #e2e2e7);
-    --fit-border-strong: var(--aru-border, #d1d1d8);
+    --fit-faint: var(--aru-text-faint, #8e8e93);
+    --fit-border: var(--aru-border, rgba(24, 24, 27, 0.08));
+    --fit-border-strong: var(--aru-border, rgba(24, 24, 27, 0.14));
     --fit-grid-line: rgba(24, 24, 27, 0.09);
-    --fit-shadow: var(--aru-shadow-xs, 0 1px 2px rgba(24, 24, 27, 0.05));
+    --fit-shadow: var(--aru-shadow-xs, 0 1px 2px rgba(24, 24, 27, 0.04));
     --fit-shadow-lg: var(--aru-shadow-lg, 0 18px 45px rgba(24, 24, 27, 0.16));
-    --fit-radius: 16px;
+    --fit-radius: var(--aru-radius-lg, 16px);
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -58,14 +59,15 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     --fit-amber-soft: rgba(226, 162, 79, 0.13);
     --fit-sky: #5cb0e0;
     --fit-sky-soft: rgba(92, 176, 224, 0.14);
-    --fit-bg: var(--aru-bg, #131315);
-    --fit-card: var(--aru-surface, #1c1c1e);
-    --fit-card-2: var(--aru-surface-muted, #252529);
+    --fit-bg: var(--aru-surface, #18181b);
+    --fit-card: var(--aru-surface-muted, #222227);
+    --fit-card-2: var(--aru-surface, #18181b);
+    --fit-card-inset: var(--aru-surface-hover, #2d2d35);
     --fit-text: var(--aru-text, #f4f4f5);
     --fit-subtle: var(--aru-text-muted, #a1a1aa);
     --fit-faint: var(--aru-text-faint, #71717a);
-    --fit-border: #2f2f35;
-    --fit-border-strong: #3f3f46;
+    --fit-border: rgba(255, 255, 255, 0.08);
+    --fit-border-strong: rgba(255, 255, 255, 0.14);
     --fit-grid-line: rgba(255, 255, 255, 0.1);
     --fit-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     --fit-shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.55);
@@ -82,16 +84,17 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     color: inherit;
 }
 
-/* ---------- compact 1-row topbar ---------- */
+/* ---------- unified 1-row topbar ---------- */
 .fit-topbar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "brand nav actions";
     align-items: center;
-    gap: 10px 14px;
-    padding: 8px 18px;
-    background: var(--fit-card);
-    box-shadow: 0 8px 24px -22px rgba(15, 23, 42, 0.45);
+    gap: 10px 16px;
+    min-height: 58px;
+    padding: 10px 20px;
+    background: var(--fit-bg);
+    border-bottom: 1px solid var(--fit-border);
     flex: none;
     z-index: 5;
 }
@@ -119,25 +122,25 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 
 .fit-brand-copy h1 {
     margin: 0;
-    font-size: 0.94rem;
+    font-size: 0.96rem;
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
     white-space: nowrap;
 }
 
 .fit-nav {
     grid-area: nav;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: center;
     gap: 3px;
     width: 100%;
-    max-width: 560px;
+    max-width: 480px;
     justify-self: center;
     min-width: 0;
     padding: 3px;
-    border-radius: 11px;
-    background: var(--fit-card-2);
+    border-radius: 12px;
+    background: var(--fit-card);
     container-type: inline-size;
     container-name: fitnav;
 }
@@ -149,12 +152,12 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     gap: 6px;
     width: 100%;
     min-width: 0;
-    padding: 6px 8px;
+    padding: 7px 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
     color: var(--fit-subtle);
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -170,14 +173,14 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-nav-btn:hover { color: var(--fit-text); }
 
 .fit-nav-btn.is-active {
-    background: var(--fit-card);
+    background: var(--fit-bg);
     color: var(--fit-accent);
     box-shadow: var(--fit-shadow);
 }
 
-.fit-nav-btn svg { width: 14px; height: 14px; flex: none; }
+.fit-nav-btn svg { width: 15px; height: 15px; flex: none; }
 
-@container fitnav (max-width: 480px) {
+@container fitnav (max-width: 400px) {
     .fit-nav-btn { padding: 7px 4px; gap: 0; }
     .fit-nav-btn span { display: none; }
     .fit-nav-btn svg { width: 16px; height: 16px; }
@@ -187,22 +190,39 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     grid-area: actions;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex: none;
+}
+
+.fit-settings-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    background: var(--fit-card);
+    color: var(--fit-subtle);
+}
+
+.fit-settings-btn.is-active {
+    background: var(--fit-accent-soft);
+    color: var(--fit-accent);
+    box-shadow: none;
 }
 
 .fit-quick-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 7px 12px;
+    gap: 6px;
+    height: 36px;
+    padding: 0 13px;
     border: 0;
     border-radius: 10px;
     background: var(--fit-accent);
     color: #fff;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
+    transition: background 0.15s;
 }
 
 .fit-quick-btn:hover { background: var(--fit-accent-strong); }
@@ -264,7 +284,7 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 
 /* ---------- generic blocks ---------- */
 .fit-card {
-    border: 0;
+    border: 1px solid var(--fit-border);
     border-radius: var(--fit-radius);
     background: var(--fit-card);
     box-shadow: var(--fit-shadow);
@@ -281,14 +301,14 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 
 .fit-card-head h3 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 0.94rem;
     font-weight: 800;
 }
 
 .fit-card-head p {
     margin: 2px 0 0;
     color: var(--fit-subtle);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
 }
 
 .fit-section-title {
@@ -296,9 +316,9 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     align-items: center;
     gap: 6px;
     margin: 0 0 8px;
-    font-size: 0.67rem;
+    font-size: 0.71rem;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--fit-subtle);
 }
@@ -367,8 +387,9 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-btn-ghost:hover { color: var(--fit-text); background: var(--aru-surface-hover, var(--fit-border)); }
 
 .fit-btn-danger { background: #fef2f2; color: #dc2626; }
-.dark #fit-care-plugin-root .fit-btn-danger, .dark .fit-care-plugin-root .fit-btn-danger { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-btn-danger { background: rgba(239, 68, 68, 0.14); color: #f87171; }
 .fit-btn-danger:hover { background: #fee2e2; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-btn-danger:hover { background: rgba(239, 68, 68, 0.24); }
 
 .fit-btn-xs { padding: 5px 9px; font-size: 0.68rem; border-radius: 8px; }
 .fit-btn-xs svg { width: 12px; height: 12px; }
@@ -411,70 +432,90 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-badge-amber { background: var(--fit-amber-soft); color: var(--fit-amber); }
 .fit-badge-sky { background: var(--fit-sky-soft); color: var(--fit-sky); }
 .fit-badge-danger { background: #fef2f2; color: #dc2626; }
-.dark #fit-care-plugin-root .fit-badge-danger, .dark .fit-care-plugin-root .fit-badge-danger { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-badge-danger { background: rgba(239, 68, 68, 0.14); color: #f87171; }
 
 /* ---------- calendar ---------- */
 .fit-cal-toolbar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px 14px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
+}
+
+.fit-cal-nav-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fit-cal-summary-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .fit-cal-title {
     margin: 0;
-    font-size: 1.06rem;
+    font-size: 1.12rem;
     font-weight: 800;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     text-transform: capitalize;
-    min-width: 140px;
+    min-width: 136px;
 }
 
 .fit-range-switch {
     display: inline-flex;
     padding: 3px;
     border-radius: 10px;
-    background: var(--fit-card-2);
+    background: var(--fit-card);
     gap: 2px;
 }
 
 .fit-range-switch button {
-    padding: 5px 10px;
+    padding: 5px 11px;
     border: 0;
     border-radius: 8px;
     background: transparent;
     color: var(--fit-subtle);
-    font-size: 0.69rem;
+    font-size: 0.74rem;
     font-weight: 700;
     cursor: pointer;
 }
 
 .fit-range-switch button.is-active {
-    background: var(--fit-card);
+    background: var(--fit-bg);
     color: var(--fit-text);
     box-shadow: var(--fit-shadow);
 }
 
 .fit-cal-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
+    grid-template-columns: minmax(0, 1.38fr) minmax(350px, 1fr);
     gap: 14px;
     align-items: stretch;
     transition: grid-template-columns 0.18s ease;
 }
 
 .fit-cal-layout.is-chat-wide {
-    grid-template-columns: minmax(0, 0.85fr) minmax(420px, 1.45fr);
+    grid-template-columns: minmax(0, 1.05fr) minmax(420px, 1.15fr);
 }
 
 .fit-calendar-card {
     align-self: start;
     padding: 14px;
-    border: 0;
+    border: 1px solid var(--fit-border);
     border-radius: var(--fit-radius);
     background: var(--fit-card);
     box-shadow: var(--fit-shadow);
+}
+
+.fit-cal-legend {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--fit-border);
 }
 
 .fit-weekdays,
@@ -623,7 +664,7 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-mark svg { width: 9px; height: 9px; }
 .fit-mark.workout-done { background: var(--fit-emerald-soft); color: var(--fit-emerald); }
 .fit-mark.workout-skipped { background: #fef2f2; color: #dc2626; }
-.dark #fit-care-plugin-root .fit-mark.workout-skipped { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-mark.workout-skipped { background: rgba(239, 68, 68, 0.14); color: #f87171; }
 .fit-mark.weight { background: var(--fit-violet-soft); color: var(--fit-violet); }
 .fit-mark.meal { background: var(--fit-amber-soft); color: var(--fit-amber); }
 .fit-mark.med { background: var(--fit-sky-soft); color: var(--fit-sky); }
@@ -685,7 +726,7 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-week-session.rest { background: transparent; color: var(--fit-faint); font-weight: 600; }
 .fit-week-session.is-done { background: var(--fit-emerald-soft); color: var(--fit-emerald); }
 .fit-week-session.is-skipped { background: #fef2f2; color: #dc2626; }
-.dark #fit-care-plugin-root .fit-week-session.is-skipped { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-week-session.is-skipped { background: rgba(239, 68, 68, 0.14); color: #f87171; }
 
 .fit-week-meta {
     margin-top: auto;
@@ -698,7 +739,7 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 
 /* ---------- day panel ---------- */
 .fit-day-panel {
-    border: 0;
+    border: 1px solid var(--fit-border);
     border-radius: var(--fit-radius);
     background: var(--fit-card);
     box-shadow: var(--fit-shadow);
@@ -710,6 +751,62 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     min-height: 0;
     max-height: calc(100dvh - 140px);
 }
+
+.fit-day-quickbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fit-day-quick-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border: 1px solid var(--fit-border);
+    border-radius: 99px;
+    background: var(--fit-bg);
+    color: var(--fit-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.fit-day-quick-btn:hover {
+    background: var(--fit-accent-soft);
+    border-color: transparent;
+    color: var(--fit-accent);
+}
+
+.fit-day-quick-btn svg { width: 13px; height: 13px; color: var(--fit-accent); }
+
+.fit-day-empty-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 20px 16px;
+    border-radius: 14px;
+    background: var(--fit-bg);
+    border: 1px solid var(--fit-border);
+    color: var(--fit-subtle);
+    font-size: 0.78rem;
+}
+
+.fit-day-empty-card svg { width: 22px; height: 22px; color: var(--fit-accent); opacity: 0.85; }
+.fit-day-empty-card strong { color: var(--fit-text); font-size: 0.85rem; }
+
+.fit-note-status {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--fit-emerald);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.fit-note-status.is-visible { opacity: 1; }
 
 .fit-day-head {
     flex: none;
@@ -931,18 +1028,35 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-metric-pill span { color: var(--fit-subtle); font-size: 0.65rem; font-weight: 600; }
 .fit-metric-pill b { font-weight: 800; }
 
-/* Unified training card */
+/* Unified training card with inset vertical capsule bar */
 .fit-plan-session {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 10px 11px;
+    padding: 11px 12px 11px 18px;
     border-radius: 12px;
-    background: var(--fit-card-2);
+    background: var(--fit-bg);
+    border: 1px solid var(--fit-border);
+}
+
+.fit-plan-session::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--fit-accent);
 }
 
 .fit-plan-session.is-done {
     background: var(--fit-emerald-soft);
+}
+
+.fit-plan-session.is-done::before {
+    background: var(--fit-emerald);
 }
 
 .fit-plan-session-top {
@@ -971,12 +1085,29 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 }
 
 .fit-actual-card {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 9px;
-    padding: 9px 10px;
-    border-radius: 11px;
-    background: var(--fit-card-2);
+    padding: 10px 11px 10px 17px;
+    border-radius: 12px;
+    background: var(--fit-bg);
+    border: 1px solid var(--fit-border);
+}
+
+.fit-actual-card::before {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--fit-emerald);
+}
+
+.fit-actual-card.is-skipped::before {
+    background: #dc2626;
 }
 
 .fit-actual-card .fit-actual-icon {
@@ -991,27 +1122,27 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 }
 
 .fit-actual-card.is-skipped .fit-actual-icon { background: #fef2f2; color: #dc2626; }
-.dark #fit-care-plugin-root .fit-actual-card.is-skipped .fit-actual-icon { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-actual-card.is-skipped .fit-actual-icon { background: rgba(239, 68, 68, 0.14); color: #f87171; }
 .fit-actual-card .fit-actual-icon svg { width: 13px; height: 13px; }
-.fit-actual-card strong { display: block; font-size: 0.77rem; }
-.fit-actual-card small { color: var(--fit-subtle); font-size: 0.66rem; }
+.fit-actual-card strong { display: block; font-size: 0.82rem; }
+.fit-actual-card small { color: var(--fit-subtle); font-size: 0.72rem; }
 
 .fit-alert {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 9px 11px;
     border: 0;
     border-radius: 10px;
-    font-size: 0.69rem;
-    line-height: 1.4;
+    font-size: 0.74rem;
+    line-height: 1.45;
 }
 
-.fit-alert svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.fit-alert svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
 .fit-alert-warn { background: var(--fit-amber-soft); color: #92400e; }
-.dark #fit-care-plugin-root .fit-alert-warn { color: var(--fit-amber); }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-alert-warn { color: var(--fit-amber); }
 .fit-alert-danger { background: #fef2f2; color: #991b1b; }
-.dark #fit-care-plugin-root .fit-alert-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+.dark :where(#fit-care-plugin-root, .fit-care-plugin-root) .fit-alert-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
 .fit-alert-info { background: var(--fit-card-2); color: var(--fit-subtle); }
 
 .fit-timeline {
@@ -1105,22 +1236,26 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 
 .fit-note-box {
     width: 100%;
-    min-height: 60px;
-    padding: 8px 10px;
+    min-height: 68px;
+    padding: 9px 11px;
     border: 0;
     border-radius: 10px;
-    background: var(--fit-card-2);
+    background: var(--fit-bg);
     color: inherit;
     font: inherit;
-    font-size: 0.75rem;
-    line-height: 1.45;
+    font-size: 0.8125rem;
+    line-height: 1.48;
     resize: vertical;
     outline: none;
+    transition: background-color 150ms ease;
 }
 
-.fit-note-box:focus {
-    background: var(--aru-surface-hover, var(--fit-card-2));
-    box-shadow: 0 0 0 2px var(--fit-accent-ring) !important;
+.fit-note-box:focus,
+.fit-note-box:focus-visible {
+    background: var(--fit-card-inset, var(--fit-card-2)) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 /* ---------- modern day chat ---------- */
@@ -1154,14 +1289,14 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-chat-head-id span { display: block; font-size: 0.61rem; color: var(--fit-emerald); font-weight: 600; }
 
 .fit-chat-avatar {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     object-fit: cover;
     flex: none;
 }
 
-.fit-chat-avatar.sm { width: 22px; height: 22px; }
+.fit-chat-avatar.sm { width: 24px; height: 24px; }
 
 .fit-chat-welcome {
     margin: auto 0;
@@ -1216,10 +1351,10 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-chat-row.is-user .fit-chat-msg-col { align-items: flex-end; }
 
 .fit-chat-bubble {
-    padding: 8px 11px;
-    border-radius: 13px;
-    font-size: 0.76rem;
-    line-height: 1.48;
+    padding: 10px 13px;
+    border-radius: 15px;
+    font-size: 0.835rem;
+    line-height: 1.5;
     word-break: break-word;
 }
 
@@ -1229,13 +1364,14 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-chat-bubble.user {
     background: var(--fit-accent);
     color: #fff;
-    border-bottom-right-radius: 4px;
+    border-bottom-right-radius: 5px;
 }
 
 .fit-chat-bubble.assistant {
-    background: var(--fit-card-2);
+    background: var(--fit-bg);
     color: var(--fit-text);
-    border-top-left-radius: 4px;
+    border: 1px solid var(--fit-border);
+    border-top-left-radius: 5px;
 }
 
 .fit-chat-msg-foot {
@@ -1246,45 +1382,57 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 }
 
 .fit-chat-time {
-    font-size: 0.58rem;
+    font-size: 0.68rem;
     color: var(--fit-faint);
 }
 
 .fit-chat-copy-btn {
     display: inline-grid;
     place-items: center;
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     border: 0;
-    border-radius: 5px;
+    border-radius: 6px;
     background: transparent;
     color: var(--fit-faint);
     cursor: pointer;
-    opacity: 0.7;
+    opacity: 0.78;
 }
 
-.fit-chat-copy-btn:hover { opacity: 1; color: var(--fit-accent); background: var(--fit-card-2); }
-.fit-chat-copy-btn svg { width: 11px; height: 11px; }
+.fit-chat-copy-btn:hover { opacity: 1; color: var(--fit-accent); background: var(--fit-card-inset); }
+.fit-chat-copy-btn svg { width: 13px; height: 13px; }
 
-/* Interactive saved-action cards inside assistant messages */
+/* Interactive saved-action cards inside assistant messages (inset capsule bar) */
 .fit-chat-actions-wrap {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    margin-top: 8px;
-    padding-top: 7px;
-    border-top: 1px solid color-mix(in srgb, var(--fit-border) 60%, transparent);
+    gap: 6px;
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid var(--fit-border);
 }
 
 .fit-chat-action-card {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 6px 8px;
-    border-radius: 9px;
+    gap: 8px;
+    padding: 7px 9px 7px 15px;
+    border-radius: 10px;
     background: var(--fit-card);
-    border-left: 2.5px solid var(--fit-emerald);
+    border: 1px solid var(--fit-border);
+}
+
+.fit-chat-action-card::before {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--fit-emerald);
 }
 
 .fit-chat-action-icon {
@@ -1430,26 +1578,29 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     align-items: flex-end;
     gap: 8px;
     flex: none;
-    padding: 7px 8px;
-    border-radius: 14px;
-    background: var(--fit-card-2);
+    padding: 8px 8px 8px 14px;
+    border-radius: var(--aru-radius-lg, 16px);
+    background: var(--fit-bg);
+    border: 1px solid var(--fit-border);
+    transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .fit-chat-composer:focus-within {
-    box-shadow: inset 0 0 0 1.5px var(--fit-accent-ring);
+    background: var(--fit-bg);
+    box-shadow: var(--aru-shadow-sm, var(--fit-shadow));
 }
 
 .fit-chat-composer textarea {
     flex: 1;
     min-width: 0;
-    min-height: 40px;
+    min-height: 36px;
     max-height: 160px;
-    padding: 5px 4px;
+    padding: 7px 2px;
     border: 0;
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 0.78rem;
+    font-size: 0.875rem;
     line-height: 1.45;
     resize: none;
 }
@@ -1464,24 +1615,26 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-chat-send {
     display: inline-grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
     border: 0;
-    border-radius: 50%;
+    border-radius: 12px;
     background: var(--fit-accent);
     color: #fff;
     cursor: pointer;
     flex: none;
+    transition: background-color 140ms ease, opacity 140ms ease;
 }
 
 .fit-chat-send:hover:not(:disabled) { background: var(--fit-accent-strong); }
 .fit-chat-send:disabled { opacity: 0.45; cursor: not-allowed; }
-.fit-chat-send svg { width: 15px; height: 15px; }
+.fit-chat-send svg { width: 17px; height: 17px; }
+.fit-chat-send.is-stop { background: var(--fit-card-inset, #3f3f46); color: var(--fit-text); }
 
 /* ---------- dashboard ---------- */
 .fit-kpis {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin-bottom: 14px;
 }
@@ -1489,9 +1642,9 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-kpi {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 12px 14px;
-    border: 0;
+    gap: 4px;
+    padding: 13px 15px;
+    border: 1px solid var(--fit-border);
     border-radius: 14px;
     background: var(--fit-card);
     box-shadow: var(--fit-shadow);
@@ -1504,13 +1657,13 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     justify-content: space-between;
     gap: 6px;
     color: var(--fit-subtle);
-    font-size: 0.66rem;
+    font-size: 0.72rem;
     font-weight: 700;
 }
 
 .fit-kpi-top svg { width: 14px; height: 14px; color: var(--fit-accent); }
-.fit-kpi b { font-size: 1.24rem; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
-.fit-kpi small { color: var(--fit-subtle); font-size: 0.65rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fit-kpi b { font-size: 1.28rem; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.fit-kpi small { color: var(--fit-subtle); font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .fit-dash-grid {
     display: grid;
@@ -1733,110 +1886,110 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 .fit-plan-banner {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px 16px;
     flex-wrap: wrap;
-    padding: 16px;
-    border: 0;
+    padding: 18px;
+    border: 1px solid var(--fit-border);
     border-radius: var(--fit-radius);
     background: linear-gradient(135deg, var(--fit-accent-soft), var(--fit-card) 62%);
     box-shadow: var(--fit-shadow);
     margin-bottom: 14px;
 }
 
+.fit-plan-banner-progress {
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px solid var(--fit-border);
+}
+
 .fit-plan-banner h2 { margin: 0; font-size: 1.24rem; letter-spacing: -0.02em; }
-.fit-plan-banner p { margin: 4px 0 0; color: var(--fit-subtle); font-size: 0.76rem; }
+.fit-plan-banner p { margin: 4px 0 0; color: var(--fit-subtle); font-size: 0.8rem; }
 .fit-plan-banner-stats { display: flex; gap: 18px; flex-wrap: wrap; margin-left: auto; }
 .fit-plan-banner-stat { display: flex; flex-direction: column; gap: 1px; }
 .fit-plan-banner-stat b { font-size: 1.05rem; }
-.fit-plan-banner-stat span { color: var(--fit-subtle); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+.fit-plan-banner-stat span { color: var(--fit-subtle); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
 
-.fit-progress { height: 6px; border-radius: 99px; background: var(--fit-card-2); overflow: hidden; width: 100%; }
+.fit-progress { height: 6px; border-radius: 99px; background: var(--fit-bg); overflow: hidden; width: 100%; }
 .fit-progress i { display: block; height: 100%; border-radius: 99px; background: var(--fit-accent); }
 
-.fit-week-tabs-wrap { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
-
-.fit-week-tabs {
-    position: relative;
+.fit-week-switcher {
     display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: 4px;
-    overflow-x: auto;
-    padding: 3px;
-    border-radius: 10px;
-    background: var(--fit-card-2);
-    scrollbar-width: none;
-    scroll-behavior: smooth;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
 }
 
-.fit-week-tabs::-webkit-scrollbar { display: none; }
-
-.fit-week-nav {
-    display: inline-grid;
-    place-items: center;
-    width: 28px;
-    height: 30px;
-    flex: none;
-    border: 0;
-    border-radius: 8px;
-    background: var(--fit-card-2);
-    color: var(--fit-subtle);
-    cursor: pointer;
-}
-
-.fit-week-nav:hover { color: var(--fit-text); background: var(--aru-surface-hover, var(--fit-border)); }
-.fit-week-nav svg { width: 14px; height: 14px; }
-
-.fit-week-tab {
+.fit-week-stepper {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 5px 11px;
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--fit-subtle);
-    font-size: 0.71rem;
-    font-weight: 700;
-    white-space: nowrap;
-    cursor: pointer;
+    gap: 6px;
 }
 
-.fit-week-tab.is-active { background: var(--fit-card); color: var(--fit-text); box-shadow: var(--fit-shadow); }
-.fit-week-tab.is-current:not(.is-active) { color: var(--fit-text); }
-.fit-week-tab-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--fit-accent); }
+.fit-week-select {
+    width: auto;
+    min-width: 150px;
+    padding: 6px 10px;
+    font-weight: 700;
+}
 
 .fit-plan-days {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
+    gap: 10px;
 }
 
 .fit-plan-day {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 12px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--fit-card);
+    gap: 7px;
+    padding: 13px 13px 13px 19px;
+    border: 1px solid var(--fit-border);
+    border-radius: 13px;
+    background: var(--fit-bg);
     box-shadow: var(--fit-shadow);
-    cursor: pointer;
-    text-align: left;
     color: inherit;
     transition: background 0.14s;
 }
 
+.fit-plan-day::before {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--fit-accent);
+}
+
+.fit-plan-day.is-logged::before { background: var(--fit-emerald); }
+.fit-plan-day.is-rest::before { background: var(--fit-faint); opacity: 0.4; }
 .fit-plan-day:hover { background: var(--fit-card-2); }
 .fit-plan-day.is-today { background: var(--fit-accent-soft); }
-.fit-plan-day.is-rest { opacity: 0.72; }
-.fit-plan-day.is-before-start { opacity: 0.5; }
+.fit-plan-day.is-rest { opacity: 0.78; }
+.fit-plan-day.is-before-start { opacity: 0.55; }
 
 .fit-plan-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fit-plan-day-head span { color: var(--fit-faint); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.fit-plan-day h4 { margin: 0; font-size: 0.84rem; }
-.fit-plan-day p { margin: 0; color: var(--fit-subtle); font-size: 0.69rem; }
-.fit-plan-day .fit-session-ex span { font-size: 0.6rem; }
+.fit-plan-day-head > span { color: var(--fit-faint); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.fit-plan-day-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.fit-plan-day h4 { margin: 0; font-size: 0.88rem; font-weight: 800; }
+.fit-plan-day p { margin: 0; color: var(--fit-subtle); font-size: 0.75rem; }
+.fit-plan-day .fit-session-ex span { font-size: 0.68rem; }
 
 .fit-exercise-list { display: flex; flex-direction: column; gap: 7px; }
 
@@ -1857,9 +2010,16 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     font: inherit;
     font-size: 0.74rem;
     outline: none;
+    transition: background-color 150ms ease;
 }
 
-.fit-exercise-row input:focus { box-shadow: 0 0 0 2px var(--fit-accent-ring) !important; }
+.fit-exercise-row input:focus,
+.fit-exercise-row input:focus-visible {
+    background: var(--aru-surface-hover, var(--fit-card-2)) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
 .fit-exercise-head { color: var(--fit-faint); font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* ---------- health ---------- */
@@ -1871,20 +2031,57 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 }
 
 .fit-protocol {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 12px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--fit-card-2);
+    padding: 12px 13px 12px 19px;
+    border: 1px solid var(--fit-border);
+    border-radius: 13px;
+    background: var(--fit-bg);
 }
 
-.fit-protocol.is-inactive { opacity: 0.62; }
+.fit-protocol::before {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--fit-sky);
+}
+
+.fit-protocol[data-kind="supplement"]::before { background: var(--fit-emerald); }
+.fit-protocol[data-kind="condition"]::before { background: var(--fit-violet); }
+.fit-protocol.is-inactive::before { background: var(--fit-faint); opacity: 0.4; }
+.fit-protocol.is-inactive { opacity: 0.65; }
 .fit-protocol-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.fit-protocol-head h4 { margin: 0; font-size: 0.84rem; }
-.fit-protocol-head p { margin: 2px 0 0; color: var(--fit-subtle); font-size: 0.69rem; }
+.fit-protocol-head h4 { margin: 0; font-size: 0.88rem; font-weight: 800; }
+.fit-protocol-head p { margin: 2px 0 0; color: var(--fit-subtle); font-size: 0.74rem; }
 .fit-protocol-actions { display: flex; gap: 2px; flex: none; }
+
+.fit-weekday-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fit-weekday-pill {
+    min-width: 40px;
+    padding: 7px 11px;
+    border: 1px solid var(--fit-border);
+    border-radius: 10px;
+    background: var(--fit-bg);
+    color: var(--fit-subtle);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.fit-weekday-pill:hover { color: var(--fit-text); background: var(--fit-card-inset); }
+.fit-weekday-pill.is-on { background: var(--fit-accent); border-color: transparent; color: #fff; }
 
 .fit-schedule-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .fit-schedule-chips span {
@@ -2022,29 +2219,89 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
 
 .fit-settings-grid .fit-span-2 { grid-column: 1 / -1; }
 
-.fit-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.fit-field > span { color: var(--fit-subtle); font-size: 0.68rem; font-weight: 700; }
-.fit-field > small { color: var(--fit-faint); font-size: 0.62rem; line-height: 1.4; }
+.fit-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fit-field > span { color: var(--fit-subtle); font-size: 0.74rem; font-weight: 700; }
+.fit-field > small { color: var(--fit-faint); font-size: 0.69rem; line-height: 1.4; }
+
+.fit-settings-divider {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--fit-border);
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--fit-text);
+}
+
+.fit-settings-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 0 2px;
+}
+
+.fit-modal-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 13px 14px;
+    border-radius: 13px;
+    background: var(--fit-card);
+    border: 1px solid var(--fit-border);
+}
+
+.fit-modal-section-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--fit-subtle);
+}
+
+.fit-modal-section-title svg { width: 13px; height: 13px; color: var(--fit-accent); }
 
 .fit-input,
 .fit-select,
 .fit-textarea {
     width: 100%;
-    padding: 8px 10px;
+    padding: 9px 11px;
     border: 0;
-    border-radius: 9px;
-    background: var(--fit-card-2);
+    border-radius: 10px;
+    background: var(--fit-bg);
     color: inherit;
     font: inherit;
-    font-size: 0.79rem;
+    font-size: 0.84rem;
     outline: none;
+    transition: background-color 150ms ease;
+}
+
+.fit-modal .fit-input,
+.fit-modal .fit-select,
+.fit-modal .fit-textarea {
+    background: var(--fit-card);
+}
+
+.fit-modal .fit-modal-section .fit-input,
+.fit-modal .fit-modal-section .fit-select,
+.fit-modal .fit-modal-section .fit-textarea {
+    background: var(--fit-bg);
 }
 
 .fit-input:focus,
+.fit-input:focus-visible,
 .fit-select:focus,
-.fit-textarea:focus {
-    background: var(--aru-surface-hover, var(--fit-card-2));
-    box-shadow: 0 0 0 2px var(--fit-accent-ring) !important;
+.fit-select:focus-visible,
+.fit-textarea:focus,
+.fit-textarea:focus-visible {
+    background: var(--fit-card-inset, var(--fit-card-2)) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 .fit-textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
@@ -2187,9 +2444,9 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     max-height: calc(100% - 24px);
     display: flex;
     flex-direction: column;
-    border: 0;
+    border: 1px solid var(--fit-border);
     border-radius: var(--aru-radius-lg, 20px);
-    background: var(--fit-card);
+    background: var(--fit-bg);
     box-shadow: var(--fit-shadow-lg);
     overflow: hidden;
     container-type: inline-size;
@@ -2204,12 +2461,12 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     justify-content: space-between;
     gap: 12px;
     padding: 15px 18px 11px;
-    background: var(--fit-card);
+    background: var(--fit-bg);
     flex: none;
 }
 
 .fit-modal-head h2 { margin: 0; font-size: 1rem; font-weight: 800; }
-.fit-modal-head p { margin: 2px 0 0; color: var(--fit-subtle); font-size: 0.7rem; }
+.fit-modal-head p { margin: 2px 0 0; color: var(--fit-subtle); font-size: 0.75rem; }
 
 .fit-modal-body {
     padding: 12px 18px 16px;
@@ -2226,7 +2483,8 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     justify-content: flex-end;
     gap: 7px;
     padding: 12px 18px;
-    background: var(--fit-card);
+    background: var(--fit-bg);
+    border-top: 1px solid var(--fit-border);
     flex: none;
 }
 
@@ -2241,9 +2499,9 @@ Aru Fit & Care — calm modern styles, scoped to #fit-care-plugin-root / .fit-ca
     align-items: center;
     gap: 10px;
     padding: 11px;
-    border: 0;
+    border: 1px solid var(--fit-border);
     border-radius: 12px;
-    background: var(--fit-card-2);
+    background: var(--fit-card);
     cursor: pointer;
     text-align: left;
     color: inherit;

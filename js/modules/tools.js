@@ -138,7 +138,7 @@ export const Tools = {
                                 <span class="ml-auto text-[10px] font-bold text-gray-300 dark:text-gray-600">${(c.tasks || []).length}</span>
                             </div>
                             <div class="space-y-2">
-                                ${(c.tasks && c.tasks.length) ? c.tasks.map(task => Tools._renderTaskRow(task, t, { isDoneCol, projectId: p.id, colId: c.id })).join('') : `<p class="text-[10px] text-gray-300 dark:text-gray-600 italic">&mdash;</p>`}
+                                ${(c.tasks && c.tasks.length) ? c.tasks.map(task => Tools._renderTaskRow(task, t, { isDoneCol, projectId: p.id, colId: c.id })).join('') : `<p class="text-[10px] text-gray-300 dark:text-gray-600 italic">-</p>`}
                             </div>
                         </div>`;
                     }).join('')}
@@ -185,8 +185,9 @@ export const Tools = {
             </span>`;
         }
         const prioColors = { urgent: 'bg-red-500', high: 'bg-orange-500', medium: 'bg-amber-400', low: 'bg-blue-400' };
+        const prioLabel = task.priority ? ((window.PluginManager && window.PluginManager.getTranslation(`task_prio_${task.priority}`)) || task.priority) : '';
         const prioDot = (task.priority && prioColors[task.priority])
-            ? `<span class="w-1.5 h-1.5 rounded-full ${prioColors[task.priority]} shrink-0 mt-1.5" title="${Tools._esc(task.priority)}"></span>`
+            ? `<span class="w-1.5 h-1.5 rounded-full ${prioColors[task.priority]} shrink-0 mt-1.5" title="${Tools._esc(prioLabel)}"></span>`
             : '';
         const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
         const subBadge = subs.length
@@ -365,14 +366,18 @@ export const Tools = {
 
     async _fetchFeedItems(feedUrl) {
         const strategy = (state.userSettings || {}).proxy_strategy || 'auto';
+        const host = Network._hostname(feedUrl);
+        const isLocal = Network._isLoopback(host) || Network._isPrivateNetwork(host);
+        const hasCreds = Network._hasCredentials(feedUrl, {});
 
-        // In auto mode prefer rss2json: it parses the feed server-side and also
-        // rescues feeds that do not send CORS headers.
-        if (strategy === 'auto') {
+        // In auto mode prefer rss2json ONLY for public credential-free feeds:
+        // it parses feeds server-side and rescues feeds without CORS headers,
+        // while never leaking local LAN URLs or ?token=/?key= private feeds.
+        if (strategy === 'auto' && !isLocal && !hasCreds) {
             try {
                 return await Tools._fetchFeedViaRss2Json(feedUrl);
             } catch (e) {
-                console.warn(`Tools: rss2json failed for ${feedUrl}, falling back to raw feed`, e);
+                console.warn(`Tools: rss2json failed for ${Network._redactUrl(feedUrl)}, falling back to raw feed`, e);
             }
         }
 

@@ -1,6 +1,6 @@
 /*
 ---ARU-LAB.SPACE---ALMATY---2026---
-Aru Fit & Care — sports science, nutrition targets, macro validation and
+Aru Fit & Care - sports science, nutrition targets, macro validation and
 readiness/load calculations shared across all plugin screens.
 ---chat.aru-lab.space---PWA---
 */
@@ -293,16 +293,18 @@ readiness/load calculations shared across all plugin screens.
         ));
         let acute7 = 0;
         let sum28 = 0;
+        const distinctWeeks = new Set();
         for (const w of done28) {
             const dur = numOrNull(w.duration_min) || 35;
             const rpe = numOrNull(w.rpe) || 6;
             const load = Math.round(dur * rpe);
             sum28 += load;
             if (w.log_date >= from7) acute7 += load;
+            if (w.log_date) distinctWeeks.add(startOfWeekKey(w.log_date));
         }
         const chronic28 = Math.round(sum28 / 4);
         const workouts28 = done28.length;
-        const acwr = (workouts28 >= 4 && chronic28 > 0)
+        const acwr = (workouts28 >= 4 && distinctWeeks.size >= 2 && chronic28 > 0)
             ? Math.round((acute7 / chronic28) * 100) / 100
             : null;
         let zone = '';
@@ -581,8 +583,8 @@ readiness/load calculations shared across all plugin screens.
 
         const savedMin = numOrNull(p.calorie_min);
         const savedMax = numOrNull(p.calorie_max);
-        const calorieMin = savedMin ?? calorieMinAuto;
-        const calorieMax = savedMax ?? calorieMaxAuto;
+        const calorieMin = savedMin !== null ? (teenSafe ? Math.max(effectiveFloor, savedMin) : savedMin) : calorieMinAuto;
+        const calorieMax = savedMax !== null ? (teenSafe ? Math.max(calorieMin ?? effectiveFloor, Math.max(effectiveFloor, savedMax)) : savedMax) : calorieMaxAuto;
         const calorieTarget = (calorieMin !== null && calorieMax !== null)
             ? Math.round((calorieMin + calorieMax) / 2)
             : (calorieMax ?? calorieMin ?? targetKcalAuto);
@@ -598,11 +600,11 @@ readiness/load calculations shared across all plugin screens.
             weightRef = lbm;
         }
 
-        const autoMacros = computeMacroSplit(targetKcalAuto, weightRef, lbm, goal, teenSafe);
+        const autoMacros = computeMacroSplit(targetKcalAuto, weightRef, lbm, (teenSafe && goal === 'lose') ? 'maintain' : goal, teenSafe);
         const effectiveMacroKcal = (savedMin !== null || savedMax !== null) ? calorieTarget : targetKcalAuto;
         const effMacros = (effectiveMacroKcal === targetKcalAuto)
             ? autoMacros
-            : computeMacroSplit(effectiveMacroKcal, weightRef, lbm, goal, teenSafe);
+            : computeMacroSplit(effectiveMacroKcal, weightRef, lbm, (teenSafe && goal === 'lose') ? 'maintain' : goal, teenSafe);
         const proteinAuto = autoMacros.protein;
         const fatAuto = autoMacros.fat;
         const carbsAuto = autoMacros.carbs;

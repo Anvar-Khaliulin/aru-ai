@@ -233,7 +233,7 @@ export const TokenUtils = {
         const rawHistoryBudget = availableInput - summaryReserve - sys - cur;
         const historyBudget = rawHistoryBudget > 0
             ? rawHistoryBudget
-            : Math.max(60, availableInput - sys - cur);
+            : Math.max(0, availableInput - sys - cur);
 
         const isStarved = (availableInput - sys - canvas) < 1200 || (sharedWindow && maxOut >= limit * 0.7);
         const approxMessages = Math.max(1, Math.round(historyBudget / 240));

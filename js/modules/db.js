@@ -5,6 +5,7 @@ Local database client powered by SQL.js and IndexedDB for persistent storage of 
 */
 import { UI } from './ui.js';
 import { SyncCore } from './sync/syncCore.js';
+import { LOCAL_ONLY_SETTINGS } from './sync/syncRegistry.js';
 import { ensureSyncSchema, readDirtyState } from './sync/syncSchema.js';
 import { DBSchemaMethods } from './dbSchema.js';
 import { DBFitMethods } from './dbFit.js';
@@ -14,7 +15,8 @@ const TRANSFER_SECRET_SETTINGS = new Set([
     'gemini_key',
     'openrouter_key',
     'custom_key',
-    'tavily_key'
+    'tavily_key',
+    'turn_credential'
 ]);
 
 export const DB = {
@@ -479,6 +481,17 @@ export const DB = {
         this.run("DELETE FROM skill_runs WHERE id = ?", [id]);
     },
 
+    deleteAllSkillRuns(projectId) {
+        if (this.tableExists('skill_artifacts')) {
+            this.run("UPDATE skill_artifacts SET run_id = NULL WHERE project_id = ?", [projectId], false);
+        }
+        const runs = this.query("SELECT id FROM skill_runs WHERE project_id = ?", [projectId]);
+        for (const r of runs) {
+            this.run("DELETE FROM skill_run_steps WHERE run_id = ?", [r.id], false);
+        }
+        this.run("DELETE FROM skill_runs WHERE project_id = ?", [projectId]);
+    },
+
     // Keeps only the newest `keep` runs of a project (auto-cleanup of bulky run history)
     trimSkillRuns(projectId, keep = 15) {
         const rows = this.query("SELECT id FROM skill_runs WHERE project_id = ? ORDER BY id DESC", [projectId]);
@@ -616,86 +629,111 @@ export const DB = {
     // Inserts skill payload keeping original ids. `target` is this DB or a raw sql.js Database (transfer tempDb)
     _insertSkillDataRaw(target, data) {
         if (!data) return;
-        const runSql = (target === this) ? (sql, p) => this.run(sql, p, false) : (sql, p) => target.run(sql, p);
-        const num = (v) => (v === undefined || v === null) ? null : Number(v);
-        for (const s of data.skills || []) {
-            runSql("INSERT INTO skills (id, title, system_prompt, llm_type, api_key, base_url, model_name, temperature, input_limit, max_output, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [num(s.id), s.title || 'Skill', s.system_prompt || '', s.llm_type || 'gemini', s.api_key || '', s.base_url || '', s.model_name || '', num(s.temperature ?? 0.5), num(s.input_limit ?? 32768), num(s.max_output ?? 8192), s.role || 'worker', s.created_at || null, s.updated_at || null]);
-        }
-        for (const p of data.skill_projects || []) {
-            runSql("INSERT INTO skill_projects (id, title, context_limit, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                [num(p.id), p.title || 'Project', num(p.context_limit ?? 65536), p.created_at || null, p.updated_at || null]);
-        }
-        for (const it of data.skill_project_items || []) {
-            runSql("INSERT INTO skill_project_items (id, project_id, kind, name, content, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                [num(it.id), num(it.project_id), it.kind || 'file', it.name || '', it.content || '', it.created_at || null]);
-        }
-        for (const st of data.skill_pipeline_steps || []) {
-            runSql("INSERT INTO skill_pipeline_steps (id, project_id, skill_id, sort_order, enabled, is_final, role, parallel_with_prev, pause_after, max_revisions, input_mode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [num(st.id), num(st.project_id), num(st.skill_id), num(st.sort_order ?? 0), num(st.enabled ?? 1), num(st.is_final ?? 0), st.role || '', num(st.parallel_with_prev ?? 0), num(st.pause_after ?? 0), num(st.max_revisions ?? 0), st.input_mode || 'auto', st.created_at || null]);
-        }
-        for (const r of data.skill_runs || []) {
-            runSql("INSERT INTO skill_runs (id, project_id, input_text, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-                [num(r.id), num(r.project_id), r.input_text || '', r.status || 'pending', r.created_at || null, r.updated_at || null]);
-        }
-        for (const rs of data.skill_run_steps || []) {
-            runSql("INSERT INTO skill_run_steps (id, run_id, step_id, step_order, skill_id, skill_title, provider, model, input_text, output_text, status, error, tokens_est, truncated, stage_index, role, iteration, duration_ms, verdict, edited_by_user, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [num(rs.id), num(rs.run_id), num(rs.step_id), num(rs.step_order ?? 0), num(rs.skill_id), rs.skill_title || '', rs.provider || '', rs.model || '', rs.input_text || '', rs.output_text || '', rs.status || 'pending', rs.error ?? null, num(rs.tokens_est ?? 0), num(rs.truncated ?? 0), num(rs.stage_index ?? 0), rs.role || 'worker', num(rs.iteration ?? 1), num(rs.duration_ms ?? 0), rs.verdict || '', num(rs.edited_by_user ?? 0), rs.created_at || null]);
-        }
-        for (const a of data.skill_artifacts || []) {
-            runSql("INSERT INTO skill_artifacts (id, project_id, run_id, title, type, code, version, step_title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [num(a.id), num(a.project_id), num(a.run_id), a.title || 'Artifact', a.type || 'doc', a.code || '', num(a.version ?? 1), a.step_title || '', a.created_at || null, a.updated_at || null]);
-        }
-        for (const m of data.skill_project_messages || []) {
-            runSql("INSERT INTO skill_project_messages (id, project_id, kind, content, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                [num(m.id), num(m.project_id), m.kind || 'user', m.content || '', m.meta ?? null, m.created_at || null]);
-        }
+        const dbWrap = (target === this) ? this : {
+            db: target,
+            run: (sql, params = []) => target.run(sql, params),
+            query: (sql, params = []) => {
+                const stmt = target.prepare(sql);
+                try {
+                    stmt.bind(params);
+                    const rows = [];
+                    while (stmt.step()) rows.push(stmt.getAsObject());
+                    return rows;
+                } finally { stmt.free(); }
+            },
+            tableExists: DBSchemaMethods.tableExists
+        };
+        const colCache = {};
+        const omitSync = ['rev', 'rev_device'];
+        const insertRows = (table, rows) => {
+            if (!rows || !rows.length) return;
+            for (const row of rows) {
+                this._insertDynamicRow(dbWrap, table, row, { omitCols: omitSync, colCache });
+            }
+        };
+        insertRows('skills', data.skills);
+        insertRows('skill_projects', data.skill_projects);
+        insertRows('skill_project_items', data.skill_project_items);
+        insertRows('skill_pipeline_steps', data.skill_pipeline_steps);
+        insertRows('skill_runs', data.skill_runs);
+        insertRows('skill_run_steps', data.skill_run_steps);
+        insertRows('skill_artifacts', data.skill_artifacts);
+        insertRows('skill_project_messages', data.skill_project_messages);
     },
 
-    // Merge-mode import: re-inserts with fresh ids and remaps every cross-reference
+    // Merge-mode import: re-inserts with fresh ids (reusing uid matches when present) and remaps cross-references
     _mergeSkillData(data) {
         if (!data) return;
         const num = (v) => (v === undefined || v === null) ? null : Number(v);
         const mapSkill = new Map(), mapProject = new Map(), mapStep = new Map(), mapRun = new Map(), mapArtifact = new Map();
+        const hasUid = (tbl) => this.hasColumn(tbl, 'uid');
         for (const s of data.skills || []) {
-            this.run("INSERT INTO skills (title, system_prompt, llm_type, api_key, base_url, model_name, temperature, input_limit, max_output, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [s.title || 'Skill', s.system_prompt || '', s.llm_type || 'gemini', s.api_key || '', s.base_url || '', s.model_name || '', num(s.temperature ?? 0.5), num(s.input_limit ?? 32768), num(s.max_output ?? 8192), s.role || 'worker', s.created_at || null, s.updated_at || null], false);
+            if (s.uid && hasUid('skills')) {
+                const ex = this.query("SELECT id FROM skills WHERE uid = ? LIMIT 1", [s.uid]);
+                if (ex.length > 0) { mapSkill.set(Number(s.id), ex[0].id); continue; }
+            }
+            this._insertDynamicRow(this, 'skills', s, { omitCols: ['id', 'rev', 'rev_device'] });
             mapSkill.set(Number(s.id), this._lastInsertId('skills'));
         }
         for (const p of data.skill_projects || []) {
-            this.run("INSERT INTO skill_projects (title, context_limit, created_at, updated_at) VALUES (?, ?, ?, ?)",
-                [p.title || 'Project', num(p.context_limit ?? 65536), p.created_at || null, p.updated_at || null], false);
+            if (p.uid && hasUid('skill_projects')) {
+                const ex = this.query("SELECT id FROM skill_projects WHERE uid = ? LIMIT 1", [p.uid]);
+                if (ex.length > 0) { mapProject.set(Number(p.id), ex[0].id); continue; }
+            }
+            this._insertDynamicRow(this, 'skill_projects', p, { omitCols: ['id', 'rev', 'rev_device'] });
             mapProject.set(Number(p.id), this._lastInsertId('skill_projects'));
         }
         for (const it of data.skill_project_items || []) {
             const pid = mapProject.get(Number(it.project_id));
             if (pid === undefined) continue;
-            this.run("INSERT INTO skill_project_items (project_id, kind, name, content, created_at) VALUES (?, ?, ?, ?, ?)",
-                [pid, it.kind || 'file', it.name || '', it.content || '', it.created_at || null], false);
+            if (it.uid && hasUid('skill_project_items')) {
+                const ex = this.query("SELECT id FROM skill_project_items WHERE uid = ? LIMIT 1", [it.uid]);
+                if (ex.length > 0) continue;
+            }
+            this._insertDynamicRow(this, 'skill_project_items', it, { omitCols: ['id', 'rev', 'rev_device'], overrides: { project_id: pid } });
         }
         for (const st of data.skill_pipeline_steps || []) {
             const pid = mapProject.get(Number(st.project_id));
             if (pid === undefined) continue;
-            this.run("INSERT INTO skill_pipeline_steps (project_id, skill_id, sort_order, enabled, is_final, role, parallel_with_prev, pause_after, max_revisions, input_mode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [pid, mapSkill.get(Number(st.skill_id)) ?? null, num(st.sort_order ?? 0), num(st.enabled ?? 1), num(st.is_final ?? 0), st.role || '', num(st.parallel_with_prev ?? 0), num(st.pause_after ?? 0), num(st.max_revisions ?? 0), st.input_mode || 'auto', st.created_at || null], false);
+            if (st.uid && hasUid('skill_pipeline_steps')) {
+                const ex = this.query("SELECT id FROM skill_pipeline_steps WHERE uid = ? LIMIT 1", [st.uid]);
+                if (ex.length > 0) { mapStep.set(Number(st.id), ex[0].id); continue; }
+            }
+            this._insertDynamicRow(this, 'skill_pipeline_steps', st, {
+                omitCols: ['id', 'rev', 'rev_device'],
+                overrides: { project_id: pid, skill_id: mapSkill.get(Number(st.skill_id)) ?? null }
+            });
             mapStep.set(Number(st.id), this._lastInsertId('skill_pipeline_steps'));
         }
         for (const r of data.skill_runs || []) {
             const pid = mapProject.get(Number(r.project_id));
             if (pid === undefined) continue;
-            this.run("INSERT INTO skill_runs (project_id, input_text, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                [pid, r.input_text || '', r.status || 'pending', r.created_at || null, r.updated_at || null], false);
+            if (r.uid && hasUid('skill_runs')) {
+                const ex = this.query("SELECT id FROM skill_runs WHERE uid = ? LIMIT 1", [r.uid]);
+                if (ex.length > 0) { mapRun.set(Number(r.id), ex[0].id); continue; }
+            }
+            this._insertDynamicRow(this, 'skill_runs', r, { omitCols: ['id', 'rev', 'rev_device'], overrides: { project_id: pid } });
             mapRun.set(Number(r.id), this._lastInsertId('skill_runs'));
         }
         for (const rs of data.skill_run_steps || []) {
             const rid = mapRun.get(Number(rs.run_id));
             if (rid === undefined) continue;
-            this.run("INSERT INTO skill_run_steps (run_id, step_id, step_order, skill_id, skill_title, provider, model, input_text, output_text, status, error, tokens_est, truncated, stage_index, role, iteration, duration_ms, verdict, edited_by_user, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [rid, mapStep.get(Number(rs.step_id)) ?? null, num(rs.step_order ?? 0), mapSkill.get(Number(rs.skill_id)) ?? null, rs.skill_title || '', rs.provider || '', rs.model || '', rs.input_text || '', rs.output_text || '', rs.status || 'pending', rs.error ?? null, num(rs.tokens_est ?? 0), num(rs.truncated ?? 0), num(rs.stage_index ?? 0), rs.role || 'worker', num(rs.iteration ?? 1), num(rs.duration_ms ?? 0), rs.verdict || '', num(rs.edited_by_user ?? 0), rs.created_at || null], false);
+            if (rs.uid && hasUid('skill_run_steps')) {
+                const ex = this.query("SELECT id FROM skill_run_steps WHERE uid = ? LIMIT 1", [rs.uid]);
+                if (ex.length > 0) continue;
+            }
+            this._insertDynamicRow(this, 'skill_run_steps', rs, {
+                omitCols: ['id', 'rev', 'rev_device'],
+                overrides: { run_id: rid, step_id: mapStep.get(Number(rs.step_id)) ?? null, skill_id: mapSkill.get(Number(rs.skill_id)) ?? null }
+            });
         }
         for (const a of data.skill_artifacts || []) {
             const pid = mapProject.get(Number(a.project_id));
             if (pid === undefined) continue;
+            if (a.uid && hasUid('skill_artifacts')) {
+                const ex = this.query("SELECT id FROM skill_artifacts WHERE uid = ? LIMIT 1", [a.uid]);
+                if (ex.length > 0) { mapArtifact.set(Number(a.id), ex[0].id); continue; }
+            }
             // UNIQUE(project_id, title): imported duplicates get a numeric suffix instead of failing
             const base = a.title || 'Artifact';
             let title = base, n = 2;
@@ -703,15 +741,16 @@ export const DB = {
                 title = `${base} ${n++}`;
             }
             const rid = (a.run_id === undefined || a.run_id === null) ? null : (mapRun.get(Number(a.run_id)) ?? null);
-            this.run("INSERT INTO skill_artifacts (project_id, run_id, title, type, code, version, step_title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [pid, rid, title, a.type || 'doc', a.code || '', num(a.version ?? 1), a.step_title || '', a.created_at || null, a.updated_at || null], false);
+            this._insertDynamicRow(this, 'skill_artifacts', a, { omitCols: ['id', 'rev', 'rev_device'], overrides: { project_id: pid, run_id: rid, title } });
             mapArtifact.set(Number(a.id), this._lastInsertId('skill_artifacts'));
         }
         for (const m of data.skill_project_messages || []) {
             const pid = mapProject.get(Number(m.project_id));
             if (pid === undefined) continue;
-            // meta points at runs and artifacts by id; remap what survived the merge and
-            // drop the rest so a Thinking block never opens a run that does not exist
+            if (m.uid && hasUid('skill_project_messages')) {
+                const ex = this.query("SELECT id FROM skill_project_messages WHERE uid = ? LIMIT 1", [m.uid]);
+                if (ex.length > 0) continue;
+            }
             let meta = m.meta ?? null;
             if (meta) {
                 try {
@@ -723,10 +762,9 @@ export const DB = {
                         }
                         meta = JSON.stringify(obj);
                     }
-                } catch (e) { /* keep the raw string when meta is not JSON */ }
+                } catch (e) { /* keep raw string when meta is not JSON */ }
             }
-            this.run("INSERT INTO skill_project_messages (project_id, kind, content, meta, created_at) VALUES (?, ?, ?, ?, ?)",
-                [pid, m.kind || 'user', m.content || '', meta, m.created_at || null], false);
+            this._insertDynamicRow(this, 'skill_project_messages', m, { omitCols: ['id', 'rev', 'rev_device'], overrides: { project_id: pid, meta } });
         }
     },
 
@@ -760,6 +798,9 @@ export const DB = {
                 [`chat:${escLike(uid)}:%`, `chat:id:${escLike(id)}:%`],
                 false
             );
+        }
+        if (this.tableExists('_local_memory_index')) {
+            this.run("DELETE FROM _local_memory_index WHERE chat_id = ?", [id], false);
         }
         this.run("DELETE FROM chat_chapters WHERE chat_id = ?", [id], false);
         this.run("DELETE FROM chat_sections WHERE chat_id = ?", [id], false);
@@ -988,6 +1029,13 @@ export const DB = {
         return true;
     },
 
+    setMessageReaction(messageId, reaction = '') {
+        if (messageId === null || messageId === undefined || !this.db) return false;
+        if (!this.hasColumn || !this.hasColumn('messages', 'reaction')) return false;
+        this.run("UPDATE messages SET reaction = ? WHERE id = ?", [String(reaction || ''), messageId]);
+        return true;
+    },
+
     updateChatTitle(id, title) {
         this.run("UPDATE chats SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [title, id]);
         this.save();
@@ -1051,6 +1099,12 @@ export const DB = {
     },
 
     deleteSection(id) {
+        if (this.tableExists('_local_memory_index')) {
+            const chaps = this.query("SELECT id FROM chat_chapters WHERE section_id = ?", [id]);
+            for (const ch of chaps) {
+                this.run("DELETE FROM _local_memory_index WHERE source_key = ?", [`chapter:${ch.id}`], false);
+            }
+        }
         this.run("DELETE FROM chat_chapters WHERE section_id = ?", [id], false);
         this.run("DELETE FROM chat_sections WHERE id = ?", [id]);
     },
@@ -1076,10 +1130,19 @@ export const DB = {
     },
 
     deleteChapter(id) {
+        if (this.tableExists('_local_memory_index')) {
+            this.run("DELETE FROM _local_memory_index WHERE source_key = ?", [`chapter:${id}`], false);
+        }
         this.run("DELETE FROM chat_chapters WHERE id = ?", [id]);
     },
 
     // --- Memory & Vector Search ---
+
+    _normalizeFactCategory(category) {
+        const raw = String(category || '').toLowerCase().trim();
+        if (raw === 'current' || raw === 'temporary' || raw === 'текущее' || raw === 'ағымдағы') return 'current';
+        return 'permanent';
+    },
 
     _normalizeEmbeddingArray(embeddingArray) {
         if (Array.isArray(embeddingArray)) return embeddingArray;
@@ -1095,9 +1158,19 @@ export const DB = {
                 console.warn('DB.saveFact: empty or invalid embedding for fact:', content);
             }
 
+            const normCat = this._normalizeFactCategory(category);
+            const nowIso = new Date().toISOString();
             const embeddingStr = JSON.stringify(arr);
             const activeModel = modelName || (typeof window !== 'undefined' && window.semanticCore?.modelName) || '';
-            this.run("INSERT INTO memory_facts (content, category, embedding) VALUES (?, ?, ?)", [content, category, embeddingStr], false);
+            if (this.hasColumn && this.hasColumn('memory_facts', 'updated_at')) {
+                this.run(
+                    "INSERT INTO memory_facts (content, category, embedding, updated_at) VALUES (?, ?, ?, ?)",
+                    [content, normCat, embeddingStr, nowIso],
+                    false
+                );
+            } else {
+                this.run("INSERT INTO memory_facts (content, category, embedding) VALUES (?, ?, ?)", [content, normCat, embeddingStr], false);
+            }
             const factId = this._lastInsertId('memory_facts');
             if (factId && activeModel && arr.length > 0 && this.tableExists('_local_fact_embeddings')) {
                 this.run(
@@ -1110,7 +1183,7 @@ export const DB = {
             if (this.save) {
                 savePromise = this.save().catch(e => { console.warn('DB.saveFact: save() failed', e); });
             }
-            console.debug('DB.saveFact: saved memory', { content, category, embeddingLen: arr.length });
+            console.debug('DB.saveFact: saved memory', { content, category: normCat, embeddingLen: arr.length });
             return savePromise;
         } catch (e) {
             console.error('DB.saveFact failed', e, { content, category });
@@ -1124,18 +1197,36 @@ export const DB = {
         this.run("DELETE FROM memory_facts WHERE id = ?", [id]);
     },
 
-    updateFact(id, content, embeddingArray, modelName = '') {
+    updateFact(id, content, embeddingArray, modelName = '', category = null) {
         try {
             const arr = this._normalizeEmbeddingArray(embeddingArray);
             const embeddingStr = JSON.stringify(arr);
             const activeModel = modelName || (typeof window !== 'undefined' && window.semanticCore?.modelName) || '';
-            this.run("UPDATE memory_facts SET content = ?, embedding = ? WHERE id = ?", [content, embeddingStr, id], false);
-            if (activeModel && arr.length > 0 && this.tableExists('_local_fact_embeddings')) {
-                this.run(
-                    "INSERT OR REPLACE INTO _local_fact_embeddings (fact_id, model, content, embedding) VALUES (?, ?, ?, ?)",
-                    [id, activeModel, content, embeddingStr],
-                    false
-                );
+            const nowIso = new Date().toISOString();
+            const hasUpdated = this.hasColumn && this.hasColumn('memory_facts', 'updated_at');
+            if (category !== null && category !== undefined) {
+                const normCat = this._normalizeFactCategory(category);
+                if (hasUpdated) {
+                    this.run("UPDATE memory_facts SET content = ?, category = ?, embedding = ?, updated_at = ? WHERE id = ?", [content, normCat, embeddingStr, nowIso, id], false);
+                } else {
+                    this.run("UPDATE memory_facts SET content = ?, category = ?, embedding = ? WHERE id = ?", [content, normCat, embeddingStr, id], false);
+                }
+            } else if (hasUpdated) {
+                this.run("UPDATE memory_facts SET content = ?, embedding = ?, updated_at = ? WHERE id = ?", [content, embeddingStr, nowIso, id], false);
+            } else {
+                this.run("UPDATE memory_facts SET content = ?, embedding = ? WHERE id = ?", [content, embeddingStr, id], false);
+            }
+            if (this.tableExists('_local_fact_embeddings')) {
+                if (activeModel && arr.length > 0) {
+                    this.run(
+                        "INSERT OR REPLACE INTO _local_fact_embeddings (fact_id, model, content, embedding) VALUES (?, ?, ?, ?)",
+                        [id, activeModel, content, embeddingStr],
+                        false
+                    );
+                } else {
+                    // Never keep an old-model or old-text vector when the fact was edited offline
+                    this.run("DELETE FROM _local_fact_embeddings WHERE fact_id = ?", [id], false);
+                }
             }
             let savePromise = null;
             if (this.save) {
@@ -1148,6 +1239,17 @@ export const DB = {
         }
     },
 
+    updateFactCategory(id, category) {
+        const normCat = this._normalizeFactCategory(category);
+        const nowIso = new Date().toISOString();
+        if (this.hasColumn && this.hasColumn('memory_facts', 'updated_at')) {
+            this.run("UPDATE memory_facts SET category = ?, updated_at = ? WHERE id = ?", [normCat, nowIso, id]);
+        } else {
+            this.run("UPDATE memory_facts SET category = ? WHERE id = ?", [normCat, id]);
+        }
+        return normCat;
+    },
+
     getMemories() {
         return this.query("SELECT * FROM memory_facts ORDER BY id DESC");
     },
@@ -1157,6 +1259,12 @@ export const DB = {
         if (!this.tableExists('_local_fact_embeddings')) return 0;
 
         const model = semanticCoreInstance.modelName;
+        // Prune orphaned local fact embeddings deleted via Cloud Sync or partial transfer
+        this.run("DELETE FROM _local_fact_embeddings WHERE fact_id NOT IN (SELECT id FROM memory_facts)", [], false);
+        if (forceReindex) {
+            this.run("DELETE FROM _local_fact_embeddings WHERE model <> ?", [model], false);
+        }
+
         const facts = forceReindex
             ? this.query("SELECT id, content FROM memory_facts ORDER BY id ASC")
             : this.query(
@@ -1197,15 +1305,28 @@ export const DB = {
         return updated;
     },
 
-    searchFactsLexical(queryText, limit = 5) {
-        if (!this.db || !queryText) return [];
-        const tokens = String(queryText)
+    _lexicalTokens(text) {
+        const STOP = new Set([
+            'как', 'что', 'это', 'для', 'или', 'при', 'без', 'про', 'под', 'над', 'кто', 'где', 'когда', 'почему',
+            'мне', 'меня', 'мой', 'моя', 'мое', 'мои', 'твой', 'его', 'она', 'они', 'нас', 'вас', 'уже', 'еще', 'ещё',
+            'the', 'and', 'for', 'with', 'this', 'that', 'from', 'have', 'has', 'are', 'was', 'were', 'you', 'your', 'about', 'what',
+            'мен', 'пен', 'бен', 'бір', 'үшін', 'және', 'бұл', 'сол', 'бар', 'жоқ', 'қалай', 'неге', 'қайда', 'менің', 'сенің'
+        ]);
+        return String(text || '')
             .toLowerCase()
             .split(/[^a-zа-яёәіңөұүқғһ0-9]+/i)
-            .filter(w => w.length >= 3);
+            .filter(w => w.length >= 3 && !STOP.has(w));
+    },
+
+    searchFactsLexical(queryText, limit = 5) {
+        if (!this.db || !queryText) return [];
+        const tokens = this._lexicalTokens(queryText);
         if (!tokens.length) return [];
 
-        const facts = this.query("SELECT id, content, category FROM memory_facts");
+        const hasUpdated = this.hasColumn && this.hasColumn('memory_facts', 'updated_at');
+        const facts = this.query(hasUpdated
+            ? "SELECT id, content, category, created_at, updated_at FROM memory_facts"
+            : "SELECT id, content, category, created_at FROM memory_facts");
         const scored = [];
         for (const fact of facts) {
             const lc = String(fact.content || '').toLowerCase();
@@ -1241,12 +1362,12 @@ export const DB = {
             : this.query("SELECT * FROM memory_facts");
         const results = [];
 
+        const nowMs = Date.now();
         for (const fact of facts) {
             try {
-                let rawEmb = fact.local_embedding;
-                if (!rawEmb && model === 'Xenova/all-MiniLM-L6-v2') {
-                    rawEmb = fact.embedding;
-                }
+                // Strictly use model-matched vectors when _local_fact_embeddings exists so
+                // 384d MiniLM and 384d E5 vectors can never be compared against each other.
+                const rawEmb = hasLocal ? fact.local_embedding : fact.embedding;
                 if (!rawEmb) continue;
 
                 const factEmbedding = JSON.parse(rawEmb || '[]');
@@ -1258,7 +1379,18 @@ export const DB = {
                 }
                 const similarity = this._cosineSimilarity(queryEmbedding, factEmbedding);
                 if (similarity >= effectiveThreshold) {
-                    results.push({ ...fact, similarity });
+                    const normCat = this._normalizeFactCategory(fact.category);
+                    let score = similarity;
+                    if (normCat === 'current') {
+                        const tsRaw = fact.updated_at || fact.created_at || '';
+                        const ts = tsRaw ? Date.parse(String(tsRaw).includes('T') ? tsRaw : `${tsRaw.replace(' ', 'T')}Z`) : NaN;
+                        if (Number.isFinite(ts)) {
+                            const ageDays = Math.max(0, (nowMs - ts) / 86400000);
+                            if (ageDays <= 30) score += 0.03;
+                            else if (ageDays > 90) score -= 0.04;
+                        }
+                    }
+                    results.push({ ...fact, category: normCat, similarity, _score: score });
                 }
             } catch (e) {
                 console.warn('DB.searchFacts: failed to parse/compare embedding for fact', fact.id, e);
@@ -1266,7 +1398,221 @@ export const DB = {
             }
         }
 
+        return results.sort((a, b) => b._score - a._score).slice(0, limit);
+    },
+
+    // --- Cross-Chat & Chapter Local Vector Index ---
+
+    _stripPlainText(raw) {
+        return String(raw || '')
+            .replace(/<pre[\s\S]*?<\/pre>/gi, ' ')
+            .replace(/<code[\s\S]*?<\/code>/gi, ' ')
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/\[\[[\s\S]*?\]\]/g, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    },
+
+    buildChatDigest(chatId, { force = false, autoSave = false } = {}) {
+        if (!this.db || !chatId) return '';
+        const chatRows = this.query("SELECT id, title, summary, summary_msg_count FROM chats WHERE id = ?", [chatId]);
+        if (!chatRows.length) return '';
+        const chat = chatRows[0];
+        const msgs = this.query("SELECT id, role, content FROM messages WHERE chat_id = ? ORDER BY id ASC", [chatId]);
+        if (msgs.length < 4) return '';
+
+        const prevCount = Number(chat.summary_msg_count || 0);
+        if (!force && chat.summary && Math.abs(msgs.length - prevCount) < 4) {
+            return String(chat.summary);
+        }
+
+        const chapters = this.getChaptersByChat ? this.getChaptersByChat(chatId) : [];
+        const chapTitles = chapters.map(c => String(c.title || '').trim()).filter(Boolean).slice(0, 6);
+        const userSnippets = [];
+        const takeMsgs = msgs.length <= 6 ? msgs : [...msgs.slice(0, 2), ...msgs.slice(-4)];
+        for (const m of takeMsgs) {
+            const clean = this._stripPlainText(m.content);
+            if (!clean) continue;
+            if (m.role === 'user') userSnippets.push(clean.slice(0, 95));
+            else if (userSnippets.length < 2) userSnippets.push(clean.slice(0, 75));
+        }
+
+        const parts = [];
+        if (chat.title) parts.push(String(chat.title).trim());
+        if (chapTitles.length) parts.push(`[${chapTitles.join(', ')}]`);
+        if (userSnippets.length) parts.push(userSnippets.join(' / '));
+        const digest = parts.join(' - ').slice(0, 360).trim();
+
+        if (digest && this.hasColumn && this.hasColumn('chats', 'summary')) {
+            this.run(
+                "UPDATE chats SET summary = ?, summary_msg_count = ? WHERE id = ?",
+                [digest, msgs.length, chatId],
+                autoSave
+            );
+        }
+        return digest;
+    },
+
+    async indexChatAndChapters(chatId, semanticCoreInstance, { force = false } = {}) {
+        if (!this.db || !chatId) return 0;
+        // Always update chats.summary so offline lexical search still discovers chats before the semantic model loads.
+        const digest = this.buildChatDigest(chatId, { force, autoSave: true });
+        if (!semanticCoreInstance || !semanticCoreInstance.isReady || !semanticCoreInstance.modelName) return 0;
+        if (!this.tableExists('_local_memory_index')) return 0;
+
+        const model = semanticCoreInstance.modelName;
+        const chat = this.query("SELECT id, title, updated_at FROM chats WHERE id = ?", [chatId])[0];
+        if (!chat) return 0;
+
+        let indexed = 0;
+        const nowIso = chat.updated_at || new Date().toISOString();
+        if (digest) {
+            const existing = this.query("SELECT content, model FROM _local_memory_index WHERE source_key = ?", [`chat:${chatId}`])[0];
+            if (force || !existing || existing.model !== model || existing.content !== digest) {
+                try {
+                    const vec = await semanticCoreInstance.getEmbedding(digest, 'passage');
+                    const arr = this._normalizeEmbeddingArray(vec);
+                    if (arr.length > 0) {
+                        this.run(
+                            "INSERT OR REPLACE INTO _local_memory_index (source_key, source_type, chat_id, title, content, model, embedding, updated_at) VALUES (?, 'chat', ?, ?, ?, ?, ?, ?)",
+                            [`chat:${chatId}`, chatId, String(chat.title || 'Chat'), digest, model, JSON.stringify(arr), nowIso],
+                            false
+                        );
+                        indexed++;
+                    }
+                } catch (e) {
+                    console.warn('DB.indexChatAndChapters chat failed', chatId, e);
+                }
+            }
+        }
+
+        const sections = this.getSections ? this.getSections(chatId) : [];
+        const sectionById = new Map(sections.map(s => [s.id, s.title]));
+        const chapters = this.getChaptersByChat ? this.getChaptersByChat(chatId) : [];
+        for (const ch of chapters) {
+            const secTitle = sectionById.get(ch.section_id) || '';
+            let anchorText = '';
+            if (ch.anchor_message_id) {
+                const row = this.query("SELECT content FROM messages WHERE id = ?", [ch.anchor_message_id])[0];
+                if (row && row.content) anchorText = this._stripPlainText(row.content).slice(0, 140);
+            }
+            const chapContent = [chat.title, secTitle, ch.title, anchorText].filter(Boolean).join(' - ').slice(0, 300);
+            if (!chapContent) continue;
+            const key = `chapter:${ch.id}`;
+            const existing = this.query("SELECT content, model FROM _local_memory_index WHERE source_key = ?", [key])[0];
+            if (force || !existing || existing.model !== model || existing.content !== chapContent) {
+                try {
+                    const vec = await semanticCoreInstance.getEmbedding(chapContent, 'passage');
+                    const arr = this._normalizeEmbeddingArray(vec);
+                    if (arr.length > 0) {
+                        this.run(
+                            "INSERT OR REPLACE INTO _local_memory_index (source_key, source_type, chat_id, title, content, model, embedding, updated_at) VALUES (?, 'chapter', ?, ?, ?, ?, ?, ?)",
+                            [key, chatId, `${chat.title || 'Chat'}: ${ch.title || ''}`, chapContent, model, JSON.stringify(arr), ch.created_at || nowIso],
+                            false
+                        );
+                        indexed++;
+                    }
+                } catch (e) {
+                    console.warn('DB.indexChatAndChapters chapter failed', ch.id, e);
+                }
+            }
+        }
+
+        if (indexed > 0 && this.save) {
+            await this.save().catch(e => console.warn('DB.indexChatAndChapters save failed', e));
+        }
+        return indexed;
+    },
+
+    async ensureLocalCrossChatEmbeddings(semanticCoreInstance, { forceReindex = false } = {}) {
+        if (!this.db || !semanticCoreInstance || !semanticCoreInstance.isReady || !semanticCoreInstance.modelName) return 0;
+        if (!this.tableExists('_local_memory_index')) return 0;
+        const model = semanticCoreInstance.modelName;
+        this.run("DELETE FROM _local_memory_index WHERE chat_id NOT IN (SELECT id FROM chats)", [], false);
+        this.run("DELETE FROM _local_memory_index WHERE source_type = 'chapter' AND source_key NOT IN (SELECT 'chapter:' || id FROM chat_chapters)", [], false);
+        if (forceReindex) {
+            this.run("DELETE FROM _local_memory_index WHERE model <> ?", [model], false);
+        }
+        const chats = this.query("SELECT id FROM chats ORDER BY updated_at DESC LIMIT 250");
+        let total = 0;
+        for (let i = 0; i < chats.length; i++) {
+            if (semanticCoreInstance.modelName !== model) break;
+            total += await this.indexChatAndChapters(chats[i].id, semanticCoreInstance, { force: forceReindex });
+            if ((i + 1) % 3 === 0) await new Promise(r => setTimeout(r, 15));
+        }
+        return total;
+    },
+
+    async searchCrossChatMemories(queryEmbedding, excludeChatId = null, threshold = null, limit = 3, activeModel = '') {
+        if (!this.db || !this.tableExists('_local_memory_index')) return [];
+        const model = activeModel || (typeof window !== 'undefined' && window.semanticCore?.modelName) || 'Xenova/all-MiniLM-L6-v2';
+        const effectiveThreshold = threshold !== null && threshold !== undefined
+            ? Number(threshold)
+            : ((typeof window !== 'undefined' && window.semanticCore?.getThresholds)
+                ? window.semanticCore.getThresholds().search
+                : 0.4);
+
+        const rows = this.query("SELECT * FROM _local_memory_index WHERE model = ?", [model]);
+        const results = [];
+        for (const row of rows) {
+            if (excludeChatId !== null && excludeChatId !== undefined && Number(row.chat_id) === Number(excludeChatId)) {
+                continue;
+            }
+            try {
+                const emb = JSON.parse(row.embedding || '[]');
+                if (!Array.isArray(emb) || !Array.isArray(queryEmbedding) || emb.length === 0 || emb.length !== queryEmbedding.length) {
+                    continue;
+                }
+                const similarity = this._cosineSimilarity(queryEmbedding, emb);
+                if (similarity >= effectiveThreshold) {
+                    results.push({ ...row, similarity });
+                }
+            } catch (_) {}
+        }
         return results.sort((a, b) => b.similarity - a.similarity).slice(0, limit);
+    },
+
+    searchCrossChatLexical(queryText, excludeChatId = null, limit = 3) {
+        if (!this.db || !queryText) return [];
+        const tokens = this._lexicalTokens(queryText);
+        if (!tokens.length) return [];
+
+        const scored = [];
+        const chats = this.query("SELECT id, title, summary, updated_at FROM chats WHERE summary IS NOT NULL AND summary != ''");
+        for (const c of chats) {
+            if (excludeChatId !== null && excludeChatId !== undefined && Number(c.id) === Number(excludeChatId)) continue;
+            const hay = `${c.title || ''} ${c.summary || ''}`.toLowerCase();
+            let hits = 0;
+            for (const tok of tokens) { if (hay.includes(tok)) hits++; }
+            if (hits > 0) {
+                scored.push({ source_type: 'chat', chat_id: c.id, title: c.title, content: c.summary, updated_at: c.updated_at, similarity: hits / tokens.length });
+            }
+        }
+        if (this.tableExists('chat_chapters')) {
+            const chaps = this.query(
+                `SELECT ch.id, ch.chat_id, ch.title, ch.created_at, c.title AS chat_title
+                 FROM chat_chapters ch
+                 JOIN chats c ON c.id = ch.chat_id`
+            );
+            for (const ch of chaps) {
+                if (excludeChatId !== null && excludeChatId !== undefined && Number(ch.chat_id) === Number(excludeChatId)) continue;
+                const hay = `${ch.chat_title || ''} ${ch.title || ''}`.toLowerCase();
+                let hits = 0;
+                for (const tok of tokens) { if (hay.includes(tok)) hits++; }
+                if (hits > 0) {
+                    scored.push({
+                        source_type: 'chapter',
+                        chat_id: ch.chat_id,
+                        title: `${ch.chat_title || 'Chat'}: ${ch.title || ''}`,
+                        content: ch.title || '',
+                        updated_at: ch.created_at,
+                        similarity: hits / tokens.length
+                    });
+                }
+            }
+        }
+        return scored.sort((a, b) => b.similarity - a.similarity).slice(0, limit);
     },
 
     _cosineSimilarity(vecA, vecB) {
@@ -1865,21 +2211,304 @@ export const DB = {
 
     // --- WebRTC Transfer Helpers ---
 
+    _isProtectedTransferSetting(key) {
+        if (!key) return true;
+        const k = String(key);
+        return TRANSFER_SECRET_SETTINGS.has(k) || LOCAL_ONLY_SETTINGS.has(k) || k.startsWith('sync_v2_');
+    },
+
+    _hasSqliteMagic(u8) {
+        if (!(u8 instanceof Uint8Array) || u8.byteLength < 16) return false;
+        const magic = [83, 81, 76, 105, 116, 101, 32, 102, 111, 114, 109, 97, 116, 32, 51, 0];
+        for (let i = 0; i < 16; i++) {
+            if (u8[i] !== magic[i]) return false;
+        }
+        return true;
+    },
+
+    _snapshotProtectedSettings() {
+        if (!this.db || !this.tableExists('settings')) return [];
+        return this.query("SELECT key, value FROM settings").filter(r => this._isProtectedTransferSetting(r.key));
+    },
+
+    _restoreProtectedSettings(rows) {
+        if (!Array.isArray(rows) || !rows.length) return;
+        for (const row of rows) {
+            this.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [row.key, row.value], false);
+        }
+    },
+
+    _fitTables() {
+        return [
+            'fit_profiles', 'fit_daily_logs', 'fit_plans', 'fit_plan_days',
+            'fit_workouts', 'fit_meals', 'fit_protocols', 'fit_health_logs',
+            'fit_cycles', 'fit_cycle_logs', 'fit_intimacy_logs', 'fit_chat_messages'
+        ];
+    },
+
+    _createSchemaInitializedTempDb() {
+        const tempDb = new this.SQL.Database();
+        const wrapper = {
+            db: tempDb,
+            run(sql, params = []) {
+                tempDb.run(sql, params);
+            },
+            query(sql, params = []) {
+                const stmt = tempDb.prepare(sql);
+                try {
+                    stmt.bind(params);
+                    const rows = [];
+                    while (stmt.step()) rows.push(stmt.getAsObject());
+                    return rows;
+                } finally {
+                    stmt.free();
+                }
+            },
+            tableExists: DBSchemaMethods.tableExists,
+            hasColumn: DBSchemaMethods.hasColumn
+        };
+        DBSchemaMethods.initSchema.call(wrapper);
+        DBSchemaMethods.migrateSchema.call(wrapper);
+        return { tempDb, wrapper };
+    },
+
+    _insertDynamicRow(target, table, row, opts = {}) {
+        if (!row || typeof row !== 'object' || !/^[a-z0-9_]+$/i.test(table)) return false;
+        const cache = opts.colCache || {};
+        if (!cache[table]) {
+            const info = target.query(`PRAGMA table_info(${table})`);
+            cache[table] = info.map(c => c.name);
+        }
+        const tableCols = cache[table];
+        if (!tableCols || tableCols.length === 0) return false;
+        const omit = opts.omitCols instanceof Set ? opts.omitCols : new Set(opts.omitCols || []);
+        const overrides = opts.overrides || {};
+        const useCols = [];
+        const vals = [];
+        for (const col of tableCols) {
+            if (omit.has(col)) continue;
+            const hasOverride = Object.prototype.hasOwnProperty.call(overrides, col);
+            const hasRow = Object.prototype.hasOwnProperty.call(row, col);
+            if (!hasOverride && !hasRow) continue;
+            let val = hasOverride ? overrides[col] : row[col];
+            if (col === 'uid' && !val) val = null;
+            if (val === undefined) val = null;
+            useCols.push(col);
+            vals.push(val);
+        }
+        if (useCols.length === 0) return false;
+        const sql = `INSERT INTO ${table} (${useCols.join(', ')}) VALUES (${useCols.map(() => '?').join(', ')})`;
+        target.run(sql, vals, false);
+        return true;
+    },
+
+    _mergeFitData(fitData) {
+        if (!fitData || typeof fitData !== 'object') return;
+        const colCache = {};
+        const hasUid = (tbl) => this.hasColumn(tbl, 'uid');
+
+        if (Array.isArray(fitData.fit_profiles) && fitData.fit_profiles.length && this.tableExists('fit_profiles')) {
+            const inc = fitData.fit_profiles[0];
+            const cur = this.query("SELECT * FROM fit_profiles WHERE id = 1 LIMIT 1");
+            if (cur.length === 0) {
+                this._insertDynamicRow(this, 'fit_profiles', inc, { omitCols: ['rev', 'rev_device'], overrides: { id: 1 }, colCache });
+            } else {
+                const merged = { ...cur[0] };
+                for (const [k, v] of Object.entries(inc)) {
+                    if (k === 'id' || k === 'uid' || k === 'rev' || k === 'rev_device') continue;
+                    if ((merged[k] === null || merged[k] === '' || merged[k] === undefined || merged[k] === 0) && v !== null && v !== '' && v !== undefined) {
+                        merged[k] = v;
+                    }
+                }
+                this.saveFitProfile(merged, false);
+            }
+        }
+
+        if (Array.isArray(fitData.fit_daily_logs) && this.tableExists('fit_daily_logs')) {
+            for (const row of fitData.fit_daily_logs) {
+                if (!row || !row.log_date) continue;
+                const ex = this.query("SELECT * FROM fit_daily_logs WHERE log_date = ? LIMIT 1", [row.log_date]);
+                if (ex.length === 0) {
+                    this._insertDynamicRow(this, 'fit_daily_logs', row, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                } else {
+                    const local = ex[0];
+                    const merged = { ...local };
+                    const incNewer = String(row.updated_at || '') > String(local.updated_at || '');
+                    for (const [k, v] of Object.entries(row)) {
+                        if (k === 'id' || k === 'uid' || k === 'rev' || k === 'rev_device' || k === 'log_date') continue;
+                        if (incNewer && v !== null && v !== '' && v !== undefined) merged[k] = v;
+                        else if ((merged[k] === null || merged[k] === '' || merged[k] === undefined) && v !== null && v !== '' && v !== undefined) merged[k] = v;
+                    }
+                    this.saveFitDailyLog(merged, false);
+                }
+            }
+        }
+
+        const planIdMap = new Map();
+        if (Array.isArray(fitData.fit_plans) && this.tableExists('fit_plans')) {
+            for (const p of fitData.fit_plans) {
+                let ex = [];
+                if (p.uid && hasUid('fit_plans')) ex = this.query("SELECT id FROM fit_plans WHERE uid = ? LIMIT 1", [p.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_plans WHERE title = ? AND start_date = ? LIMIT 1", [p.title || '', p.start_date || '']);
+                if (ex.length) { planIdMap.set(Number(p.id), ex[0].id); continue; }
+                this._insertDynamicRow(this, 'fit_plans', p, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                planIdMap.set(Number(p.id), this._lastInsertId('fit_plans'));
+            }
+        }
+
+        const planDayIdMap = new Map();
+        if (Array.isArray(fitData.fit_plan_days) && this.tableExists('fit_plan_days')) {
+            for (const d of fitData.fit_plan_days) {
+                const pid = planIdMap.get(Number(d.plan_id));
+                if (pid === undefined) continue;
+                let ex = [];
+                if (d.uid && hasUid('fit_plan_days')) ex = this.query("SELECT id FROM fit_plan_days WHERE uid = ? LIMIT 1", [d.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_plan_days WHERE plan_id = ? AND week_index = ? AND weekday = ? AND title = ? LIMIT 1", [pid, d.week_index ?? 0, d.weekday ?? 1, d.title || '']);
+                if (ex.length) { planDayIdMap.set(Number(d.id), ex[0].id); continue; }
+                this._insertDynamicRow(this, 'fit_plan_days', d, { omitCols: ['id', 'rev', 'rev_device'], overrides: { plan_id: pid }, colCache });
+                planDayIdMap.set(Number(d.id), this._lastInsertId('fit_plan_days'));
+            }
+        }
+
+        if (Array.isArray(fitData.fit_workouts) && this.tableExists('fit_workouts')) {
+            for (const w of fitData.fit_workouts) {
+                if (!w || !w.log_date) continue;
+                let ex = [];
+                if (w.uid && hasUid('fit_workouts')) ex = this.query("SELECT id FROM fit_workouts WHERE uid = ? LIMIT 1", [w.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_workouts WHERE log_date = ? AND log_time = ? AND title = ? LIMIT 1", [w.log_date, w.log_time || '', w.title || '']);
+                if (ex.length) continue;
+                const mappedDayId = (w.plan_day_id !== undefined && w.plan_day_id !== null) ? (planDayIdMap.get(Number(w.plan_day_id)) ?? null) : null;
+                this._insertDynamicRow(this, 'fit_workouts', w, { omitCols: ['id', 'rev', 'rev_device'], overrides: { plan_day_id: mappedDayId }, colCache });
+            }
+        }
+
+        if (Array.isArray(fitData.fit_meals) && this.tableExists('fit_meals')) {
+            for (const m of fitData.fit_meals) {
+                if (!m || !m.log_date) continue;
+                let ex = [];
+                if (m.uid && hasUid('fit_meals')) ex = this.query("SELECT id FROM fit_meals WHERE uid = ? LIMIT 1", [m.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_meals WHERE log_date = ? AND meal_time = ? AND title = ? AND COALESCE(calories, -1) = COALESCE(?, -1) LIMIT 1", [m.log_date, m.meal_time || '', m.title || '', m.calories ?? null]);
+                if (ex.length) continue;
+                this._insertDynamicRow(this, 'fit_meals', m, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+            }
+        }
+
+        const protocolIdMap = new Map();
+        if (Array.isArray(fitData.fit_protocols) && this.tableExists('fit_protocols')) {
+            for (const pr of fitData.fit_protocols) {
+                let ex = [];
+                if (pr.uid && hasUid('fit_protocols')) ex = this.query("SELECT id FROM fit_protocols WHERE uid = ? LIMIT 1", [pr.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_protocols WHERE name = ? AND kind = ? LIMIT 1", [pr.name || '', pr.kind || 'medication']);
+                if (ex.length) { protocolIdMap.set(Number(pr.id), ex[0].id); continue; }
+                this._insertDynamicRow(this, 'fit_protocols', pr, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                protocolIdMap.set(Number(pr.id), this._lastInsertId('fit_protocols'));
+            }
+        }
+
+        if (Array.isArray(fitData.fit_health_logs) && this.tableExists('fit_health_logs')) {
+            for (const h of fitData.fit_health_logs) {
+                if (!h || !h.log_date) continue;
+                let ex = [];
+                if (h.uid && hasUid('fit_health_logs')) ex = this.query("SELECT id FROM fit_health_logs WHERE uid = ? LIMIT 1", [h.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_health_logs WHERE log_date = ? AND log_time = ? AND type = ? AND name = ? LIMIT 1", [h.log_date, h.log_time || '', h.type || 'measurement', h.name || '']);
+                if (ex.length) continue;
+                const mappedProtoId = (h.protocol_id !== undefined && h.protocol_id !== null) ? (protocolIdMap.get(Number(h.protocol_id)) ?? null) : null;
+                this._insertDynamicRow(this, 'fit_health_logs', h, { omitCols: ['id', 'rev', 'rev_device'], overrides: { protocol_id: mappedProtoId }, colCache });
+            }
+        }
+
+        if (Array.isArray(fitData.fit_cycles) && this.tableExists('fit_cycles')) {
+            for (const c of fitData.fit_cycles) {
+                if (!c || !c.start_date) continue;
+                let ex = [];
+                if (c.uid && hasUid('fit_cycles')) ex = this.query("SELECT id FROM fit_cycles WHERE uid = ? LIMIT 1", [c.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_cycles WHERE start_date = ? LIMIT 1", [c.start_date]);
+                if (ex.length) continue;
+                this._insertDynamicRow(this, 'fit_cycles', c, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+            }
+        }
+
+        if (Array.isArray(fitData.fit_cycle_logs) && this.tableExists('fit_cycle_logs')) {
+            for (const cl of fitData.fit_cycle_logs) {
+                if (!cl || !cl.log_date) continue;
+                const ex = this.query("SELECT id FROM fit_cycle_logs WHERE log_date = ? LIMIT 1", [cl.log_date]);
+                if (ex.length) {
+                    this.run("UPDATE fit_cycle_logs SET flow = COALESCE(NULLIF(flow, ''), ?), note = COALESCE(NULLIF(note, ''), ?) WHERE id = ?", [cl.flow || '', cl.note || '', ex[0].id], false);
+                    continue;
+                }
+                this._insertDynamicRow(this, 'fit_cycle_logs', cl, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+            }
+        }
+
+        if (Array.isArray(fitData.fit_intimacy_logs) && this.tableExists('fit_intimacy_logs')) {
+            for (const il of fitData.fit_intimacy_logs) {
+                if (!il || !il.log_date) continue;
+                let ex = [];
+                if (il.uid && hasUid('fit_intimacy_logs')) ex = this.query("SELECT id FROM fit_intimacy_logs WHERE uid = ? LIMIT 1", [il.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_intimacy_logs WHERE log_date = ? AND log_time = ? LIMIT 1", [il.log_date, il.log_time || '']);
+                if (ex.length) continue;
+                this._insertDynamicRow(this, 'fit_intimacy_logs', il, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+            }
+        }
+
+        if (Array.isArray(fitData.fit_chat_messages) && this.tableExists('fit_chat_messages')) {
+            for (const fm of fitData.fit_chat_messages) {
+                if (!fm || !fm.log_date) continue;
+                let ex = [];
+                if (fm.uid && hasUid('fit_chat_messages')) ex = this.query("SELECT id FROM fit_chat_messages WHERE uid = ? LIMIT 1", [fm.uid]);
+                if (!ex.length) ex = this.query("SELECT id FROM fit_chat_messages WHERE log_date = ? AND role = ? AND content = ? LIMIT 1", [fm.log_date, fm.role || 'user', fm.content || '']);
+                if (ex.length) continue;
+                this._insertDynamicRow(this, 'fit_chat_messages', fm, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+            }
+        }
+    },
+
     /**
      * Extracts requested data as a plain object for transfer.
-     * @param {string[]} types - Array of types: 'chats', 'settings', 'artifacts', 'tasks', 'full_db'
-     * @param {Object} filters - Dictionary of item IDs to transfer map {chats: [], artifacts: []}
+     * @param {string[]} types - Array of types: 'chats', 'memory', 'settings', 'artifacts', 'tasks', 'fit', 'skills', 'notes', 'full_db'
+     * @param {Object} filters - Dictionary of item IDs to transfer map {chats: [], artifacts: [], tasks: []}
      */
     getExportData(types, filters = {}, options = {}) {
         if (!this.db) return null;
-        const result = { version: '1.0', timestamp: Date.now(), data: {} };
+        const typeList = Array.isArray(types) ? types : [];
+        const stripSecrets = options.stripSecrets !== false;
+        const result = { version: '2.0', timestamp: Date.now(), data: {} };
 
-        if (types.includes('full_db')) {
-            result.data.full_db = this.db.export(); // Uint8Array
+        if (typeList.includes('full_db')) {
+            const rawU8 = this.db.export();
+            if (!stripSecrets) {
+                result.data.full_db = rawU8;
+                return result;
+            }
+            const clone = new this.SQL.Database(rawU8);
+            try {
+                const sRes = clone.exec("SELECT key FROM settings");
+                const keys = (sRes && sRes[0] && sRes[0].values) ? sRes[0].values.map(v => v[0]) : [];
+                for (const k of keys) {
+                    if (this._isProtectedTransferSetting(k)) {
+                        clone.run("DELETE FROM settings WHERE key = ?", [k]);
+                    }
+                }
+                const tblExists = (name) => clone.exec("SELECT name FROM sqlite_master WHERE type='table' AND name=?", [name]).length > 0;
+                if (tblExists('skills')) clone.run("UPDATE skills SET api_key = ''");
+                if (tblExists('_local_fact_embeddings')) clone.run("DELETE FROM _local_fact_embeddings");
+                if (tblExists('_local_memory_index')) clone.run("DELETE FROM _local_memory_index");
+                result.data.full_db = clone.export();
+            } finally {
+                try { clone.close(); } catch (_) {}
+            }
             return result;
         }
 
-        if (types.includes('chats')) {
+        const storageMap = new Map();
+        const hasStorage = this.tableExists('artifact_storage');
+        const addStorageRows = (rows) => {
+            for (const r of rows || []) {
+                if (r && r.scope_key) storageMap.set(`${r.scope_key}\0${r.key}`, r);
+            }
+        };
+
+        if (typeList.includes('chats')) {
             if (filters.chats && Array.isArray(filters.chats)) {
                 if (filters.chats.length === 0) {
                     result.data.chats = [];
@@ -1893,33 +2522,49 @@ export const DB = {
                     const ph = chatIds.map(() => '?').join(',');
                     result.data.chats = this.query(`SELECT * FROM chats WHERE id IN (${ph})`, chatIds);
                     result.data.messages = this.query(`SELECT * FROM messages WHERE chat_id IN (${ph})`, chatIds);
-                    result.data.folders = this.query("SELECT * FROM folders");
-                    result.data.sections = this.query(`SELECT * FROM chat_sections WHERE chat_id IN (${ph})`, chatIds);
-                    result.data.chapters = this.query(`SELECT * FROM chat_chapters WHERE chat_id IN (${ph})`, chatIds);
-                    result.data.chat_artifacts = this.query(`SELECT * FROM chat_artifacts WHERE chat_id IN (${ph})`, chatIds);
+                    result.data.folders = this.tableExists('folders') ? this.query("SELECT * FROM folders") : [];
+                    result.data.sections = this.tableExists('chat_sections') ? this.query(`SELECT * FROM chat_sections WHERE chat_id IN (${ph})`, chatIds) : [];
+                    result.data.chapters = this.tableExists('chat_chapters') ? this.query(`SELECT * FROM chat_chapters WHERE chat_id IN (${ph})`, chatIds) : [];
+                    result.data.chat_artifacts = this.tableExists('chat_artifacts') ? this.query(`SELECT * FROM chat_artifacts WHERE chat_id IN (${ph})`, chatIds) : [];
+                    if (hasStorage) {
+                        const escLike = (v) => String(v).replace(/[\\%_]/g, '\\$&');
+                        for (const cid of chatIds) {
+                            const uid = this.getChatUid(cid);
+                            addStorageRows(this.query(
+                                "SELECT scope_key, key, value, updated_at FROM artifact_storage WHERE scope_key LIKE ? ESCAPE '\\' OR scope_key LIKE ? ESCAPE '\\'",
+                                [`chat:${escLike(uid)}:%`, `chat:id:${escLike(cid)}:%`]
+                            ));
+                        }
+                    }
                 }
             } else {
                 result.data.chats = this.query("SELECT * FROM chats");
                 result.data.messages = this.query("SELECT * FROM messages");
-                result.data.folders = this.query("SELECT * FROM folders");
-                result.data.sections = this.query("SELECT * FROM chat_sections");
-                result.data.chapters = this.query("SELECT * FROM chat_chapters");
-                result.data.chat_artifacts = this.query("SELECT * FROM chat_artifacts");
+                result.data.folders = this.tableExists('folders') ? this.query("SELECT * FROM folders") : [];
+                result.data.sections = this.tableExists('chat_sections') ? this.query("SELECT * FROM chat_sections") : [];
+                result.data.chapters = this.tableExists('chat_chapters') ? this.query("SELECT * FROM chat_chapters") : [];
+                result.data.chat_artifacts = this.tableExists('chat_artifacts') ? this.query("SELECT * FROM chat_artifacts") : [];
+                if (hasStorage) {
+                    addStorageRows(this.query("SELECT scope_key, key, value, updated_at FROM artifact_storage WHERE scope_key LIKE 'chat:%'"));
+                }
             }
         }
 
-        if (types.includes('settings')) {
+        if (typeList.includes('memory')) {
+            result.data.memory = this.query("SELECT * FROM memory_facts").map(r => ({ ...r, embedding: '' }));
+            result.data.personality = this.query("SELECT * FROM personality_state");
+        }
+
+        if (typeList.includes('settings')) {
             let settingsRows = this.query("SELECT * FROM settings");
-            // P2P transfer never carries credentials to another device.
-            if (options.stripSecrets) {
-                settingsRows = settingsRows.filter(row => !TRANSFER_SECRET_SETTINGS.has(row.key));
+            // P2P transfer never carries credentials or device-local flags to another device.
+            if (stripSecrets) {
+                settingsRows = settingsRows.filter(row => !this._isProtectedTransferSetting(row.key));
             }
             result.data.settings = settingsRows;
-            result.data.personality = this.query("SELECT * FROM personality_state");
-            result.data.memory = this.query("SELECT * FROM memory_facts");
         }
 
-        if (types.includes('artifacts')) {
+        if (typeList.includes('artifacts')) {
             if (filters.artifacts && Array.isArray(filters.artifacts)) {
                 if (filters.artifacts.length === 0) {
                     result.data.artifacts = [];
@@ -1931,41 +2576,72 @@ export const DB = {
             } else {
                 result.data.artifacts = this.query("SELECT * FROM modules_data WHERE type != 'plugin'");
             }
+            if (hasStorage && Array.isArray(result.data.artifacts)) {
+                for (const a of result.data.artifacts) {
+                    const scopeKey = this.getArtifactScopeKey({ source: 'module', type: a.type, title: a.name });
+                    if (scopeKey) {
+                        addStorageRows(this.query("SELECT scope_key, key, value, updated_at FROM artifact_storage WHERE scope_key = ?", [scopeKey]));
+                    }
+                }
+            }
         }
 
-        if (types.includes('tasks')) {
-            const row = this.query("SELECT * FROM modules_data WHERE type = 'plugin' AND name = 'task' LIMIT 1");
-            if (row && row.length > 0) {
+        if (typeList.includes('tasks')) {
+            const rows = this.query("SELECT * FROM modules_data WHERE type = 'plugin' AND name = 'task' LIMIT 1");
+            if (rows && rows.length > 0) {
+                const taskRow = { ...rows[0] };
                 if (filters.tasks && Array.isArray(filters.tasks)) {
                     if (filters.tasks.length === 0) {
                         result.data.tasks = [];
                     } else {
                         try {
-                            const parsed = JSON.parse(row[0].content);
+                            const wanted = new Set(filters.tasks.map(String));
+                            const parsed = JSON.parse(taskRow.content);
                             if (parsed && parsed.projects) {
-                                parsed.projects = parsed.projects.filter(p => filters.tasks.includes(p.id));
-                                row[0].content = JSON.stringify(parsed);
+                                parsed.projects = parsed.projects.filter(p => wanted.has(String(p.id)));
+                                taskRow.content = JSON.stringify(parsed);
                             }
-                            result.data.tasks = [row[0]];
-                        } catch(e) { result.data.tasks = []; }
+                            result.data.tasks = [taskRow];
+                        } catch (e) { result.data.tasks = []; }
                     }
                 } else {
-                    result.data.tasks = [row[0]];
+                    result.data.tasks = [taskRow];
                 }
             } else {
                 result.data.tasks = [];
             }
         }
 
-        if (types.includes('skills')) {
-            result.data.skills = this.query("SELECT * FROM skills");
-            result.data.skill_projects = this.query("SELECT * FROM skill_projects");
-            result.data.skill_project_items = this.query("SELECT * FROM skill_project_items");
-            result.data.skill_pipeline_steps = this.query("SELECT * FROM skill_pipeline_steps");
-            result.data.skill_runs = this.query("SELECT * FROM skill_runs");
-            result.data.skill_run_steps = this.query("SELECT * FROM skill_run_steps");
+        if (typeList.includes('fit')) {
+            result.data.fit = {};
+            for (const tbl of this._fitTables()) {
+                if (this.tableExists(tbl)) {
+                    result.data.fit[tbl] = this.query(`SELECT * FROM ${tbl}`);
+                }
+            }
+        }
+
+        if (typeList.includes('skills')) {
+            const rawSkills = this.tableExists('skills') ? this.query("SELECT * FROM skills") : [];
+            result.data.skills = stripSecrets ? rawSkills.map(s => ({ ...s, api_key: '' })) : rawSkills;
+            result.data.skill_projects = this.tableExists('skill_projects') ? this.query("SELECT * FROM skill_projects") : [];
+            result.data.skill_project_items = this.tableExists('skill_project_items') ? this.query("SELECT * FROM skill_project_items") : [];
+            result.data.skill_pipeline_steps = this.tableExists('skill_pipeline_steps') ? this.query("SELECT * FROM skill_pipeline_steps") : [];
+            result.data.skill_runs = this.tableExists('skill_runs') ? this.query("SELECT * FROM skill_runs") : [];
+            result.data.skill_run_steps = this.tableExists('skill_run_steps') ? this.query("SELECT * FROM skill_run_steps") : [];
             result.data.skill_artifacts = this.tableExists('skill_artifacts') ? this.query("SELECT * FROM skill_artifacts") : [];
             result.data.skill_project_messages = this.tableExists('skill_project_messages') ? this.query("SELECT * FROM skill_project_messages") : [];
+            if (hasStorage) {
+                addStorageRows(this.query("SELECT scope_key, key, value, updated_at FROM artifact_storage WHERE scope_key LIKE 'skill:%'"));
+            }
+        }
+
+        if (typeList.includes('notes')) {
+            result.data.notes = this.tableExists('desktop_notes') ? this.query("SELECT * FROM desktop_notes") : [];
+        }
+
+        if (storageMap.size > 0) {
+            result.data.artifact_storage = Array.from(storageMap.values());
         }
 
         return result;
@@ -1975,59 +2651,70 @@ export const DB = {
         if (!dataU8 || !dataU8.length) throw new Error('Empty transfer data');
         if (!this.SQL) await this.init();
 
+        if (isFullDb && !this._hasSqliteMagic(dataU8)) {
+            throw new Error('Invalid SQLite database file');
+        }
+
         // 1. Separate Mode: Download as a new SQLite file
         if (mode === 'separate') {
             let exportU8;
             if (isFullDb) {
-                exportU8 = dataU8; // already sqlite format
+                exportU8 = dataU8;
             } else {
                 const dataStr = new TextDecoder().decode(dataU8);
                 const imported = JSON.parse(dataStr);
-                
-                const tempDb = new this.SQL.Database();
+                const data = (imported && imported.data && typeof imported.data === 'object') ? imported.data : {};
+                const { tempDb, wrapper } = this._createSchemaInitializedTempDb();
                 try {
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, sort_order INTEGER DEFAULT 0, folder_id INTEGER DEFAULT NULL, is_favorite INTEGER DEFAULT 0)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, role TEXT, content TEXT, emotion TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, is_html INTEGER DEFAULT 0, attachments TEXT)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS personality_state (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE, mood INTEGER DEFAULT 50, sarcasm INTEGER DEFAULT 0, humor INTEGER DEFAULT 50, affinity INTEGER DEFAULT 0, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS memory_facts (id INTEGER PRIMARY KEY AUTOINCREMENT, content TEXT, category TEXT, embedding TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS modules_data (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, name TEXT, content TEXT, tags TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS folders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS chat_sections (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, title TEXT, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS chat_chapters (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, section_id INTEGER, title TEXT, anchor_message_id INTEGER, sort_order INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`);
-                    tempDb.run(`CREATE TABLE IF NOT EXISTS chat_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, title TEXT, type TEXT, code TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(chat_id, title))`);
-                    for (const ddl of this._skillDdl()) tempDb.run(ddl);
-
-                    const data = imported.data;
-                    if (data.chats) {
-                        for (const chat of data.chats) tempDb.run("INSERT INTO chats (id, title, sort_order, created_at, updated_at, folder_id, is_favorite) VALUES (?, ?, ?, ?, ?, ?, ?)", [chat.id, chat.title || 'Chat', chat.sort_order || 0, chat.created_at || null, chat.updated_at || null, chat.folder_id !== undefined ? chat.folder_id : null, chat.is_favorite || 0]);
-                        for (const m of data.messages || []) tempDb.run("INSERT INTO messages (id, chat_id, role, content, emotion, is_html, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [m.id, m.chat_id, m.role || 'user', m.content || '', m.emotion !== undefined ? m.emotion : null, m.is_html || 0, m.attachments || null, m.created_at || null]);
-                        if (data.folders) {
-                            for (const f of data.folders) tempDb.run("INSERT INTO folders (id, title, sort_order, created_at) VALUES (?, ?, ?, ?)", [f.id, f.title || '', f.sort_order || 0, f.created_at || null]);
-                        }
-                        if (data.sections) {
-                            for (const s of data.sections) tempDb.run("INSERT INTO chat_sections (id, chat_id, title, sort_order, created_at) VALUES (?, ?, ?, ?, ?)", [s.id, s.chat_id, s.title || '', s.sort_order || 0, s.created_at || null]);
-                        }
-                        if (data.chapters) {
-                            for (const c of data.chapters) tempDb.run("INSERT INTO chat_chapters (id, chat_id, section_id, title, anchor_message_id, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [c.id, c.chat_id, c.section_id !== undefined ? c.section_id : null, c.title || '', c.anchor_message_id !== undefined ? c.anchor_message_id : null, c.sort_order || 0, c.created_at || null]);
-                        }
-                        if (data.chat_artifacts) {
-                            for (const a of data.chat_artifacts) tempDb.run("INSERT INTO chat_artifacts (id, chat_id, title, type, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [a.id, a.chat_id, a.title || '', a.type || '', a.code || '', a.created_at || null, a.updated_at || null]);
+                    const colCache = {};
+                    const omitSync = ['rev', 'rev_device'];
+                    if (Array.isArray(data.chats)) {
+                        for (const f of data.folders || []) this._insertDynamicRow(wrapper, 'folders', f, { omitCols: omitSync, colCache });
+                        for (const chat of data.chats) this._insertDynamicRow(wrapper, 'chats', chat, { omitCols: omitSync, colCache });
+                        for (const m of data.messages || []) this._insertDynamicRow(wrapper, 'messages', m, { omitCols: omitSync, colCache });
+                        for (const s of data.sections || []) this._insertDynamicRow(wrapper, 'chat_sections', s, { omitCols: omitSync, colCache });
+                        for (const c of data.chapters || []) this._insertDynamicRow(wrapper, 'chat_chapters', c, { omitCols: omitSync, colCache });
+                        for (const a of data.chat_artifacts || []) this._insertDynamicRow(wrapper, 'chat_artifacts', a, { omitCols: omitSync, colCache });
+                    }
+                    if (Array.isArray(data.settings)) {
+                        for (const s of data.settings) {
+                            if (this._isProtectedTransferSetting(s.key)) continue;
+                            wrapper.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [s.key, s.value ?? '']);
                         }
                     }
-                    if (data.settings) {
-                        for (const s of data.settings) tempDb.run("INSERT INTO settings (key, value) VALUES (?, ?)", [s.key, s.value || '']);
-                        for (const p of data.personality || []) tempDb.run("INSERT INTO personality_state (key, mood, sarcasm, humor, affinity, updated_at) VALUES (?, ?, ?, ?, ?, ?)", [p.key, p.mood || 50, p.sarcasm || 0, p.humor || 50, p.affinity || 0, p.updated_at || null]);
-                        for (const m of data.memory || []) tempDb.run("INSERT INTO memory_facts (id, content, category, embedding, created_at) VALUES (?, ?, ?, ?, ?)", [m.id, m.content || '', m.category || '', m.embedding || '', m.created_at || null]);
+                    if (Array.isArray(data.personality)) {
+                        for (const p of data.personality) this._insertDynamicRow(wrapper, 'personality_state', p, { omitCols: ['id', 'rev', 'rev_device'], colCache });
                     }
-                    if (data.artifacts) {
-                        for (const a of data.artifacts) tempDb.run("INSERT INTO modules_data (id, type, name, content, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)", [a.id, a.type || '', a.name || '', a.content || '', a.tags || '', a.created_at || null]);
+                    if (Array.isArray(data.memory)) {
+                        for (const m of data.memory) this._insertDynamicRow(wrapper, 'memory_facts', { ...m, embedding: '' }, { omitCols: omitSync, colCache });
                     }
-                    if (data.tasks) {
-                        for (const t of data.tasks) tempDb.run("INSERT INTO modules_data (id, type, name, content, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)", [t.id, t.type || '', t.name || '', t.content || '', t.tags || '', t.created_at || null]);
+                    if (Array.isArray(data.artifacts)) {
+                        for (const a of data.artifacts) this._insertDynamicRow(wrapper, 'modules_data', a, { omitCols: ['id', 'rev', 'rev_device'], colCache });
                     }
-                    if (data.skills) {
+                    if (Array.isArray(data.tasks)) {
+                        for (const t of data.tasks) this._insertDynamicRow(wrapper, 'modules_data', t, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                    }
+                    if (data.fit && typeof data.fit === 'object') {
+                        for (const tbl of this._fitTables()) {
+                            if (Array.isArray(data.fit[tbl]) && wrapper.tableExists(tbl)) {
+                                for (const row of data.fit[tbl]) this._insertDynamicRow(wrapper, tbl, row, { omitCols: omitSync, colCache });
+                            }
+                        }
+                    }
+                    if (Array.isArray(data.skills)) {
                         this._insertSkillDataRaw(tempDb, data);
+                    }
+                    if (Array.isArray(data.notes) && wrapper.tableExists('desktop_notes')) {
+                        for (const n of data.notes) this._insertDynamicRow(wrapper, 'desktop_notes', n, { omitCols: omitSync, colCache });
+                    }
+                    if (Array.isArray(data.artifact_storage) && wrapper.tableExists('artifact_storage')) {
+                        for (const st of data.artifact_storage) {
+                            if (!st || !st.scope_key) continue;
+                            wrapper.run(
+                                "INSERT INTO artifact_storage (scope_key, key, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scope_key, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                                [st.scope_key, String(st.key ?? ''), st.value ?? '', st.updated_at || null]
+                            );
+                        }
                     }
                     exportU8 = tempDb.export();
                 } finally {
@@ -2054,71 +2741,87 @@ export const DB = {
 
         // 2. Overwrite Mode for Full DB
         if (mode === 'overwrite' && isFullDb) {
+            const preserved = this._snapshotProtectedSettings();
             const blob = new Blob([dataU8], { type: 'application/x-sqlite3' });
             const file = new File([blob], `transfer_${Date.now()}.sqlite`);
-            return await this.importFromFile(file);
+            await this.importFromFile(file);
+            if (preserved.length > 0) {
+                this._restoreProtectedSettings(preserved);
+            }
+            if (this.tableExists('_local_fact_embeddings')) this.run("DELETE FROM _local_fact_embeddings", [], false);
+            if (this.tableExists('_local_memory_index')) this.run("DELETE FROM _local_memory_index", [], false);
+            await this.save();
+            return true;
         }
 
         // 3. Merge or Overwrite Mode for Partial Data
         try {
             const dataStr = new TextDecoder().decode(dataU8);
             const imported = JSON.parse(dataStr);
+            if (!imported || !imported.data || typeof imported.data !== 'object') {
+                throw new Error('Malformed transfer payload');
+            }
             const data = imported.data;
-            // The DB password is a local UI gate; an imported backup must not
-            // silently lock the user out of their own device.
-            const localPasswordRow = this.query("SELECT value FROM settings WHERE key='db_password'")[0];
+            const preservedSettings = this._snapshotProtectedSettings();
+            const colCache = {};
+            const omitSync = ['rev', 'rev_device'];
+            const hasUid = (tbl) => this.hasColumn(tbl, 'uid');
+            const chatIdMap = new Map();
 
             this.db.run('BEGIN TRANSACTION');
             try {
                 if (mode === 'overwrite') {
-                    if (data.chats) {
+                    if (Array.isArray(data.chats)) {
                         this.run("DELETE FROM messages", [], false);
                         this.run("DELETE FROM chat_chapters", [], false);
                         this.run("DELETE FROM chat_sections", [], false);
                         this.run("DELETE FROM chat_artifacts", [], false);
                         this.run("DELETE FROM chats", [], false);
-                        for (const chat of data.chats) {
-                            this.run("INSERT INTO chats (id, title, sort_order, created_at, updated_at, folder_id, is_favorite) VALUES (?, ?, ?, ?, ?, ?, ?)", [chat.id, chat.title || 'Chat', chat.sort_order || 0, chat.created_at || null, chat.updated_at || null, chat.folder_id !== undefined ? chat.folder_id : null, chat.is_favorite || 0], false);
-                        }
-                        for (const m of data.messages || []) {
-                            this.run("INSERT INTO messages (id, chat_id, role, content, emotion, is_html, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [m.id, m.chat_id, m.role || 'user', m.content || '', m.emotion !== undefined ? m.emotion : null, m.is_html || 0, m.attachments !== undefined ? m.attachments : null, m.created_at || null], false);
-                        }
-                        // Folders/sections/chapters exist only in payloads from newer app versions; keep local ones otherwise
-                        if (data.folders) {
+                        if (this.tableExists('_local_memory_index')) this.run("DELETE FROM _local_memory_index", [], false);
+                        if (Array.isArray(data.folders)) {
                             this.run("DELETE FROM folders", [], false);
-                            for (const f of data.folders) this.run("INSERT INTO folders (id, title, sort_order, created_at) VALUES (?, ?, ?, ?)", [f.id, f.title || '', f.sort_order || 0, f.created_at || null], false);
+                            for (const f of data.folders) this._insertDynamicRow(this, 'folders', f, { omitCols: omitSync, colCache });
                         }
-                        if (data.sections) {
-                            for (const s of data.sections) this.run("INSERT INTO chat_sections (id, chat_id, title, sort_order, created_at) VALUES (?, ?, ?, ?, ?)", [s.id, s.chat_id, s.title || '', s.sort_order || 0, s.created_at || null], false);
-                        }
-                        if (data.chapters) {
-                            for (const c of data.chapters) this.run("INSERT INTO chat_chapters (id, chat_id, section_id, title, anchor_message_id, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [c.id, c.chat_id, c.section_id !== undefined ? c.section_id : null, c.title || '', c.anchor_message_id !== undefined ? c.anchor_message_id : null, c.sort_order || 0, c.created_at || null], false);
-                        }
-                        if (data.chat_artifacts) {
-                            for (const a of data.chat_artifacts) this.run("INSERT INTO chat_artifacts (id, chat_id, title, type, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [a.id, a.chat_id, a.title || '', a.type || '', a.code || '', a.created_at || null, a.updated_at || null], false);
-                        }
+                        for (const chat of data.chats) this._insertDynamicRow(this, 'chats', chat, { omitCols: omitSync, colCache });
+                        for (const m of data.messages || []) this._insertDynamicRow(this, 'messages', m, { omitCols: omitSync, colCache });
+                        for (const s of data.sections || []) this._insertDynamicRow(this, 'chat_sections', s, { omitCols: omitSync, colCache });
+                        for (const c of data.chapters || []) this._insertDynamicRow(this, 'chat_chapters', c, { omitCols: omitSync, colCache });
+                        for (const a of data.chat_artifacts || []) this._insertDynamicRow(this, 'chat_artifacts', a, { omitCols: omitSync, colCache });
                     }
-                    if (data.settings) {
+                    if (Array.isArray(data.settings)) {
                         this.run("DELETE FROM settings", [], false);
-                        this.run("DELETE FROM personality_state", [], false);
-                        this.run("DELETE FROM memory_facts", [], false);
                         for (const s of data.settings) {
-                            if (s.key === 'last_save_ts' || s.key === 'db_password') continue;
+                            if (this._isProtectedTransferSetting(s.key)) continue;
                             this.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", [s.key, s.value], false);
                         }
-                        if (localPasswordRow) this.run("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", ['db_password', localPasswordRow.value], false);
-                        for (const p of data.personality || []) this.run("INSERT INTO personality_state (key, mood, sarcasm, humor, affinity, updated_at) VALUES (?, ?, ?, ?, ?, ?)", [p.key, p.mood, p.sarcasm, p.humor, p.affinity, p.updated_at], false);
-                        for (const m of data.memory || []) this.run("INSERT INTO memory_facts (id, content, category, embedding, created_at) VALUES (?, ?, ?, ?, ?)", [m.id, m.content, m.category, m.embedding, m.created_at], false);
+                        this._restoreProtectedSettings(preservedSettings);
                     }
-                    if (data.artifacts) {
+                    if (Array.isArray(data.personality)) {
+                        this.run("DELETE FROM personality_state", [], false);
+                        for (const p of data.personality) this._insertDynamicRow(this, 'personality_state', p, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                    }
+                    if (Array.isArray(data.memory)) {
+                        this.run("DELETE FROM memory_facts", [], false);
+                        if (this.tableExists('_local_fact_embeddings')) this.run("DELETE FROM _local_fact_embeddings", [], false);
+                        for (const m of data.memory) this._insertDynamicRow(this, 'memory_facts', { ...m, embedding: '' }, { omitCols: omitSync, colCache });
+                    }
+                    if (Array.isArray(data.artifacts)) {
                         this.run("DELETE FROM modules_data WHERE type != 'plugin'", [], false);
-                        for (const a of data.artifacts) this.run("INSERT INTO modules_data (id, type, name, content, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)", [a.id, a.type, a.name, a.content, a.tags, a.created_at], false);
+                        for (const a of data.artifacts) this._insertDynamicRow(this, 'modules_data', a, { omitCols: ['id', 'rev', 'rev_device'], colCache });
                     }
-                    if (data.tasks) {
+                    if (Array.isArray(data.tasks)) {
                         this.run("DELETE FROM modules_data WHERE type = 'plugin' AND name = 'task'", [], false);
-                        for (const t of data.tasks) this.run("INSERT INTO modules_data (id, type, name, content, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)", [t.id, t.type, t.name, t.content, t.tags, t.created_at], false);
+                        for (const t of data.tasks) this._insertDynamicRow(this, 'modules_data', t, { omitCols: ['id', 'rev', 'rev_device'], colCache });
                     }
-                    if (data.skills) {
+                    if (data.fit && typeof data.fit === 'object') {
+                        for (const tbl of this._fitTables()) {
+                            if (Array.isArray(data.fit[tbl]) && this.tableExists(tbl)) {
+                                this.run(`DELETE FROM ${tbl}`, [], false);
+                                for (const row of data.fit[tbl]) this._insertDynamicRow(this, tbl, row, { omitCols: omitSync, colCache });
+                            }
+                        }
+                    }
+                    if (Array.isArray(data.skills)) {
                         this.run("DELETE FROM skill_run_steps", [], false);
                         this.run("DELETE FROM skill_runs", [], false);
                         this.run("DELETE FROM skill_pipeline_steps", [], false);
@@ -2129,71 +2832,177 @@ export const DB = {
                         this.run("DELETE FROM skills", [], false);
                         this._insertSkillDataRaw(this, data);
                     }
+                    if (Array.isArray(data.notes) && this.tableExists('desktop_notes')) {
+                        this.run("DELETE FROM desktop_notes", [], false);
+                        for (const n of data.notes) this._insertDynamicRow(this, 'desktop_notes', n, { omitCols: omitSync, colCache });
+                    }
                 } else if (mode === 'merge') {
-                    if (data.chats) {
+                    const folderIdMap = new Map();
+                    if (Array.isArray(data.folders) && this.tableExists('folders')) {
+                        const foldersHasUid = hasUid('folders');
+                        for (const f of data.folders) {
+                            let ex = [];
+                            if (f.uid && foldersHasUid) ex = this.query("SELECT id FROM folders WHERE uid = ? LIMIT 1", [f.uid]);
+                            if (!ex.length && f.title) ex = this.query("SELECT id FROM folders WHERE LOWER(TRIM(title)) = LOWER(TRIM(?)) LIMIT 1", [f.title]);
+                            if (ex.length) {
+                                folderIdMap.set(String(f.id), ex[0].id);
+                            } else {
+                                this._insertDynamicRow(this, 'folders', f, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                                folderIdMap.set(String(f.id), this._lastInsertId('folders'));
+                            }
+                        }
+                    }
+                    if (Array.isArray(data.chats)) {
+                        const chatsHasUid = hasUid('chats');
+                        const msgsHasUid = hasUid('messages');
+                        const secsHasUid = hasUid('chat_sections');
+                        const chapsHasUid = hasUid('chat_chapters');
                         for (const chat of data.chats) {
                             const oldId = chat.id;
-                            // Folder references are not carried over on merge (folder ids would collide with local ones)
-                            this.run("INSERT INTO chats (title, sort_order, created_at, updated_at, is_favorite) VALUES (?, ?, ?, ?, ?)", [chat.title || 'Chat', chat.sort_order || 0, chat.created_at || null, chat.updated_at || null, chat.is_favorite || 0], false);
-                            const res = this.exec("SELECT last_insert_rowid() as id");
-                            const newId = (res && res[0] && res[0].values && res[0].values[0]) ? res[0].values[0][0] : null;
+                            const mappedFolder = (chat.folder_id !== undefined && chat.folder_id !== null)
+                                ? (folderIdMap.get(String(chat.folder_id)) ?? null)
+                                : null;
+                            let newId = null;
+                            let exChat = [];
+                            if (chat.uid && chatsHasUid) exChat = this.query("SELECT id, summary, summary_msg_count, updated_at FROM chats WHERE uid = ? LIMIT 1", [chat.uid]);
+                            if (exChat.length) {
+                                newId = exChat[0].id;
+                                if (chat.summary && (!exChat[0].summary || String(chat.updated_at || '') > String(exChat[0].updated_at || ''))) {
+                                    this.run("UPDATE chats SET summary = ?, summary_msg_count = ? WHERE id = ?", [chat.summary, Number(chat.summary_msg_count || 0), newId], false);
+                                }
+                            } else {
+                                this._insertDynamicRow(this, 'chats', chat, { omitCols: ['id', 'rev', 'rev_device'], overrides: { folder_id: mappedFolder }, colCache });
+                                newId = this._lastInsertId('chats');
+                            }
+                            if (oldId !== undefined && oldId !== null && newId !== null) {
+                                chatIdMap.set(String(oldId), newId);
+                            }
 
                             const messages = (data.messages || []).filter(m => String(m.chat_id) === String(oldId));
                             const msgIdMap = {};
                             for (const m of messages) {
-                                this.run("INSERT INTO messages (chat_id, role, content, emotion, is_html, attachments, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [newId, m.role || 'user', m.content || '', m.emotion !== undefined ? m.emotion : null, m.is_html || 0, m.attachments !== undefined ? m.attachments : null, m.created_at || null], false);
-                                const mres = this.exec("SELECT last_insert_rowid() as id");
-                                const newMsgId = (mres && mres[0] && mres[0].values && mres[0].values[0]) ? mres[0].values[0][0] : null;
+                                let newMsgId = null;
+                                if (m.uid && msgsHasUid) {
+                                    const exMsg = this.query("SELECT id, reaction FROM messages WHERE chat_id = ? AND uid = ? LIMIT 1", [newId, m.uid]);
+                                    if (exMsg.length) {
+                                        newMsgId = exMsg[0].id;
+                                        if (m.reaction && !exMsg[0].reaction) {
+                                            this.run("UPDATE messages SET reaction = ? WHERE id = ?", [m.reaction, newMsgId], false);
+                                        }
+                                    }
+                                }
+                                if (newMsgId === null) {
+                                    this._insertDynamicRow(this, 'messages', m, { omitCols: ['id', 'rev', 'rev_device'], overrides: { chat_id: newId }, colCache });
+                                    newMsgId = this._lastInsertId('messages');
+                                }
                                 if (m.id !== undefined && m.id !== null && newMsgId !== null) {
                                     msgIdMap[String(m.id)] = newMsgId;
                                 }
                             }
 
-                            // Re-create sections/chapters under the merged chat with remapped ids
                             const sections = (data.sections || []).filter(s => String(s.chat_id) === String(oldId));
                             const sectionMap = {};
                             for (const s of sections) {
-                                this.run("INSERT INTO chat_sections (chat_id, title, sort_order, created_at) VALUES (?, ?, ?, ?)", [newId, s.title || '', s.sort_order || 0, s.created_at || null], false);
-                                const sres = this.exec("SELECT last_insert_rowid() as id");
-                                sectionMap[s.id] = (sres && sres[0] && sres[0].values && sres[0].values[0]) ? sres[0].values[0][0] : null;
+                                let newSecId = null;
+                                if (s.uid && secsHasUid) {
+                                    const exSec = this.query("SELECT id FROM chat_sections WHERE chat_id = ? AND uid = ? LIMIT 1", [newId, s.uid]);
+                                    if (exSec.length) newSecId = exSec[0].id;
+                                }
+                                if (newSecId === null && s.title) {
+                                    const exSec = this.query("SELECT id FROM chat_sections WHERE chat_id = ? AND title = ? LIMIT 1", [newId, s.title]);
+                                    if (exSec.length) newSecId = exSec[0].id;
+                                }
+                                if (newSecId === null) {
+                                    this._insertDynamicRow(this, 'chat_sections', s, { omitCols: ['id', 'rev', 'rev_device'], overrides: { chat_id: newId }, colCache });
+                                    newSecId = this._lastInsertId('chat_sections');
+                                }
+                                sectionMap[String(s.id)] = newSecId;
                             }
+
                             const chapters = (data.chapters || []).filter(c => String(c.chat_id) === String(oldId));
                             for (const c of chapters) {
-                                const mappedSection = (c.section_id !== undefined && c.section_id !== null && sectionMap[c.section_id] !== undefined) ? sectionMap[c.section_id] : null;
+                                const mappedSection = (c.section_id !== undefined && c.section_id !== null && sectionMap[String(c.section_id)] !== undefined) ? sectionMap[String(c.section_id)] : null;
                                 const mappedAnchor = (c.anchor_message_id !== undefined && c.anchor_message_id !== null) ? (msgIdMap[String(c.anchor_message_id)] ?? null) : null;
-                                this.run("INSERT INTO chat_chapters (chat_id, section_id, title, anchor_message_id, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)", [newId, mappedSection, c.title || '', mappedAnchor, c.sort_order || 0, c.created_at || null], false);
+                                if (c.uid && chapsHasUid) {
+                                    const exChap = this.query("SELECT id FROM chat_chapters WHERE chat_id = ? AND uid = ? LIMIT 1", [newId, c.uid]);
+                                    if (exChap.length) continue;
+                                } else {
+                                    const exChap = this.query("SELECT id FROM chat_chapters WHERE chat_id = ? AND title = ? AND COALESCE(anchor_message_id, -1) = COALESCE(?, -1) LIMIT 1", [newId, c.title || '', mappedAnchor]);
+                                    if (exChap.length) continue;
+                                }
+                                this._insertDynamicRow(this, 'chat_chapters', c, {
+                                    omitCols: ['id', 'rev', 'rev_device'],
+                                    overrides: { chat_id: newId, section_id: mappedSection, anchor_message_id: mappedAnchor },
+                                    colCache
+                                });
                             }
+
                             const artifacts = (data.chat_artifacts || []).filter(a => String(a.chat_id) === String(oldId));
                             for (const a of artifacts) {
-                                this.run("INSERT INTO chat_artifacts (chat_id, title, type, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)", [newId, a.title || '', a.type || '', a.code || '', a.created_at || null, a.updated_at || null], false);
+                                const exArt = this.query("SELECT id, updated_at FROM chat_artifacts WHERE chat_id = ? AND title = ? LIMIT 1", [newId, a.title || '']);
+                                if (exArt.length) {
+                                    if (String(a.updated_at || '') > String(exArt[0].updated_at || '')) {
+                                        this.run("UPDATE chat_artifacts SET type = ?, code = ?, updated_at = ? WHERE id = ?", [a.type || '', a.code || '', a.updated_at || null, exArt[0].id], false);
+                                    }
+                                    continue;
+                                }
+                                this._insertDynamicRow(this, 'chat_artifacts', a, { omitCols: ['id', 'rev', 'rev_device'], overrides: { chat_id: newId }, colCache });
                             }
                         }
                     }
-                    if (data.settings) {
+                    if (Array.isArray(data.settings)) {
                         for (const s of data.settings) {
-                            if (s.key === 'db_password' || s.key === 'last_save_ts') continue;
+                            if (this._isProtectedTransferSetting(s.key)) continue;
                             this.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [s.key, s.value], false);
                         }
-                        for (const p of data.personality || []) this.run("INSERT INTO personality_state (key, mood, sarcasm, humor, affinity, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET mood = excluded.mood, sarcasm = excluded.sarcasm, humor = excluded.humor, affinity = excluded.affinity, updated_at = excluded.updated_at", [p.key, p.mood, p.sarcasm, p.humor, p.affinity, p.updated_at], false);
-                        for (const m of data.memory || []) this.run("INSERT INTO memory_facts (content, category, embedding, created_at) VALUES (?, ?, ?, ?)", [m.content, m.category, m.embedding, m.created_at], false);
                     }
-                    if (data.artifacts) {
-                        for (const a of data.artifacts) this.run("INSERT INTO modules_data (type, name, content, tags, created_at) VALUES (?, ?, ?, ?, ?)", [a.type, a.name, a.content, a.tags, a.created_at], false);
+                    if (Array.isArray(data.personality)) {
+                        for (const p of data.personality) this.run("INSERT INTO personality_state (key, mood, sarcasm, humor, affinity, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET mood = excluded.mood, sarcasm = excluded.sarcasm, humor = excluded.humor, affinity = excluded.affinity, updated_at = excluded.updated_at", [p.key, p.mood, p.sarcasm, p.humor, p.affinity, p.updated_at], false);
                     }
-                    if (data.tasks) {
+                    if (Array.isArray(data.memory)) {
+                        const memHasUid = hasUid('memory_facts');
+                        for (const m of data.memory) {
+                            const normContent = String(m.content || '').trim();
+                            if (!normContent) continue;
+                            let ex = [];
+                            if (m.uid && memHasUid) ex = this.query("SELECT id, updated_at FROM memory_facts WHERE uid = ? LIMIT 1", [m.uid]);
+                            if (!ex.length) ex = this.query("SELECT id, updated_at FROM memory_facts WHERE LOWER(TRIM(content)) = LOWER(?) LIMIT 1", [normContent]);
+                            if (ex.length) {
+                                if (String(m.updated_at || '') > String(ex[0].updated_at || '')) {
+                                    this.run("UPDATE memory_facts SET content = ?, category = ?, updated_at = ? WHERE id = ?", [normContent, m.category || '', m.updated_at || '', ex[0].id], false);
+                                }
+                                continue;
+                            }
+                            this._insertDynamicRow(this, 'memory_facts', { ...m, embedding: '' }, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                        }
+                    }
+                    if (Array.isArray(data.artifacts)) {
+                        const modHasUid = hasUid('modules_data');
+                        for (const a of data.artifacts) {
+                            let ex = [];
+                            if (a.uid && modHasUid) ex = this.query("SELECT id FROM modules_data WHERE uid = ? LIMIT 1", [a.uid]);
+                            if (ex.length) {
+                                this.run("UPDATE modules_data SET type = ?, name = ?, content = ?, tags = ? WHERE id = ?", [a.type || '', a.name || '', a.content || '', a.tags || '', ex[0].id], false);
+                                continue;
+                            }
+                            const dup = this.query("SELECT id FROM modules_data WHERE type = ? AND name = ? AND content = ? LIMIT 1", [a.type || '', a.name || '', a.content || '']);
+                            if (dup.length) continue;
+                            this._insertDynamicRow(this, 'modules_data', a, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                        }
+                    }
+                    if (Array.isArray(data.tasks)) {
                         for (const t of data.tasks) {
                             const existing = this.query("SELECT id, content FROM modules_data WHERE name = 'task' AND type = 'plugin' LIMIT 1");
                             if (existing.length === 0) {
-                                this.run("INSERT INTO modules_data (type, name, content, tags, created_at) VALUES (?, ?, ?, ?, ?)", [t.type, t.name, t.content, t.tags, t.created_at], false);
+                                this._insertDynamicRow(this, 'modules_data', t, { omitCols: ['id', 'rev', 'rev_device'], colCache });
                             } else {
                                 try {
                                     const newParsed = JSON.parse(t.content);
                                     const oldParsed = JSON.parse(existing[0].content);
-
                                     if (newParsed && newParsed.projects) {
                                         if (!oldParsed.projects) oldParsed.projects = [];
                                         for (const np of newParsed.projects) {
-                                            const idx = oldParsed.projects.findIndex(op => op.id === np.id);
+                                            const idx = oldParsed.projects.findIndex(op => String(op.id) === String(np.id));
                                             if (idx !== -1) oldParsed.projects[idx] = np;
                                             else oldParsed.projects.push(np);
                                         }
@@ -2203,10 +3012,48 @@ export const DB = {
                             }
                         }
                     }
-                    if (data.skills) {
+                    if (data.fit && typeof data.fit === 'object') {
+                        this._mergeFitData(data.fit);
+                    }
+                    if (Array.isArray(data.skills)) {
                         this._mergeSkillData(data);
                     }
+                    if (Array.isArray(data.notes) && this.tableExists('desktop_notes')) {
+                        const notesHasUid = hasUid('desktop_notes');
+                        for (const n of data.notes) {
+                            let ex = [];
+                            if (n.uid && notesHasUid) ex = this.query("SELECT id, updated_at FROM desktop_notes WHERE uid = ? LIMIT 1", [n.uid]);
+                            if (!ex.length) ex = this.query("SELECT id, updated_at FROM desktop_notes WHERE title = ? AND created_at = ? LIMIT 1", [n.title || '', n.created_at || '']);
+                            if (ex.length) {
+                                if (String(n.updated_at || '') > String(ex[0].updated_at || '')) {
+                                    this.run("UPDATE desktop_notes SET title = ?, content = ?, updated_at = ? WHERE id = ?", [n.title || '', n.content || '', n.updated_at || '', ex[0].id], false);
+                                }
+                                continue;
+                            }
+                            this._insertDynamicRow(this, 'desktop_notes', n, { omitCols: ['id', 'rev', 'rev_device'], colCache });
+                        }
+                    }
                 }
+
+                if (Array.isArray(data.artifact_storage) && this.tableExists('artifact_storage')) {
+                    for (const st of data.artifact_storage) {
+                        if (!st || !st.scope_key) continue;
+                        let scopeKey = String(st.scope_key);
+                        if (mode === 'merge' && scopeKey.startsWith('chat:id:')) {
+                            const m = scopeKey.match(/^chat:id:(\d+):(.*)$/);
+                            if (m && chatIdMap.has(m[1])) {
+                                const newChatId = chatIdMap.get(m[1]);
+                                scopeKey = `chat:${this.getChatUid(newChatId)}:${m[2]}`;
+                            }
+                        }
+                        this.run(
+                            "INSERT INTO artifact_storage (scope_key, key, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scope_key, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                            [scopeKey, String(st.key ?? ''), st.value ?? '', st.updated_at || null],
+                            false
+                        );
+                    }
+                }
+
                 this.db.run('COMMIT');
             } catch (txErr) {
                 try { this.db.run('ROLLBACK'); } catch (_) {}
@@ -2214,6 +3061,11 @@ export const DB = {
             }
 
             await this.save();
+            try {
+                if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+                    window.dispatchEvent(new CustomEvent('aru-sync-applied', { detail: { source: 'webrtc' } }));
+                }
+            } catch (_) {}
             return true;
         } catch (e) {
             console.error("applyTransferData partial failed:", e);

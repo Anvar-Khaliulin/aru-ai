@@ -414,6 +414,335 @@ export const SettingsController = {
         if (window.lucide) lucide.createIcons();
     },
 
+    _memoryFilter: 'all',
+
+    _normalizeFactCat: (cat) => (String(cat || '').toLowerCase().trim() === 'current' ? 'current' : 'permanent'),
+
+    _renderMemoryRows: () => {
+        const tbody = document.getElementById('memory-table-body');
+        if (!tbody) return;
+        const t = state.translations || {};
+        const filter = SettingsController._memoryFilter || 'all';
+        const all = DB.getMemories();
+        const rows = all.filter(m => filter === 'all' || SettingsController._normalizeFactCat(m.category) === filter);
+
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" class="py-10 text-center text-gray-400 italic">${esc(t.empty_memory || 'У Ару пока нет записей в памяти.')}</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map(m => {
+            const cat = SettingsController._normalizeFactCat(m.category);
+            const catLabel = cat === 'current'
+                ? (t.memory_cat_current || 'Текущее')
+                : (t.memory_cat_permanent || 'Постоянное');
+            const catCls = cat === 'current'
+                ? 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                : 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60';
+            const dtRaw = String(m.updated_at || m.created_at || '').slice(0, 10);
+            return `
+            <tr data-id="${m.id}">
+                <td class="py-2.5 px-1 dark:text-gray-300 pr-3">
+                    <div class="fact-content leading-snug">${esc(m.content)}</div>
+                    ${dtRaw ? `<div class="text-[10px] text-gray-400 mt-0.5">${esc(dtRaw)}</div>` : ''}
+                </td>
+                <td class="py-2.5 px-1 whitespace-nowrap">
+                    <button type="button" onclick="app.toggleMemoryCategory(${m.id}, this)" title="${esc(t.memory_cat_toggle_hint || 'Нажмите, чтобы переключить категорию')}" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition hover:opacity-80 ${catCls}">
+                        ${esc(catLabel)}
+                    </button>
+                </td>
+                <td class="py-2.5 px-1 text-right">
+                    <div class="flex items-center justify-end gap-1">
+                        <button onclick="app.editMemory(${m.id}, this)" class="p-1.5 text-gray-400 hover:text-aru-500 transition-colors">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="app.deleteMemory(${m.id}, this)" class="p-1.5 text-gray-400 hover:text-red-500 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+        if (window.lucide) lucide.createIcons();
+    },
+
+    filterMemories: (filter = 'all') => {
+        SettingsController._memoryFilter = ['permanent', 'current'].includes(filter) ? filter : 'all';
+        document.querySelectorAll('[data-mem-filter]').forEach((btn) => {
+            const active = btn.dataset.memFilter === SettingsController._memoryFilter;
+            btn.classList.toggle('bg-aru-500', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('border-aru-500', active);
+            btn.classList.toggle('bg-white', !active);
+            btn.classList.toggle('dark:bg-gray-900', !active);
+            btn.classList.toggle('text-gray-600', !active);
+            btn.classList.toggle('dark:text-gray-300', !active);
+            btn.classList.toggle('border-gray-200', !active);
+            btn.classList.toggle('dark:border-gray-700', !active);
+        });
+        SettingsController._renderMemoryRows();
+    },
+
+    toggleMemoryCategory: (id) => {
+        const row = DB.query("SELECT id, category FROM memory_facts WHERE id = ?", [id])[0];
+        if (!row) return;
+        const curr = SettingsController._normalizeFactCat(row.category);
+        const next = curr === 'current' ? 'permanent' : 'current';
+        DB.updateFactCategory(id, next);
+        SettingsController._renderMemoryRows();
+    },
+
+    runMemoryRevision: async () => {
+        const t = state.translations || {};
+        const memories = DB.getMemories();
+        if (!memories || memories.length < 2) {
+            UI.showToast(t.memory_revision_need_more || 'Для ревизии нужно хотя бы 2 записи в памяти.', 'info');
+            return;
+        }
+        const s = state.userSettings || {};
+        const type = s.llm_type || 'gemini';
+        const hasKey = (type === 'gemini' && !!String(s.gemini_key || '').trim())
+            || (type === 'openrouter' && !!String(s.openrouter_key || '').trim())
+            || (type === 'custom' && !!String(s.custom_url || '').trim());
+        if (!hasKey || !SettingsController.app?.llm) {
+            UI.showToast(t.chat_no_ai_key_notice || 'Сначала настройте ИИ-провайдера в Настройках.', 'key-round');
+            return;
+        }
+
+        const btn = document.getElementById('btn-memory-revision');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('opacity-70', 'pointer-events-none');
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> <span>${esc(t.memory_revision_running || 'Анализирую…')}</span>`;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        const llm = SettingsController.app.llm;
+        try {
+            const langNames = { ru: 'Russian', kk: 'Kazakh', en: 'English' };
+            const outLang = langNames[state.lang] || 'Russian';
+            const listJson = memories.slice(0, 120).map(m => ({
+                id: m.id,
+                category: SettingsController._normalizeFactCat(m.category),
+                updated: String(m.updated_at || m.created_at || '').slice(0, 10),
+                content: m.content
+            }));
+            const sysInstr = `You are a careful memory auditor for Aru AI. Return ONLY valid JSON with no markdown commentary outside the JSON object. Write "new_content" and "reason" in ${outLang}.`;
+            const prompt = `Review these stored user memory facts (${listJson.length} items) to find duplicates, outdated/superseded facts, contradictory facts (keep newer info), or obvious wrong categories ("permanent" = name, family, allergies, core preferences, city; "current" = temporary projects, goals, habits, study topics).
+
+Facts JSON:
+${JSON.stringify(listJson)}
+
+Return strictly this JSON structure:
+{
+  "actions": [
+    {
+      "type": "merge",
+      "ids": [1, 2],
+      "new_content": "Merged clear fact",
+      "category": "permanent",
+      "reason": "Short explanation"
+    },
+    {
+      "type": "update",
+      "id": 3,
+      "new_content": "Updated fact",
+      "category": "current",
+      "reason": "Short explanation"
+    },
+    {
+      "type": "delete",
+      "id": 4,
+      "reason": "Obsolete or contradicted by newer fact"
+    }
+  ]
+}
+If everything looks clean and no changes are needed, return {"actions": []}. Keep actions conservative and accurate.`;
+
+            const raw = await llm.sendMessage([], prompt, {
+                systemInstruction: sysInstr,
+                temperature: 0.2,
+                maxOutputTokens: 2048
+            });
+            const jsonMatch = String(raw || '').match(/\{[\s\S]*\}/);
+            if (!jsonMatch) throw new Error('Invalid JSON response');
+            const parsed = JSON.parse(jsonMatch[0]);
+            const rawActions = Array.isArray(parsed?.actions) ? parsed.actions : [];
+
+            const byId = new Map(memories.map(m => [Number(m.id), m]));
+            const validActions = rawActions.filter((a) => {
+                if (!a || typeof a !== 'object') return false;
+                if (a.type === 'merge') {
+                    const ids = Array.isArray(a.ids) ? a.ids.map(Number).filter(id => byId.has(id)) : [];
+                    return ids.length >= 2 && String(a.new_content || '').trim().length > 0;
+                }
+                if (a.type === 'update') {
+                    return byId.has(Number(a.id)) && String(a.new_content || '').trim().length > 0;
+                }
+                if (a.type === 'delete') {
+                    return byId.has(Number(a.id));
+                }
+                return false;
+            });
+
+            if (validActions.length === 0) {
+                UI.showToast(t.memory_revision_clean || 'Память в порядке - дублей и противоречий не найдено.', 'check-circle');
+                return;
+            }
+            SettingsController._openMemoryRevisionModal(validActions, byId);
+        } catch (e) {
+            console.warn('Memory revision failed:', e);
+            UI.showToast((t.memory_revision_error || 'Не удалось выполнить ревизию: ') + (e?.message || ''), 'alert-circle');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70', 'pointer-events-none');
+                btn.innerHTML = origHtml;
+                if (window.lucide) lucide.createIcons();
+            }
+        }
+    },
+
+    _openMemoryRevisionModal: (actions, byId) => {
+        const t = state.translations || {};
+        document.getElementById('memory-revision-modal')?.remove();
+
+        const typeLabels = {
+            merge: t.memory_rev_merge || 'Объединить',
+            update: t.memory_rev_update || 'Обновить',
+            delete: t.memory_rev_delete || 'Удалить'
+        };
+        const typeColors = {
+            merge: 'bg-violet-50 dark:bg-violet-900/30 text-violet-600 dark:text-violet-300',
+            update: 'bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-300',
+            delete: 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300'
+        };
+
+        const rowsHtml = actions.map((a, idx) => {
+            let oldText = '';
+            if (a.type === 'merge') {
+                oldText = (a.ids || []).map(Number).filter(id => byId.has(id)).map(id => `• ${esc(byId.get(id).content)}`).join('<br>');
+            } else {
+                const orig = byId.get(Number(a.id));
+                oldText = orig ? esc(orig.content) : '';
+            }
+            const cat = SettingsController._normalizeFactCat(a.category || byId.get(Number(a.id || a.ids?.[0]))?.category);
+            const catLabel = cat === 'current' ? (t.memory_cat_current || 'Текущее') : (t.memory_cat_permanent || 'Постоянное');
+            return `
+            <label class="flex items-start gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/70 border border-gray-100 dark:border-gray-700 cursor-pointer hover:border-aru-300 dark:hover:border-aru-700 transition">
+                <input type="checkbox" class="mem-rev-check mt-1 accent-orange-500" data-idx="${idx}" checked>
+                <div class="min-w-0 flex-1 space-y-1.5 text-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${typeColors[a.type] || ''}">${esc(typeLabels[a.type] || a.type)}</span>
+                        ${a.type !== 'delete' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300">${esc(catLabel)}</span>` : ''}
+                    </div>
+                    <div class="text-gray-400 line-through leading-snug">${oldText}</div>
+                    ${a.type !== 'delete' ? `<div class="text-gray-800 dark:text-gray-100 font-medium leading-snug">${esc(a.new_content)}</div>` : ''}
+                    ${a.reason ? `<div class="text-[11px] text-gray-500 dark:text-gray-400">${esc(a.reason)}</div>` : ''}
+                </div>
+            </label>`;
+        }).join('');
+
+        const overlay = document.createElement('div');
+        overlay.id = 'memory-revision-modal';
+        overlay.className = 'fixed inset-0 z-[120] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in';
+        overlay.innerHTML = `
+            <div class="w-full max-w-xl max-h-[82vh] flex flex-col bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2 font-bold text-sm text-gray-800 dark:text-gray-100">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-aru-500"></i>
+                        <span>${esc(t.memory_revision_modal_title || 'Предложения по ревизии памяти')}</span>
+                    </div>
+                    <button type="button" id="mem-rev-close" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="p-4 overflow-y-auto space-y-2.5 flex-1">
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">${esc(t.memory_revision_modal_desc || 'Отметьте изменения, которые стоит применить к базе памяти:')}</p>
+                    ${rowsHtml}
+                </div>
+                <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2 bg-gray-50/70 dark:bg-gray-800/40">
+                    <button type="button" id="mem-rev-cancel" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-700 transition">
+                        ${esc(t.btn_cancel || 'Отмена')}
+                    </button>
+                    <button type="button" id="mem-rev-apply" class="px-4 py-2 rounded-xl text-xs font-bold bg-aru-500 hover:bg-aru-600 text-white transition flex items-center gap-1.5">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        <span>${esc(t.memory_revision_apply || 'Применить выбранные')}</span>
+                    </button>
+                </div>
+            </div>`;
+
+        document.body.appendChild(overlay);
+        if (window.lucide) lucide.createIcons();
+
+        const close = () => overlay.remove();
+        overlay.querySelector('#mem-rev-close')?.addEventListener('click', close);
+        overlay.querySelector('#mem-rev-cancel')?.addEventListener('click', close);
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+        overlay.querySelector('#mem-rev-apply')?.addEventListener('click', async () => {
+            const checked = Array.from(overlay.querySelectorAll('.mem-rev-check:checked'))
+                .map(el => actions[Number(el.dataset.idx)])
+                .filter(Boolean);
+            close();
+            if (!checked.length) return;
+            await SettingsController._applyMemoryRevisionActions(checked);
+        });
+    },
+
+    _applyMemoryRevisionActions: async (actions) => {
+        const t = state.translations || {};
+        let applied = 0;
+        const embedText = async (text) => {
+            if (!semanticCore?.isReady) return [];
+            try {
+                const vec = await semanticCore.getEmbedding(text, 'passage');
+                return Array.isArray(vec) ? vec : (vec?.data ? Array.from(vec.data) : []);
+            } catch (_) {
+                return [];
+            }
+        };
+
+        const deletedIds = new Set();
+        for (const a of actions) {
+            try {
+                if (a.type === 'merge') {
+                    const ids = Array.isArray(a.ids) ? a.ids.map(Number).filter(id => !deletedIds.has(id)) : [];
+                    if (!ids.length) continue;
+                    const primaryId = ids[0];
+                    const cat = SettingsController._normalizeFactCat(a.category);
+                    const emb = await embedText(a.new_content.trim());
+                    await DB.updateFact(primaryId, a.new_content.trim(), emb, semanticCore.modelName || '', cat);
+                    for (let i = 1; i < ids.length; i++) {
+                        deletedIds.add(ids[i]);
+                        DB.deleteFact(ids[i]);
+                    }
+                    applied++;
+                } else if (a.type === 'update') {
+                    const id = Number(a.id);
+                    if (deletedIds.has(id)) continue;
+                    const cat = a.category ? SettingsController._normalizeFactCat(a.category) : null;
+                    const emb = await embedText(a.new_content.trim());
+                    await DB.updateFact(id, a.new_content.trim(), emb, semanticCore.modelName || '', cat);
+                    applied++;
+                } else if (a.type === 'delete') {
+                    const id = Number(a.id);
+                    if (deletedIds.has(id)) continue;
+                    deletedIds.add(id);
+                    DB.deleteFact(id);
+                    applied++;
+                }
+            } catch (e) {
+                console.warn('Revision action failed:', a, e);
+            }
+        }
+        SettingsController._renderMemoryRows();
+        if (applied > 0) {
+            UI.showToast((t.memory_revision_done || 'Ревизия применена ({n})').replace('{n}', String(applied)), 'check-circle');
+        }
+    },
+
     applySemanticModelSetting: async () => {
         const t = state.translations || {};
         const sel = document.getElementById('inp-semantic-model-override');
@@ -425,6 +754,9 @@ export const SettingsController = {
             await semanticCore.switchModel((p, m) => UI.updateModelProgress(p, m));
             if (typeof DB.ensureLocalFactEmbeddings === 'function') {
                 await DB.ensureLocalFactEmbeddings(semanticCore, { forceReindex: true });
+            }
+            if (typeof DB.ensureLocalCrossChatEmbeddings === 'function') {
+                await DB.ensureLocalCrossChatEmbeddings(semanticCore, { forceReindex: true });
             }
             SettingsController.refreshMemorySemanticBadge();
             SettingsController.renderStateTab();
@@ -479,15 +811,11 @@ export const SettingsController = {
         if (sigI) sigI.classList.toggle('hidden', sigS !== 'custom');
     },
 
-    deleteMemory: async (id, el) => {
+    deleteMemory: async (id) => {
         const t = state.translations || {};
         if (!(await UI.confirm(t.confirm_forget_fact || 'Забыть этот факт?'))) return;
         DB.deleteFact(id);
-        const row = el.closest('tr');
-        if (row) row.remove();
-        if (document.querySelectorAll('#memory-table-body tr').length === 0) {
-            document.getElementById('memory-table-body').innerHTML = `<tr><td colspan="2" class="py-10 text-center text-gray-400 italic">${t.empty_memory || 'У Ару пока нет записей в памяти.'}</td></tr>`;
-        }
+        SettingsController._renderMemoryRows();
     },
 
     editMemory: async (id, el) => {
@@ -499,19 +827,15 @@ export const SettingsController = {
         if (newContent !== null && newContent.trim() && newContent.trim() !== oldContent) {
             const trimmed = newContent.trim();
             let embeddingArr = [];
-            try {
-                const vec = await semanticCore.getEmbedding(trimmed, 'passage');
-                embeddingArr = Array.isArray(vec) ? vec : (vec?.data ? Array.from(vec.data) : []);
-            } catch (_) {
+            if (semanticCore?.isReady) {
                 try {
-                    const existing = DB.query("SELECT embedding FROM memory_facts WHERE id = ?", [id])[0];
-                    if (existing && existing.embedding) {
-                        const parsed = JSON.parse(existing.embedding);
-                        if (Array.isArray(parsed)) embeddingArr = parsed;
-                    }
-                } catch (_2) {}
+                    const vec = await semanticCore.getEmbedding(trimmed, 'passage');
+                    embeddingArr = Array.isArray(vec) ? vec : (vec?.data ? Array.from(vec.data) : []);
+                } catch (_) {
+                    embeddingArr = [];
+                }
             }
-            DB.updateFact(id, trimmed, embeddingArr, semanticCore.modelName);
+            DB.updateFact(id, trimmed, embeddingArr, embeddingArr.length ? semanticCore.modelName : '');
             contentEl.textContent = trimmed;
         }
     },
@@ -520,14 +844,19 @@ export const SettingsController = {
         const typeSelect = document.getElementById('inp-llm-type');
         const llmType = typeSelect?.value || state.userSettings.llm_type || 'gemini';
         const t = state.translations || {};
-        const prevUserMode = state.userSettings.user_mode;
-
         const getVal = (id, fallback = '') => {
             const el = document.getElementById(id);
             if (!el) return fallback;
             if (el.type === 'checkbox') return el.checked.toString();
             return el.value;
         };
+
+        const prevUserMode = state.userSettings.user_mode;
+        const nextUserMode = getVal('inp-user-mode', state.userSettings.user_mode || 'adult');
+        if (nextUserMode === 'child' && prevUserMode !== 'child' && !state.userSettings?.db_password) {
+            UI.showToast(t.child_requires_password || 'Сначала задайте мастер-пароль в разделе Безопасность, прежде чем включать Детский режим.', 'shield-alert');
+            return;
+        }
 
         const prevCity = String(state.userSettings.dashboard_weather_city || 'Almaty').trim();
         const prevRss = String(state.userSettings.rss_urls || '').trim();
@@ -588,11 +917,15 @@ export const SettingsController = {
 
         // Transfer WebRTC
         const stunS = document.getElementById('inp-stun-strategy')?.value;
-        const stunC = document.getElementById('inp-stun-custom')?.value;
+        const stunC = (document.getElementById('inp-stun-custom')?.value || '').trim();
         settings.stun_server = (stunS === 'custom' && stunC) ? stunC : 'stun:stun.l.google.com:19302';
 
+        settings.turn_server = (document.getElementById('inp-turn-server')?.value || '').trim();
+        settings.turn_username = (document.getElementById('inp-turn-username')?.value || '').trim();
+        settings.turn_credential = (document.getElementById('inp-turn-credential')?.value || '').trim();
+
         const sigS = document.getElementById('inp-signaling-strategy')?.value;
-        const sigC = document.getElementById('inp-signaling-custom')?.value;
+        const sigC = (document.getElementById('inp-signaling-custom')?.value || '').trim();
         settings.signaling_server = (sigS === 'custom' && sigC) ? sigC : 'peerjs-default';
 
         if (settings.proxy_strategy === 'custom' && !/^https?:\/\/.+/i.test((settings.proxy_custom_url || '').trim())) {
@@ -605,6 +938,9 @@ export const SettingsController = {
             return;
         }
         document.getElementById('inp-proxy-custom-url')?.classList.remove('border-red-400');
+        if (window.location.protocol === 'https:' && settings.proxy_strategy === 'custom' && /^http:/i.test((settings.proxy_custom_url || '').trim())) {
+            UI.showToast(t.network_custom_proxy_http_warn || 'Предупреждение: HTTP-прокси на HTTPS-сайте будет заблокирован браузером (Mixed Content). Используйте HTTPS-прокси.', 'alert-triangle');
+        }
 
         for (let k in settings) {
             DB.saveSetting(k, settings[k], false); // Batch mode: no auto-save
@@ -632,10 +968,13 @@ export const SettingsController = {
         SettingsController.app.llm.setLLMConfig(config);
 
         SettingsController.app.updateSystemPrompt();
+        if (window.ChatController) window.ChatController._sysPromptCache = null;
         try { window.ChatController?.syncComposerContextBar?.(); } catch (_) {}
 
         // Mode gate listeners (adult-only surfaces like the Skills plugin) close themselves on downgrade
         if (settings.user_mode !== prevUserMode) {
+            SettingsController.app.updateSearchUI?.();
+            window.Dashboard?.applyHeaderButton?.();
             try { window.dispatchEvent(new CustomEvent('aru-user-mode-changed', { detail: { mode: settings.user_mode } })); } catch (e) { }
         }
 
@@ -657,8 +996,19 @@ export const SettingsController = {
     },
 
     checkMixedContent: (url) => {
-        if (!url) return false;
-        return window.location.protocol === 'https:' && url.startsWith('http:');
+        const raw = String(url || '').trim();
+        if (!raw || window.location.protocol !== 'https:') return false;
+        if (/^http:/i.test(raw)) return true;
+        if (/^https:/i.test(raw)) return false;
+        // Schemeless URLs on non-loopback LAN hosts default to http:// in normalizeOpenAIUrl
+        const hostPort = raw.split('/')[0];
+        const host = hostPort.split(':')[0].toLowerCase();
+        if (!host || host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]') {
+            return false;
+        }
+        return !host.includes('.')
+            || host.endsWith('.local') || host.endsWith('.lan')
+            || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host);
     },
 
     updateNetworkStrategyUI: () => {
@@ -670,10 +1020,18 @@ export const SettingsController = {
     },
 
     openSettings: (initialTab = 'state') => {
-        SettingsController.app.promptPassword(() => SettingsController.app._openSettings(initialTab));
+        SettingsController.app.promptPassword(() => SettingsController._openSettingsAuthorized(initialTab));
     },
 
     _openSettings: (initialTab = 'state') => {
+        if ((state.userSettings?.user_mode || 'adult') === 'child' && state.userSettings?.db_password) {
+            SettingsController.openSettings(initialTab);
+            return;
+        }
+        SettingsController._openSettingsAuthorized(initialTab);
+    },
+
+    _openSettingsAuthorized: (initialTab = 'state') => {
         const s = state.userSettings;
         const t = state.translations || {};
         const modalContainer = document.getElementById('modal-container');
@@ -1005,6 +1363,15 @@ export const SettingsController = {
                                     ${esc(t.settings_open_dashboard_cfg || 'Настроить виджеты →')}
                                 </button>
                             </div>
+                            <div id="settings-pwa-install-row" class="${(window.AruPWA && window.AruPWA.canInstall && window.AruPWA.canInstall()) ? '' : 'hidden'} p-4 bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4">
+                                <div class="space-y-0.5 min-w-0">
+                                    <span data-pwa-settings-title class="text-xs font-bold text-gray-700 dark:text-gray-200 block">${esc(t.pwa_install_title || 'Установить Ару как приложение')}</span>
+                                    <p data-pwa-settings-desc class="text-[11px] text-gray-400 leading-snug">${esc(t.pwa_install_settings_desc || 'Работает локально с текущего адреса как отдельное окно без адресной строки.')}</p>
+                                </div>
+                                <button type="button" data-pwa-settings-btn onclick="window.AruPWA && window.AruPWA.promptInstall()" class="px-3.5 py-2 rounded-xl bg-aru-500 hover:bg-aru-600 text-white text-xs font-bold whitespace-nowrap transition shrink-0">
+                                    ${esc((window.AruPWA && window.AruPWA.canInstall && window.AruPWA.canInstall() === 'ios') ? (t.pwa_install_ios_btn || 'Как установить') : (t.pwa_install_btn || 'Установить'))}
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -1031,29 +1398,28 @@ export const SettingsController = {
                          </div>
 
                          <div class="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 border border-gray-100 dark:border-gray-800">
-                            <h4 class="text-sm font-bold mb-2 flex items-center gap-2"><i data-lucide="brain" class="w-4 h-4 text-aru-500"></i> ${t.settings_tab_memory || 'Память'}</h4>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <h4 class="text-sm font-bold flex items-center gap-2"><i data-lucide="brain" class="w-4 h-4 text-aru-500"></i> ${t.settings_tab_memory || 'Память'}</h4>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" data-mem-filter="all" onclick="app.filterMemories('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition bg-aru-500 text-white border-aru-500">${esc(t.memory_filter_all || 'Все')}</button>
+                                    <button type="button" data-mem-filter="permanent" onclick="app.filterMemories('permanent')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700">${esc(t.memory_cat_permanent || 'Постоянное')}</button>
+                                    <button type="button" data-mem-filter="current" onclick="app.filterMemories('current')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700">${esc(t.memory_cat_current || 'Текущее')}</button>
+                                    <button type="button" id="btn-memory-revision" onclick="app.runMemoryRevision()" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-orange-50 dark:bg-orange-900/30 text-aru-600 dark:text-aru-300 border border-orange-200 dark:border-orange-800/60 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition flex items-center gap-1.5">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                        <span>${esc(t.memory_revision_btn || 'Ревизия памяти')}</span>
+                                    </button>
+                                </div>
+                            </div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left text-xs">
                                     <thead class="text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100 dark:border-gray-800">
                                         <tr>
                                             <th class="py-2 px-1">${t.table_memory_fact || 'Факт'}</th>
+                                            <th class="py-2 px-1 w-28">${esc(t.table_memory_category || 'Тип')}</th>
                                             <th class="py-2 px-1 w-20 text-right">${t.table_memory_action || 'Действие'}</th>
                                         </tr>
                                     </thead>
                                     <tbody id="memory-table-body" class="divide-y divide-gray-50 dark:divide-gray-800">
-                                        ${memories.length === 0 ? `<tr><td colspan="2" class="py-10 text-center text-gray-400 italic">${t.empty_memory || 'У Ару пока нет записей в памяти.'}</td></tr>` :
-                memories.map(m => `
-                                            <tr data-id="${m.id}">
-                                                <td class="py-3 px-1 dark:text-gray-300 pr-4 fact-content">${esc(m.content)}</td>
-                                                <td class="py-3 px-1 text-right flex items-center justify-end gap-1">
-                                                    <button onclick="app.editMemory(${m.id}, this)" class="p-1.5 text-gray-400 hover:text-aru-500 transition-colors">
-                                                        <i data-lucide="edit-3" class="w-4 h-4"></i>
-                                                    </button>
-                                                    <button onclick="app.deleteMemory(${m.id}, this)" class="p-1.5 text-gray-400 hover:text-red-500 transition-colors">
-                                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                                    </button>
-                                                </td>
-                                            </tr>`).join('')}
                                     </tbody>
                                 </table>
                             </div>
@@ -1090,7 +1456,7 @@ export const SettingsController = {
                                     </div>
                                     <div id="hint-proxy-auto" class="p-2 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 text-[10px] rounded-lg border border-amber-100 dark:border-amber-800/30 flex items-start gap-1.5 ${(s.proxy_strategy || 'auto') === 'auto' ? '' : 'hidden'}">
                                         <i data-lucide="shield-alert" class="w-3 h-3 mt-0.5 shrink-0"></i>
-                                        <span>${t.hint_proxy_auto_warn || 'Запросы к сайтам без CORS проходят через сторонние публичные прокси (corsproxy.io, allorigins.win). Не отправляйте через них конфиденциальные данные.'}</span>
+                                        <span>${t.hint_proxy_auto_warn || 'Запросы к сайтам без CORS проходят через сторонние публичные прокси (allorigins.win, codetabs.com, cors.lol). Не отправляйте через них конфиденциальные данные.'}</span>
                                     </div>
                                     <div id="wrap-proxy-custom-url" class="${(s.proxy_strategy || 'auto') === 'custom' ? '' : 'hidden'}">
                                     <div>
@@ -1149,10 +1515,19 @@ export const SettingsController = {
                                     <div>
                                         <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.label_stun_server || 'STUN Server'}</label>
                                         <select id="inp-stun-strategy" onchange="SettingsController.updateTransferParams()" class="w-full p-2 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-lg text-xs outline-none focus:border-aru-500 dark:text-gray-200">
-                                            <option value="default" ${!s.stun_server || s.stun_server.includes('google') ? 'selected' : ''}>${t.label_stun_default || 'Google (По умолчанию)'}</option>
-                                            <option value="custom" ${s.stun_server && !s.stun_server.includes('google') ? 'selected' : ''}>${t.label_stun_custom || 'Свой STUN сервер'}</option>
+                                            <option value="default" ${!s.stun_server || s.stun_server === 'stun:stun.l.google.com:19302' ? 'selected' : ''}>${t.label_stun_default || 'Google (По умолчанию)'}</option>
+                                            <option value="custom" ${s.stun_server && s.stun_server !== 'stun:stun.l.google.com:19302' ? 'selected' : ''}>${t.label_stun_custom || 'Свой STUN сервер'}</option>
                                         </select>
-                                        <input type="text" id="inp-stun-custom" value="${esc(s.stun_server || '')}" placeholder="stun:myserver.com:3478" class="w-full mt-2 p-2 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-lg text-xs outline-none focus:border-aru-500 dark:text-gray-200 ${!s.stun_server || s.stun_server.includes('google') ? 'hidden' : ''}">
+                                        <input type="text" id="inp-stun-custom" value="${esc(s.stun_server || '')}" placeholder="stun:myserver.com:3478" class="w-full mt-2 p-2 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-lg text-xs outline-none focus:border-aru-500 dark:text-gray-200 ${!s.stun_server || s.stun_server === 'stun:stun.l.google.com:19302' ? 'hidden' : ''}">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.label_turn_server || 'TURN сервер (опционально)'}</label>
+                                        <input type="text" id="inp-turn-server" value="${esc(s.turn_server || '')}" placeholder="turn:turn.example.com:3478" class="w-full p-2 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-lg text-xs outline-none focus:border-aru-500 dark:text-gray-200">
+                                        <div class="grid grid-cols-2 gap-2 mt-2">
+                                            <input type="text" id="inp-turn-username" value="${esc(s.turn_username || '')}" placeholder="${t.label_turn_username || 'Логин TURN'}" class="w-full p-2 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-lg text-xs outline-none focus:border-aru-500 dark:text-gray-200">
+                                            <input type="password" id="inp-turn-credential" value="${esc(s.turn_credential || '')}" placeholder="${t.label_turn_credential || 'Пароль TURN'}" class="w-full p-2 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-lg text-xs outline-none focus:border-aru-500 dark:text-gray-200">
+                                        </div>
+                                        <p class="text-[9px] text-gray-400 mt-1">${t.hint_turn_server || 'Нужен только если прямое P2P-соединение блокируется строгим NAT или мобильной сетью.'}</p>
                                     </div>
                                     <div>
                                         <label class="text-[10px] font-bold text-gray-500 uppercase block mb-1">${t.label_signaling_server || 'Signaling Server'}</label>
@@ -1246,6 +1621,12 @@ export const SettingsController = {
         }
         SettingsController._escHandler = (e) => {
             if (e.key !== 'Escape') return;
+            const revModal = document.getElementById('memory-revision-modal');
+            if (revModal) {
+                e.preventDefault();
+                revModal.remove();
+                return;
+            }
             if (!document.getElementById('settings-dialog')) return;
             if (document.querySelector('.aru-dialog-root')) return;
             e.preventDefault();
@@ -1253,8 +1634,11 @@ export const SettingsController = {
         };
         document.addEventListener('keydown', SettingsController._escHandler, true);
 
+        SettingsController._memoryFilter = 'all';
+        SettingsController._renderMemoryRows();
         SettingsController.renderStateTab();
         SettingsController.updateTokenBudgetPreview();
+        SettingsController.validateCustomUrl(s.custom_url || '');
         if (initialTab && initialTab !== 'state') {
             SettingsController.switchTab(initialTab);
         }
@@ -1293,8 +1677,8 @@ export const SettingsController = {
         const m = Number.isFinite(mood) ? mood : 50;
         if (m > 90) return { mascot: 'wow', caption: 'state_mood_elated', fallback: 'В восторге' };
         if (m > 70) return { mascot: 'happy', caption: 'state_mood_happy', fallback: 'Весёлое' };
-        if (m < 20) return { mascot: 'sad', caption: 'state_mood_angry', fallback: 'Раздражённое' };
-        if (m < 40) return { mascot: 'please', caption: 'state_mood_sad', fallback: 'Грустное' };
+        if (m < 20) return { mascot: 'angry', caption: 'state_mood_angry', fallback: 'Раздражённое' };
+        if (m < 40) return { mascot: 'sad', caption: 'state_mood_sad', fallback: 'Грустное' };
         return { mascot: 'normal', caption: 'state_mood_normal', fallback: 'Спокойное' };
     },
 

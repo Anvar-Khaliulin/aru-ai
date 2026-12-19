@@ -52,10 +52,12 @@ export class SemanticCore {
         }
 
         const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(ua)
+            || (ua.includes('Macintosh') && typeof navigator !== 'undefined' && Number(navigator.maxTouchPoints) > 1);
+        const isMobile = isAppleMobile || /Android|Mobile/i.test(ua);
         const cores = (typeof navigator !== 'undefined' && Number(navigator.hardwareConcurrency)) || 0;
-        const useMulti = !isMobile && cores >= 4;
-        this.selectionReason = useMulti ? 'desktop-heuristic' : 'mobile-unknown-ram';
+        const useMulti = (!isMobile && cores >= 4) || (isAppleMobile && cores >= 6);
+        this.selectionReason = useMulti ? (isAppleMobile ? 'ios-cores-heuristic' : 'desktop-heuristic') : 'mobile-unknown-ram';
 
         return {
             rawMem: null,
@@ -87,21 +89,28 @@ export class SemanticCore {
     async _loadPipeline(pipeline, modelName, progressCallback) {
         let reportedProgress = false;
         this.modelName = modelName;
-        const loaded = await pipeline('feature-extraction', modelName, {
-            progress_callback: (data) => {
-                if (!progressCallback || !data) return;
-                if (data.status === 'progress') {
-                    reportedProgress = true;
-                    progressCallback(Math.round(data.progress), modelName);
-                } else if ((data.status === 'done' || data.status === 'ready') && reportedProgress) {
-                    progressCallback(100, modelName);
+        try {
+            const loaded = await pipeline('feature-extraction', modelName, {
+                progress_callback: (data) => {
+                    if (!progressCallback || !data) return;
+                    if (data.status === 'progress') {
+                        reportedProgress = true;
+                        progressCallback(Math.round(data.progress), modelName);
+                    } else if ((data.status === 'done' || data.status === 'ready') && reportedProgress) {
+                        progressCallback(100, modelName);
+                    }
                 }
+            });
+            if (progressCallback && reportedProgress) {
+                progressCallback(100, modelName);
             }
-        });
-        if (progressCallback && reportedProgress) {
-            progressCallback(100, modelName);
+            return loaded;
+        } catch (err) {
+            if (progressCallback && reportedProgress) {
+                try { progressCallback(100, modelName); } catch (_) {}
+            }
+            throw err;
         }
-        return loaded;
     }
 
     init(progressCallback) {
@@ -155,6 +164,9 @@ export class SemanticCore {
     }
 
     async switchModel(progressCallback) {
+        try {
+            await this.pipe?.dispose?.();
+        } catch (_) {}
         this.pipe = null;
         this.readyPromise = null;
         this.isReady = false;
