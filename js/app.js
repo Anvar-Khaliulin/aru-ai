@@ -22,6 +22,7 @@ import { Chapters } from './modules/chapters.js';
 import { DesktopMode } from './modules/desktop.js';
 import { FoxRain } from './modules/foxRain.js';
 import { Dashboard } from './modules/dashboard.js';
+import { FocusMode } from './modules/focusMode.js';
 import { TokenUtils } from './modules/tokenUtils.js';
 import { Safety } from './modules/safety.js';
 
@@ -113,6 +114,14 @@ function applyTheme(theme) {
     const darkSheet = document.getElementById('hljs-theme-dark');
     if (lightSheet) lightSheet.disabled = isDark;
     if (darkSheet) darkSheet.disabled = !isDark;
+
+    const chromeColor = FocusMode.active ? '#000000' : (isDark ? '#1c1c1e' : '#ffffff');
+    const tc = document.getElementById('meta-theme-color') || document.querySelector('meta[name="theme-color"]');
+    const ms = document.getElementById('meta-ms-nav-color') || document.querySelector('meta[name="msapplication-navbutton-color"]');
+    const ap = document.getElementById('meta-apple-status-bar') || document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (tc) tc.setAttribute('content', chromeColor);
+    if (ms) ms.setAttribute('content', chromeColor);
+    if (ap) ap.setAttribute('content', (FocusMode.active || isDark) ? 'black-translucent' : 'default');
 }
 
 function toggleTheme() {
@@ -165,16 +174,28 @@ const app = {
     toggleFolder: (...args) => ChatController.toggleFolder(...args),
     toggleChatFavorite: (...args) => ChatController.toggleChatFavorite(...args),
 
-    toggleSearchMode: () => {
+    toggleSearchMode: (showToast = false) => {
         const activeTab = state.tabs[state.activeTabIndex];
         if (!activeTab) return;
-        if (Safety.isChildMode()) {
+        const unavailable = Safety.isChildMode() || (state.userSettings.search_provider || 'none') === 'none';
+        if (unavailable) {
             activeTab.isSearchEnabled = false;
             app.updateSearchUI();
+            ChatController.syncComposerContextBar();
             return;
         }
         activeTab.isSearchEnabled = !activeTab.isSearchEnabled;
         app.updateSearchUI();
+        ChatController.syncComposerContextBar();
+
+        if (showToast === true) {
+            const t = state.translations || {};
+            const on = !!activeTab.isSearchEnabled;
+            const hint = on
+                ? (t.search_ctx_hint_on || 'Веб-поиск включен для каждого ответа')
+                : (t.search_ctx_hint_off || 'Веб-поиск выключен');
+            UI.showToast(hint, on ? 'search' : 'search-x');
+        }
     },
 
     updateSearchUI: () => {
@@ -182,25 +203,29 @@ const app = {
         const privateBtn = typeof document !== 'undefined' ? document.querySelector('button[onclick="app.newChat(true)"]') : null;
         if (privateBtn) privateBtn.classList.toggle('hidden', isChild);
 
-        const btn = document.getElementById('search-toggle-btn');
-        if (!btn) return;
         const activeTab = state.tabs[state.activeTabIndex];
-        if (isChild && activeTab) activeTab.isSearchEnabled = false;
-        const enabled = !isChild && activeTab ? !!activeTab.isSearchEnabled : false;
+        const searchAvailable = !isChild && (state.userSettings.search_provider || 'none') !== 'none';
+        const searchAlwaysBar = searchAvailable && state.userSettings.search_always === 'true';
+        if (!searchAvailable && activeTab) activeTab.isSearchEnabled = false;
 
-        if (isChild || state.userSettings.search_provider === 'none') {
-            btn.classList.add('hidden');
-            return;
+        const btn = document.getElementById('search-toggle-btn');
+        if (btn) {
+            const enabled = searchAvailable && activeTab ? !!activeTab.isSearchEnabled : false;
+            if (!searchAvailable || searchAlwaysBar) {
+                btn.classList.add('hidden');
+            } else {
+                btn.classList.remove('hidden');
+                if (enabled) {
+                    btn.classList.add('text-blue-500', 'bg-blue-50', 'dark:bg-blue-900/30', 'search-pulse');
+                    btn.classList.remove('text-gray-400');
+                } else {
+                    btn.classList.remove('text-blue-500', 'bg-blue-50', 'dark:bg-blue-900/30', 'search-pulse');
+                    btn.classList.add('text-gray-400');
+                }
+            }
         }
-        btn.classList.remove('hidden');
 
-        if (enabled) {
-            btn.classList.add('text-blue-500', 'bg-blue-50', 'dark:bg-blue-900/30', 'search-pulse');
-            btn.classList.remove('text-gray-400');
-        } else {
-            btn.classList.remove('text-blue-500', 'bg-blue-50', 'dark:bg-blue-900/30', 'search-pulse');
-            btn.classList.add('text-gray-400');
-        }
+        window.ChatController?.syncComposerContextBar?.();
     },
 
     // --- WIZARD DELEGATES ---
@@ -284,6 +309,7 @@ const app = {
     },
 
     state: state,
+    applyTheme: applyTheme,
     applyTranslations: applyTranslations,
     init: async () => {
         // Prepare UI
@@ -300,6 +326,9 @@ const app = {
         Dashboard.init(app);
         TransferController.init();
         FoxRain.init();
+        FocusMode.init(app);
+        app.initMobileSidebarSwipe();
+        app.initMobileSystemBars();
         app.updateLangUI();
         lucide.createIcons(); // Re-run for translations
 
@@ -436,6 +465,9 @@ const app = {
 
         const settings = DB.getSettings();
         state.userSettings = settings;
+        try {
+            localStorage.setItem('aru_mobile_hide_system_bars', settings.mobile_hide_system_bars === 'true' ? 'true' : 'false');
+        } catch (_) {}
 
         // Check EULA rules
         if (settings.rules !== '1') {
@@ -457,13 +489,16 @@ const app = {
         if (llmType === 'gemini') {
             config.apiKey = state.userSettings.gemini_key;
             config.modelName = state.userSettings.gemini_model;
+            config.fallbackModels = state.userSettings.gemini_fallback_models;
         } else if (llmType === 'openrouter') {
             config.apiKey = state.userSettings.openrouter_key;
             config.modelName = state.userSettings.openrouter_model;
+            config.fallbackModels = state.userSettings.openrouter_fallback_models;
             config.baseUrl = state.userSettings.openrouter_url;
         } else if (llmType === 'custom') {
             config.apiKey = state.userSettings.custom_key;
             config.modelName = state.userSettings.custom_model;
+            config.fallbackModels = state.userSettings.custom_fallback_models;
             config.baseUrl = state.userSettings.custom_url;
         }
 
@@ -479,12 +514,14 @@ const app = {
             affinityPosScale: 10,
             affinityNegScaleBase: 30
         });
-        try { Heuristics.applySessionDecay?.(); } catch (_) {}
+        try { Heuristics.resetLifeState?.(); } catch (_) {}
         try { Heuristics.evaluateLifeEvents?.(); } catch (_) {}
+        try { Heuristics.applySessionDecay?.(); } catch (_) {}
 
         if (!app._syncIndexedListenerBound) {
             app._syncIndexedListenerBound = true;
             window.addEventListener('aru-sync-applied', () => {
+                try { Heuristics.evaluateLifeEvents?.({ recheckAbsence: true }); } catch (_) {}
                 if (!semanticCore.isReady) return;
                 Promise.resolve().then(async () => {
                     if (typeof DB.ensureLocalFactEmbeddings === 'function') {
@@ -1013,19 +1050,32 @@ If the user states a personal fact, start your message with [[MEMORY:permanent: 
     },
 
     toggleCanvas: (force) => ChatController.toggleCanvas(force),
-    toggleSidebar: () => {
+    setSidebarOpen: (open) => {
         const sidebar = document.getElementById('sidebar');
         const overlay = document.getElementById('sidebar-backdrop');
+        if (!sidebar || !overlay) return;
+
+        sidebar.classList.remove('sidebar-dragging');
+        overlay.classList.remove('sidebar-backdrop-dragging');
+        sidebar.style.transform = '';
+        overlay.style.opacity = '';
+
+        if (open) {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+        } else {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+        }
+    },
+
+    toggleSidebar: () => {
+        const sidebar = document.getElementById('sidebar');
+        if (!sidebar) return;
 
         if (window.innerWidth < 768) {
             // Mobile
-            if (sidebar.classList.contains('-translate-x-full')) {
-                sidebar.classList.remove('-translate-x-full');
-                overlay.classList.remove('hidden');
-            } else {
-                sidebar.classList.add('-translate-x-full');
-                overlay.classList.add('hidden');
-            }
+            app.setSidebarOpen(sidebar.classList.contains('-translate-x-full'));
         } else {
             // Desktop
             if (sidebar.style.width === '0px') {
@@ -1036,6 +1086,277 @@ If the user states a personal fact, start your message with [[MEMORY:permanent: 
                 sidebar.classList.add('border-none');
             }
         }
+    },
+
+    initMobileSidebarSwipe: () => {
+        if (app._sidebarSwipeBound) return;
+        app._sidebarSwipeBound = true;
+
+        const getOpenZonePx = () => Math.min(280, Math.max(160, Math.round(window.innerWidth * 0.55)));
+        const SLOP_PX = 12;
+        const LOCK_RATIO = 1.4;
+        let gesture = null;
+
+        const hasBlockingOverlay = () => {
+            if (document.body.classList.contains('aru-focus-mode')) return true;
+            const tabSwitcher = document.getElementById('tab-switcher');
+            if (tabSwitcher && !tabSwitcher.classList.contains('hidden')) return true;
+            const canvas = document.getElementById('canvas-panel');
+            if (canvas && !canvas.classList.contains('hidden')) return true;
+            const modalContainer = document.getElementById('modal-container');
+            if (modalContainer && modalContainer.children && modalContainer.children.length > 0) return true;
+            if (document.querySelector('.aru-dialog-root')) return true;
+            if (document.body.classList.contains('chats-dragging')) return true;
+            return false;
+        };
+
+        const shouldSkipOpenSwipe = (target) => {
+            let el = target && target.nodeType === 1 ? target : target?.parentElement;
+            if (el && el.closest && el.closest('input, textarea, select, [contenteditable="true"], canvas, [data-no-sidebar-swipe]')) {
+                return true;
+            }
+            try {
+                const sel = window.getSelection && window.getSelection();
+                if (sel && sel.toString()) return true;
+            } catch (_) {}
+            while (el && el !== document.body && el !== document.documentElement) {
+                if (el.tagName === 'INPUT' && el.type === 'range') return true;
+                try {
+                    const cs = window.getComputedStyle(el);
+                    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 4 && el.scrollLeft > 0) {
+                        return true;
+                    }
+                } catch (_) {}
+                el = el.parentElement;
+            }
+            return false;
+        };
+
+        const canUseSwipe = () => {
+            if (window.innerWidth >= 768) return false;
+            if (!state.isAuth) return false;
+            const screenChat = document.getElementById('screen-chat');
+            if (!screenChat || screenChat.classList.contains('hidden')) return false;
+            if (document.body.classList.contains('aru-desktop-mode')) return false;
+            if (hasBlockingOverlay()) return false;
+            return true;
+        };
+
+        const resetGesture = (sidebar, overlay) => {
+            if (sidebar) {
+                sidebar.classList.remove('sidebar-dragging');
+                sidebar.style.transform = '';
+            }
+            if (overlay) {
+                overlay.classList.remove('sidebar-backdrop-dragging');
+                overlay.style.opacity = '';
+            }
+            gesture = null;
+        };
+
+        document.addEventListener('touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1 || !canUseSwipe()) {
+                gesture = null;
+                return;
+            }
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-backdrop');
+            if (!sidebar || !overlay) return;
+
+            const touch = e.touches[0];
+            const isOpen = !sidebar.classList.contains('-translate-x-full');
+
+            if (!isOpen) {
+                if (touch.clientX > getOpenZonePx()) return;
+                if (shouldSkipOpenSwipe(e.target)) return;
+                gesture = {
+                    mode: 'open',
+                    startX: touch.clientX,
+                    startY: touch.clientY,
+                    lastX: touch.clientX,
+                    startTime: Date.now(),
+                    locked: false,
+                    progress: 0,
+                    sidebarW: sidebar.offsetWidth || 288
+                };
+            } else if (sidebar.contains(e.target) || overlay.contains(e.target)) {
+                gesture = {
+                    mode: 'close',
+                    startX: touch.clientX,
+                    startY: touch.clientY,
+                    lastX: touch.clientX,
+                    startTime: Date.now(),
+                    locked: false,
+                    progress: 1,
+                    sidebarW: sidebar.offsetWidth || 288
+                };
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!gesture || !e.touches || e.touches.length !== 1) return;
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-backdrop');
+            if (!sidebar || !overlay) {
+                gesture = null;
+                return;
+            }
+
+            const touch = e.touches[0];
+            const dx = touch.clientX - gesture.startX;
+            const dy = touch.clientY - gesture.startY;
+            gesture.lastX = touch.clientX;
+
+            if (!gesture.locked) {
+                const absX = Math.abs(dx);
+                const absY = Math.abs(dy);
+                if (absX < SLOP_PX && absY < SLOP_PX) return;
+                const correctDir = gesture.mode === 'open' ? dx > 0 : dx < 0;
+                if (!correctDir || absX <= absY * LOCK_RATIO) {
+                    gesture = null;
+                    return;
+                }
+                gesture.locked = true;
+                sidebar.classList.add('sidebar-dragging');
+                overlay.classList.add('sidebar-backdrop-dragging');
+                overlay.classList.remove('hidden');
+            }
+
+            e.preventDefault();
+            const w = gesture.sidebarW || 288;
+            const p = gesture.mode === 'open'
+                ? Math.max(0, Math.min(1, dx / w))
+                : Math.max(0, Math.min(1, 1 + dx / w));
+            gesture.progress = p;
+            sidebar.style.transform = `translate3d(${(p - 1) * w}px, 0, 0)`;
+            overlay.style.opacity = String(p);
+        }, { passive: false });
+
+        const finishGesture = () => {
+            if (!gesture) return;
+            const g = gesture;
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-backdrop');
+            if (!g.locked) {
+                gesture = null;
+                return;
+            }
+            const dx = g.lastX - g.startX;
+            const dt = Math.max(Date.now() - g.startTime, 1);
+            const vx = dx / dt;
+            let shouldOpen = false;
+            if (g.mode === 'open') {
+                shouldOpen = g.progress >= 0.30 || (dx > 36 && vx > 0.35);
+            } else {
+                const shouldClose = g.progress <= 0.70 || (dx < -36 && vx < -0.35);
+                shouldOpen = !shouldClose;
+            }
+            resetGesture(sidebar, overlay);
+            app.setSidebarOpen(shouldOpen);
+        };
+
+        document.addEventListener('touchend', finishGesture, { passive: true });
+        document.addEventListener('touchcancel', finishGesture, { passive: true });
+    },
+
+    isMobileSystemBarsDevice: () => {
+        if (document.body.classList.contains('aru-desktop-mode')) return false;
+        const isNarrow = window.innerWidth < 768;
+        const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        return isNarrow || isCoarse;
+    },
+
+    isMobileHideSystemBarsEnabled: () => {
+        if (state.userSettings && typeof state.userSettings.mobile_hide_system_bars !== 'undefined') {
+            return state.userSettings.mobile_hide_system_bars === 'true';
+        }
+        try {
+            return localStorage.getItem('aru_mobile_hide_system_bars') === 'true';
+        } catch (_) {
+            return false;
+        }
+    },
+
+    canUseMobileFullscreen: () => {
+        const docEl = document.documentElement;
+        return Boolean((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (docEl.requestFullscreen || docEl.webkitRequestFullscreen));
+    },
+
+    enterMobileFullscreen: async ({ notifyUnsupported = false } = {}) => {
+        if (!app.isMobileSystemBarsDevice()) return false;
+        if (!app.canUseMobileFullscreen()) {
+            if (notifyUnsupported && typeof UI?.showToast === 'function') {
+                UI.showToast(
+                    state.translations?.settings_hide_system_bars_unsupported || 'Этот браузер или система не позволяет скрывать системные строки через Fullscreen API.',
+                    'info'
+                );
+            }
+            return false;
+        }
+        if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+        const docEl = document.documentElement;
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        try {
+            let res;
+            try {
+                res = req.call(docEl, { navigationUI: 'hide' });
+            } catch (_) {
+                res = req.call(docEl);
+            }
+            if (res && typeof res.then === 'function') {
+                await res;
+            }
+            return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        } catch (_) {
+            return false;
+        }
+    },
+
+    exitMobileFullscreen: () => {
+        if (!(document.fullscreenElement || document.webkitFullscreenElement)) return;
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (!exit) return;
+        try {
+            const res = exit.call(document);
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+        } catch (_) {}
+    },
+
+    applyMobileSystemBars: (enabled, { fromGesture = false, notifyUnsupported = false } = {}) => {
+        if (enabled) {
+            if (fromGesture) {
+                app.enterMobileFullscreen({ notifyUnsupported });
+            }
+        } else {
+            app.exitMobileFullscreen();
+        }
+    },
+
+    syncMobileFullscreen: ({ fromGesture = false, notifyUnsupported = false } = {}) => {
+        app.applyMobileSystemBars(app.isMobileHideSystemBarsEnabled(), { fromGesture, notifyUnsupported });
+    },
+
+    initMobileSystemBars: () => {
+        if (app._mobileSystemBarsBound) return;
+        app._mobileSystemBarsBound = true;
+
+        const syncFsClass = () => {
+            document.documentElement.classList.toggle('aru-mobile-fullscreen', Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+        };
+        document.addEventListener('fullscreenchange', syncFsClass);
+        document.addEventListener('webkitfullscreenchange', syncFsClass);
+        syncFsClass();
+
+        document.addEventListener('pointerdown', (e) => {
+            if (!app.isMobileHideSystemBarsEnabled() || !app.isMobileSystemBarsDevice()) return;
+            if (document.fullscreenElement || document.webkitFullscreenElement) return;
+            const target = e.target;
+            if (target && target.closest) {
+                if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+                if (target.closest('#inp-mobile-hide-system-bars')) return;
+            }
+            app.enterMobileFullscreen({ notifyUnsupported: false });
+        }, { passive: true });
     },
 
     downloadDB: () => DB.exportToFile(),

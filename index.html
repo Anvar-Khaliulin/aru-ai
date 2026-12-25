@@ -20,11 +20,11 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
     <meta property="og:title" content="Aru AI - Local-first Personal AI Assistant">
     <meta property="og:description" content="Personal AI assistant with local-first architecture, semantic memory, artifacts, task manager and PWA support.">
     <meta property="og:url" content="https://chat.aru-lab.space/">
-    <meta property="og:image" content="https://chat.aru-lab.space/media/int/web-app-manifest-512x512.png">
+    <meta property="og:image" content="https://chat.aru-lab.space/media/int/android-chrome-512x512.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Aru AI - Local-first Personal AI Assistant">
     <meta name="twitter:description" content="A local-first AI assistant and PWA with memory, artifacts, tasks and device transfer.">
-    <meta name="twitter:image" content="https://chat.aru-lab.space/media/int/web-app-manifest-512x512.png">
+    <meta name="twitter:image" content="https://chat.aru-lab.space/media/int/android-chrome-512x512.png">
 
     <!-- PWA & Mobile Meta Tags -->
     <link rel="manifest" href="manifest.json">
@@ -32,12 +32,29 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="Aru AI">
     <meta name="apple-mobile-web-app-title" content="Aru AI">
-    <meta name="theme-color" content="#f97316">
-    <meta name="msapplication-navbutton-color" content="#f97316">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" id="meta-theme-color" content="#ffffff">
+    <meta name="msapplication-navbutton-color" id="meta-ms-nav-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-status-bar-style" id="meta-apple-status-bar" content="default">
+    <script>
+        (function () {
+            try {
+                var isDark = localStorage.getItem('aru_theme') === 'dark';
+                var color = isDark ? '#1c1c1e' : '#ffffff';
+                document.documentElement.className = isDark ? 'dark' : 'light';
+                var tc = document.getElementById('meta-theme-color');
+                var ms = document.getElementById('meta-ms-nav-color');
+                var ap = document.getElementById('meta-apple-status-bar');
+                if (tc) tc.setAttribute('content', color);
+                if (ms) ms.setAttribute('content', color);
+                if (ap) ap.setAttribute('content', isDark ? 'black-translucent' : 'default');
+            } catch (_) {}
+        })();
+    </script>
     <meta name="msapplication-starturl" content="/">
-    <link rel="apple-touch-icon" href="media/int/apple-touch-icon.png">
-    <link rel="icon" type="image/png" href="media/int/favicon-96x96.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="media/int/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="media/int/favicon-48x48.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="media/int/favicon-32x32.png">
+    <link rel="icon" href="media/int/favicon.ico" sizes="any">
 
     <!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
@@ -110,6 +127,7 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
     <link rel="stylesheet" href="css/desktop.css">
     <link rel="stylesheet" href="css/desktop-notes.css">
     <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/focus-mode.css">
     <script type="application/ld+json">
         {
             "@context": "https://schema.org",
@@ -119,7 +137,7 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
             "operatingSystem": "Web Browser, PWA",
             "url": "https://chat.aru-lab.space/",
             "description": "Local-first personal AI assistant with semantic memory, artifact library, task manager and WebRTC device transfer.",
-            "image": "https://chat.aru-lab.space/media/int/web-app-manifest-512x512.png",
+            "image": "https://chat.aru-lab.space/media/int/android-chrome-512x512.png",
             "creator": {
                 "@type": "Organization",
                 "name": "Aru-Lab",
@@ -248,6 +266,16 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
                             <span data-i18n="label_theme">Theme</span>
                         </button>
 
+                        <!-- Focus mode (mobile devices only) -->
+                        <button id="focus-mode-toggle" type="button" onclick="FocusMode.enter(); app.toggleConfigMenu()"
+                            class="flex md:hidden w-full items-center gap-3 p-3 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-colors mb-1">
+                            <div
+                                class="w-8 h-8 rounded-lg bg-aru-50 dark:bg-aru-900/20 text-aru-600 dark:text-aru-300 flex items-center justify-center">
+                                <i data-lucide="moon-star" class="w-4 h-4"></i>
+                            </div>
+                            <span data-i18n="focus_mode_menu">Концентрация</span>
+                        </button>
+
                         <!-- Desktop mode (desktop devices only) -->
                         <button id="desktop-mode-toggle" onclick="DesktopMode.enter(); app.toggleConfigMenu()"
                             class="hidden md:flex w-full items-center gap-3 p-3 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-xl transition-colors mb-1">
@@ -308,8 +336,7 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
                 <!-- Mascot Greeting -->
                 <div class="flex flex-col items-center mb-8 relative z-10">
                     <div class="w-32 h-32 mb-4 relative drop-shadow-xl">
-                        <!-- Updated Mascot Path -->
-                        <img src="media/emotions/cool.png" alt="Aru" class="w-full h-full object-contain animate-bounce-slow">
+                        <img src="media/emotions/geek.png" alt="Aru" class="w-full h-full object-contain animate-bounce-slow">
                     </div>
                     <h2 class="text-3xl font-bold text-center mb-2 tracking-tight" data-i18n="welcome_title"></h2>
                     <p class="text-gray-500 dark:text-gray-400 text-center text-sm px-4" data-i18n="welcome_desc"></p>
@@ -522,6 +549,9 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
 
                                 <!-- Canvas Context Switch (when artifact canvas is active) -->
                                 <div id="composer-canvas-slot" class="relative shrink-0"></div>
+
+                                <!-- Web Search Switch (when "Always available" is enabled in Network settings) -->
+                                <div id="composer-search-slot" class="relative shrink-0"></div>
                             </div>
                         </div>
 
@@ -1214,13 +1244,16 @@ Main entry point and UI structure for the Aru AI Progressive Web App.
     <!-- Mobile Tab Switcher Overlay -->
     <div id="tab-switcher" class="fixed inset-0 z-[100] hidden bg-gray-50 dark:bg-gray-950 flex-col animate-fade-in">
         <div class="p-4 flex justify-between items-center border-b border-gray-200 dark:border-gray-800">
-            <h2 class="text-xl font-bold" data-i18n="tabs_title">Вкладки</h2>
+            <div class="flex items-center gap-2.5">
+                <h2 class="text-xl font-bold" data-i18n="tabs_title">Вкладки</h2>
+                <span id="tab-switcher-count" class="tab-switcher-count hidden">0</span>
+            </div>
             <button type="button" onclick="app.closeTabSwitcher()" aria-label="Close"
                 class="p-2 bg-gray-100 dark:bg-gray-800 rounded-full text-gray-500">
                 <i data-lucide="x" class="w-6 h-6"></i>
             </button>
         </div>
-        <div id="tab-cards-container" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div id="tab-cards-container" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 content-start">
             <!-- Tab Cards will be injected here -->
         </div>
         <div class="p-6 border-t border-gray-200 dark:border-gray-800">

@@ -40,14 +40,14 @@ export const WizardController = {
 
         let html = `
         <div class="fixed inset-0 z-[100] bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden">
-            <div class="bg-white dark:bg-slate-900 w-full max-w-4xl h-[90dvh] rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-white/10" role="dialog" aria-modal="true">
+            <div class="bg-white dark:bg-slate-900 w-full max-w-4xl h-[90dvh] rounded-3xl shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true">
                 <div class="flex-1 overflow-y-auto custom-scrollbar p-0" id="eula-content-frame">
                     <div class="flex items-center justify-center h-full">
                         <div class="w-8 h-8 border-4 border-aru-500 border-t-transparent rounded-full animate-spin"></div>
                     </div>
                 </div>
-                <div class="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-center bg-slate-50 dark:bg-slate-900/50">
-                    <button type="button" id="eula-confirm-btn" class="px-8 py-3 bg-aru-500 hover:bg-aru-600 text-white rounded-xl font-bold transition-all flex items-center gap-3 shadow-lg shadow-aru-500/30 active:scale-[0.98]">
+                <div class="p-6 flex justify-center">
+                    <button type="button" id="eula-confirm-btn" class="px-8 py-3 bg-aru-500 hover:bg-aru-600 text-white rounded-xl font-bold transition-all flex items-center gap-3 active:scale-[0.98]">
                         <span id="eula-btn-text">${t.eula_confirm_btn || 'Continue'}</span>
                     </button>
                 </div>
@@ -289,7 +289,7 @@ export const WizardController = {
         overlay.id = 'aru-quick-start-notice';
         overlay.className = 'aru-dialog-root fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm fade-in p-4';
         overlay.innerHTML = `
-            <div class="aru-dialog bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6 md:p-7 w-full max-w-lg border border-gray-200 dark:border-gray-700 space-y-5" role="dialog" aria-modal="true">
+            <div class="aru-dialog bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6 md:p-7 w-full max-w-lg space-y-5" role="dialog" aria-modal="true">
                 <div class="flex items-start gap-3.5">
                     <div class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
                         <i data-lucide="sparkles" class="w-6 h-6"></i>
@@ -300,15 +300,15 @@ export const WizardController = {
                     </div>
                 </div>
                 <div class="space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
-                    <div class="p-3 bg-gray-50 dark:bg-gray-900/70 rounded-xl border border-gray-100 dark:border-gray-800 flex items-start gap-2.5">
+                    <div class="p-3 bg-gray-50 dark:bg-gray-900/70 rounded-xl flex items-start gap-2.5">
                         <i data-lucide="cpu" class="w-4 h-4 text-aru-500 flex-shrink-0 mt-0.5"></i>
                         <span class="leading-relaxed">${esc(t.quick_start_notice_ai || 'ИИ-чат заработает после того, как вы выберете провайдера и укажете API-ключ (или локальный сервер) в разделе Настройки - Общие.')}</span>
                     </div>
-                    <div class="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-100 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
+                    <div class="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
                         <i data-lucide="key-round" class="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5"></i>
                         <span class="leading-relaxed">${esc(t.quick_start_notice_security || 'База хранится в кэше браузера без пароля. Задайте мастер-пароль в разделе Настройки - Безопасность, чтобы защитить данные и подключить облако или биометрию.')}</span>
                     </div>
-                    <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800/40 text-blue-800 dark:text-blue-200 flex items-start gap-2.5">
+                    <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-blue-800 dark:text-blue-200 flex items-start gap-2.5">
                         <i data-lucide="download" class="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5"></i>
                         <span class="leading-relaxed">${esc(t.quick_start_notice_backup || 'Чтобы не потерять данные при очистке кэша браузера, периодически скачивайте файл базы в разделе Настройки - Хранилище.')}</span>
                     </div>
@@ -379,9 +379,9 @@ export const WizardController = {
                 : (hasFile ? (t.login_desc_connected || 'Ваша база подключена и синхронизирована с диском.') : (t.login_desc_enter_pwd || 'Введите пароль от вашей базы данных'));
             html = `
             <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm fade-in p-4">
-                <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative border border-gray-100 dark:border-gray-700 animate-fade-in-up">
+                <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative animate-fade-in-up">
                     <div class="flex flex-col items-center mb-6">
-                        <div class="w-16 h-16 bg-aru-50 dark:bg-aru-900/30 rounded-2xl flex items-center justify-center text-aru-500 mb-4 shadow-inner">
+                        <div class="w-16 h-16 bg-aru-50 dark:bg-aru-900/30 rounded-2xl flex items-center justify-center text-aru-500 mb-4">
                             <i data-lucide="${(hasFile || isPasswordless) ? 'database' : 'lock'}" class="w-8 h-8"></i>
                         </div>
                         <h3 class="text-2xl font-bold dark:text-white" data-i18n="${(hasFile || isPasswordless) ? 'login_title_continue' : 'login_title_entry'}">${(hasFile || isPasswordless) ? (t.login_title_continue || 'Продолжить сессию') : (t.login_title_entry || 'Вход в систему')}</h3>
@@ -392,10 +392,10 @@ export const WizardController = {
                         ${isPasswordless ? '' : `
                         <div class="space-y-2">
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1" data-i18n="label_master_password">${t.label_master_password || 'Мастер-пароль'}</label>
-                            <input type="password" name="password" required autofocus class="w-full p-4 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white transition-all text-sm" placeholder="••••••••">
+                            <input type="password" name="password" required autofocus class="w-full p-4 rounded-xl outline-none transition-all text-sm" placeholder="••••••••">
                         </div>`}
 
-                        <button type="submit" class="w-full py-4 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all shadow-lg shadow-aru-500/20 flex items-center justify-center gap-2">
+                        <button type="submit" class="w-full py-4 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all flex items-center justify-center gap-2">
                             <span data-i18n="btn_login_aru">${t.btn_login_aru || 'Зайти в Ару'}</span> <i data-lucide="arrow-right" class="w-4 h-4"></i>
                         </button>
 
@@ -405,7 +405,7 @@ export const WizardController = {
                             <span data-i18n="btn_login_biometrics">${t.btn_login_biometrics || 'Войти по биометрии'}</span>
                         </button>` : ''}
 
-                        <div class="text-center pt-4 border-t border-gray-50 dark:border-gray-800 flex justify-between">
+                        <div class="text-center pt-4 flex justify-between">
                                       <button type="button" onclick="app.handleOpenDBPicker()" class="text-[10px] font-bold text-aru-500 hover:underline uppercase tracking-widest transition-opacity">
                                           <i data-lucide="file-search" class="w-3 h-3 inline"></i> <span data-i18n="btn_select_file">${t.btn_select_file || 'Выбрать файл'}</span>
                                       </button>
@@ -423,9 +423,9 @@ export const WizardController = {
             const t = state.translations || {};
             html = `
             <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm fade-in p-4">
-                <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative border border-gray-100 dark:border-gray-700 animate-fade-in-up">
+                <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative animate-fade-in-up">
                     <div class="flex flex-col items-center mb-6">
-                        <div class="w-16 h-16 bg-aru-50 dark:bg-aru-900/30 rounded-2xl flex items-center justify-center text-aru-500 mb-4 shadow-inner">
+                        <div class="w-16 h-16 bg-aru-50 dark:bg-aru-900/30 rounded-2xl flex items-center justify-center text-aru-500 mb-4">
                             <i data-lucide="file-up" class="w-8 h-8"></i>
                         </div>
                         <h3 class="text-2xl font-bold dark:text-white" data-i18n="import_title">${t.import_title || 'Импорт базы'}</h3>
@@ -435,16 +435,16 @@ export const WizardController = {
                     <form onsubmit="app.handleImportDB(event)" class="space-y-5">
                         <div class="space-y-2">
                              <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1" data-i18n="label_db_file">${t.label_db_file || 'Файл базы (.sqlite)'}</label>
-                             <input type="file" id="open-file" accept=".sqlite,.db" required class="w-full text-xs p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 cursor-pointer">
+                             <input type="file" id="open-file" accept=".sqlite,.db" required class="w-full text-xs p-3 rounded-xl cursor-pointer">
                         </div>
 
                         <div class="space-y-2">
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1" data-i18n="label_file_password">${t.label_file_password || 'Пароль от файла'}</label>
-                            <input type="password" name="password" class="w-full p-4 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm" placeholder="••••••••">
+                            <input type="password" name="password" class="w-full p-4 rounded-xl outline-none text-sm" placeholder="••••••••">
                             <p class="text-[11px] text-gray-400" data-i18n="import_password_optional_hint">${t.import_password_optional_hint || 'Если файл базы был сохранён без пароля, оставьте поле пустым.'}</p>
                         </div>
 
-                        <button type="submit" class="w-full py-4 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all shadow-lg shadow-aru-500/20">
+                        <button type="submit" class="w-full py-4 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all">
                             <span data-i18n="btn_import_open">${t.btn_import_open || 'Импортировать и Открыть'}</span>
                         </button>
                         
@@ -479,7 +479,7 @@ export const WizardController = {
     _renderRemoteConnectBody: () => {
         const t = state.translations || {};
         const d = WizardController.wizardData;
-        const inputCls = 'w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm';
+        const inputCls = 'w-full p-3 rounded-xl outline-none text-sm';
         const labelCls = 'text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block';
         if (d.remoteProvider === 'webdav') {
             return `
@@ -492,23 +492,23 @@ export const WizardController = {
                     <input id="rc-webdav-pass" type="password" value="${esc(d.webdav_pass || '')}" class="${inputCls}"></div>
                 <div><label class="${labelCls}">${t.remote_label_webdav_path || 'Папка (необязательно)'}</label>
                     <input id="rc-webdav-path" type="text" value="${esc(d.webdav_path || 'Aru')}" class="${inputCls}"></div>
-                <button onclick="WizardController.connectRemote('webdav')" class="w-full py-4 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all shadow-lg shadow-aru-500/20 flex items-center justify-center gap-2">
+                <button onclick="WizardController.connectRemote('webdav')" class="w-full py-4 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all flex items-center justify-center gap-2">
                     <i data-lucide="plug" class="w-4 h-4"></i> ${t.remote_btn_connect || 'Подключиться'}
                 </button>
             </div>`;
         }
         return `
         <div class="space-y-3">
-            <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-[10px] text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800 leading-relaxed space-y-1.5">
+            <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-[10px] text-blue-600 dark:text-blue-400 leading-relaxed space-y-1.5">
                 <div><i data-lucide="info" class="w-3 h-3 inline mr-1"></i> ${t.remote_gdrive_hint || 'В Google Cloud Console создайте OAuth Client ID (тип Web) и укажите в Authorized JavaScript origins адрес:'}</div>
-                <div class="flex items-center justify-between bg-white dark:bg-gray-900 px-2.5 py-1 rounded border border-blue-200 dark:border-blue-800 text-[10px]">
+                <div class="flex items-center justify-between bg-white dark:bg-gray-900 px-2.5 py-1 rounded-lg text-[10px]">
                     <span class="font-mono text-gray-700 dark:text-gray-300 select-all">${window.location.origin}</span>
                     <button type="button" onclick="navigator.clipboard.writeText(window.location.origin); UI.showToast(window.aruState?.translations?.copied || 'Скопировано');" class="text-blue-600 dark:text-blue-400 font-bold hover:underline ml-2">${t.action_copy || 'Copy'}</button>
                 </div>
             </div>
             <div><label class="${labelCls}">${t.remote_label_client_id || 'Google Client ID'}</label>
                 <input id="rc-gdrive-client" type="text" value="${esc(d.gdrive_client_id || '')}" placeholder="xxxx.apps.googleusercontent.com" class="${inputCls}"></div>
-            <button onclick="WizardController.connectRemote('gdrive')" class="w-full py-4 bg-blue-500 hover:bg-blue-600 text-white rounded-2xl font-bold transition-all shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2">
+            <button onclick="WizardController.connectRemote('gdrive')" class="w-full py-4 bg-blue-500 hover:bg-blue-600 text-white rounded-2xl font-bold transition-all flex items-center justify-center gap-2">
                 <i data-lucide="key-round" class="w-4 h-4"></i> ${t.remote_btn_google || 'Авторизоваться в Google'}
             </button>
         </div>`;
@@ -521,9 +521,9 @@ export const WizardController = {
         if (d.remoteProvider !== 'webdav') RemoteAdapters.gdrive._ensureGisLoaded().catch(() => {});
         return `
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm fade-in p-4">
-            <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative border border-gray-100 dark:border-gray-700 animate-fade-in-up max-h-[90vh] flex flex-col">
+            <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-md p-8 shadow-2xl relative animate-fade-in-up max-h-[90vh] flex flex-col">
                 <div class="flex flex-col items-center mb-6">
-                    <div class="w-16 h-16 bg-blue-50 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center text-blue-500 mb-4 shadow-inner">
+                    <div class="w-16 h-16 bg-blue-50 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center text-blue-500 mb-4">
                         <i data-lucide="cloud" class="w-8 h-8"></i>
                     </div>
                     <h3 class="text-2xl font-bold dark:text-white">${t.remote_open_title || 'Открыть базу из облака'}</h3>
@@ -596,7 +596,7 @@ export const WizardController = {
         let hasV2 = false;
         try { hasV2 = !!(await window.SyncEngine?.hasCloudWorkspace?.()); } catch (e) { hasV2 = false; }
         const v2Row = hasV2 && mode === 'open' ? `
-            <button onclick="WizardController.openCloudWorkspace()" class="w-full p-3 rounded-xl border-2 border-aru-400 bg-aru-50 dark:bg-aru-900/30 hover:bg-aru-100 dark:hover:bg-aru-900/50 transition flex items-center gap-3 text-left mb-2">
+            <button onclick="WizardController.openCloudWorkspace()" class="wiz-choice-card is-selected w-full p-3 flex items-center gap-3 text-left mb-2">
                 <i data-lucide="cloud" class="w-4 h-4 text-aru-500 flex-shrink-0"></i>
                 <div class="flex-1 min-w-0">
                     <div class="text-sm font-bold text-gray-700 dark:text-gray-200">${t.remote_v2_workspace || 'Облачная база (синхронизация)'}</div>
@@ -605,7 +605,7 @@ export const WizardController = {
                 <i data-lucide="download" class="w-4 h-4 text-aru-400"></i>
             </button>` : '';
         const rows = files.length ? files.map(f => `
-            <button type="button" data-remote-file-id="${esc(f.id)}" data-remote-file-name="${esc(f.name)}" data-remote-mode="${esc(mode)}" class="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-aru-400 hover:bg-aru-50 dark:hover:bg-aru-900/20 transition flex items-center gap-3 text-left">
+            <button type="button" data-remote-file-id="${esc(f.id)}" data-remote-file-name="${esc(f.name)}" data-remote-mode="${esc(mode)}" class="wiz-choice-card w-full p-3 flex items-center gap-3 text-left">
                 <i data-lucide="database" class="w-4 h-4 text-aru-500 flex-shrink-0"></i>
                 <div class="flex-1 min-w-0">
                     <div class="text-sm font-bold text-gray-700 dark:text-gray-200 truncate">${esc(f.name)}</div>
@@ -731,14 +731,14 @@ export const WizardController = {
                 <p class="text-sm text-gray-500 mb-6">${t.wiz_step1_desc || 'Давайте создадим вашу защищенную базу данных Ару.'}</p>
                 <div>
                     <label class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_dbname || 'Имя базы'}</label>
-                    <input type="text" id="wiz-dbname" value="${esc(data.dbname || '')}" placeholder="${t.placeholder_dbname || 'Напр. Мои Мысли'}" class="w-full p-4 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-2xl focus:border-aru-500 outline-none dark:text-white transition-all shadow-sm">
+                    <input type="text" id="wiz-dbname" value="${esc(data.dbname || '')}" placeholder="${t.placeholder_dbname || 'Напр. Мои Мысли'}" class="w-full p-4 rounded-2xl outline-none transition-all">
                 </div>
                 <div>
                     <label class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_password || 'Мастер-пароль'}</label>
-                    <input type="password" id="wiz-password" value="${esc(data.password || '')}" placeholder="${t.placeholder_password || 'Минимум 6 символов'}" class="w-full p-4 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-2xl focus:border-aru-500 outline-none dark:text-white transition-all shadow-sm">
+                    <input type="password" id="wiz-password" value="${esc(data.password || '')}" placeholder="${t.placeholder_password || 'Минимум 6 символов'}" class="w-full p-4 rounded-2xl outline-none transition-all">
                 </div>
                 ${Auth.isWebAuthnSupported() ? `
-                <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 space-y-1">
+                <div class="wiz-choice-card p-3 space-y-1">
                     <label class="flex items-center gap-3 cursor-pointer">
                         <input type="checkbox" id="wiz-allow-biometrics" ${data.allow_biometrics !== false ? 'checked' : ''} class="w-4 h-4 accent-aru-500 rounded">
                         <span class="text-xs font-bold text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
@@ -748,18 +748,18 @@ export const WizardController = {
                     </label>
                     <p class="text-[11px] text-gray-400 pl-7 leading-tight">${t.wiz_allow_biometrics_hint || 'После подтверждения вы сможете быстро входить по отпечатку или лицу на этом устройстве.'}</p>
                 </div>` : ''}
-                <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl text-xs text-blue-600 dark:text-blue-300 border border-blue-100 dark:border-blue-800 flex gap-3">
+                <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl text-xs text-blue-600 dark:text-blue-300 flex gap-3">
                     <i data-lucide="shield-check" class="w-5 h-5 flex-shrink-0"></i>
                     <span>${t.wiz_password_hint || 'Этот пароль используется для шифрования ваших данных внутри браузера. Не теряйте его!'}</span>
                 </div>
             </div>`;
         } else if (data.stage === 2) {
             stageHTML = `
-            <div class="grid grid-cols-1 gap-4 animate-fade-in">
+            <div class="grid grid-cols-1 gap-3 animate-fade-in">
                 <p class="text-sm text-gray-500 mb-2">${t.wiz_step2_desc || 'Выберите, как Ару должна общаться с вами.'}</p>
                 
-                <div onclick="app.setWizProfile('child')" class="p-4 rounded-2xl border-2 cursor-pointer transition-all hover:shadow-md flex items-center gap-4 ${data.profile === 'child' ? 'border-aru-500 bg-aru-50 dark:bg-aru-900/20' : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-aru-200'}">
-                    <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-500 dark:bg-orange-900/30 flex items-center justify-center">
+                <div onclick="app.setWizProfile('child')" class="wiz-choice-card ${data.profile === 'child' ? 'is-selected' : ''} p-4 cursor-pointer flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-500 dark:bg-orange-900/30 flex items-center justify-center shrink-0">
                         <i data-lucide="baby" class="w-6 h-6"></i>
                     </div>
                     <div class="flex-1">
@@ -768,8 +768,8 @@ export const WizardController = {
                     </div>
                 </div>
 
-                <div onclick="app.setWizProfile('teen')" class="p-4 rounded-2xl border-2 cursor-pointer transition-all hover:shadow-md flex items-center gap-4 ${data.profile === 'teen' ? 'border-aru-500 bg-aru-50 dark:bg-aru-900/20' : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-aru-200'}">
-                    <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-500 dark:bg-purple-900/30 flex items-center justify-center">
+                <div onclick="app.setWizProfile('teen')" class="wiz-choice-card ${data.profile === 'teen' ? 'is-selected' : ''} p-4 cursor-pointer flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-500 dark:bg-purple-900/30 flex items-center justify-center shrink-0">
                         <i data-lucide="headphones" class="w-6 h-6"></i>
                     </div>
                     <div class="flex-1">
@@ -778,8 +778,8 @@ export const WizardController = {
                     </div>
                 </div>
 
-                <div onclick="app.setWizProfile('adult')" class="p-4 rounded-2xl border-2 cursor-pointer transition-all hover:shadow-md flex items-center gap-4 ${data.profile === 'adult' ? 'border-aru-500 bg-aru-50 dark:bg-aru-900/20' : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-aru-200'}">
-                    <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-500 dark:bg-blue-900/30 flex items-center justify-center">
+                <div onclick="app.setWizProfile('adult')" class="wiz-choice-card ${data.profile === 'adult' ? 'is-selected' : ''} p-4 cursor-pointer flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-500 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
                         <i data-lucide="user" class="w-6 h-6"></i>
                     </div>
                     <div class="flex-1">
@@ -803,57 +803,57 @@ export const WizardController = {
                     ${data.ai_type === 'gemini' ? `
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_gemini_key || 'Gemini API Key'}</label>
-                            <input type="password" id="wiz-gemini-key" value="${esc(data.gemini_key || '')}" placeholder="${t.placeholder_password || 'Key'}" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="password" id="wiz-gemini-key" value="${esc(data.gemini_key || '')}" placeholder="${t.placeholder_password || 'Key'}" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_gemini_model || 'Gemini Model'}</label>
-                            <input type="text" id="wiz-gemini-model" value="${esc(data.gemini_model || '')}" placeholder="gemini-2.5-flash" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="text" id="wiz-gemini-model" value="${esc(data.gemini_model || '')}" placeholder="gemini-2.5-flash" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                     ` : ''}
 
                     ${data.ai_type === 'openrouter' ? `
-                        <div class="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl text-[10px] text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-800 mb-2">
+                        <div class="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl text-[10px] text-amber-600 dark:text-amber-400 mb-2">
                              <i data-lucide="alert-triangle" class="w-3 h-3 inline mr-1"></i> ${t.wiz_or_warning || 'Внимание! Бесплатные модели имеют ограничения и лимиты!'}
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_openrouter_key || 'OpenRouter API Key'}</label>
-                            <input type="password" id="wiz-openrouter-key" value="${esc(data.openrouter_key || '')}" placeholder="sk-or-..." class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="password" id="wiz-openrouter-key" value="${esc(data.openrouter_key || '')}" placeholder="sk-or-..." class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_openrouter_model || 'Model Name'}</label>
-                            <input type="text" id="wiz-openrouter-model" value="${esc(data.openrouter_model || '')}" placeholder="" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="text" id="wiz-openrouter-model" value="${esc(data.openrouter_model || '')}" placeholder="" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_openrouter_url || 'Base URL'}</label>
-                            <input type="text" id="wiz-openrouter-url" value="${esc(data.openrouter_url || '')}" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="text" id="wiz-openrouter-url" value="${esc(data.openrouter_url || '')}" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                     ` : ''}
 
                     ${data.ai_type === 'custom' ? `
-                        <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-[10px] text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800 mb-2">
+                        <div class="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-[10px] text-blue-600 dark:text-blue-400 mb-2">
                              ${t.wiz_custom_desc || 'Приватные модели Ollama / LM Studio (OpenAI-совместимые)'}
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_custom_url || 'Base URL'}</label>
-                            <input type="text" id="wiz-custom-url" value="${esc(data.custom_url || '')}" placeholder="http://localhost:11434/v1" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="text" id="wiz-custom-url" value="${esc(data.custom_url || '')}" placeholder="http://localhost:11434/v1" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_custom_model || 'Model Name'}</label>
-                            <input type="text" id="wiz-custom-model" value="${esc(data.custom_model || '')}" placeholder="llama-3" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="text" id="wiz-custom-model" value="${esc(data.custom_model || '')}" placeholder="llama-3" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.label_custom_key || 'API Key'}</label>
-                            <input type="password" id="wiz-custom-key" value="${esc(data.custom_key || '')}" placeholder="${t.hint_custom_key_optional || 'Usually not required'}" class="w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm">
+                            <input type="password" id="wiz-custom-key" value="${esc(data.custom_key || '')}" placeholder="${t.hint_custom_key_optional || 'Usually not required'}" class="w-full p-3 rounded-xl outline-none text-sm">
                         </div>
                     ` : ''}
                 </div>
             </div>`;
         } else if (data.stage === 4) {
-            const cardCls = (active) => `p-4 rounded-2xl border-2 cursor-pointer transition-all hover:shadow-md flex items-center gap-4 ${active ? 'border-aru-500 bg-aru-50 dark:bg-aru-900/20' : 'border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-aru-200'}`;
-            const inputCls = 'w-full p-3 bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-700 rounded-xl focus:border-aru-500 outline-none dark:text-white text-sm';
+            const cardCls = (active) => `wiz-choice-card ${active ? 'is-selected' : ''} p-4 cursor-pointer flex items-center gap-4`;
+            const inputCls = 'w-full p-3 rounded-xl outline-none text-sm';
             const labelCls = 'text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block';
             stageHTML = `
-            <div class="space-y-4 animate-fade-in">
+            <div class="space-y-3 animate-fade-in">
                 <p class="text-sm text-gray-500">${t.wiz_step4_desc || 'Где хранить файл базы? Вы можете изменить это позже в настройках.'}</p>
 
                 <div onclick="app.setWizStorage('browser')" class="${cardCls(data.storage === 'browser')}">
@@ -897,10 +897,10 @@ export const WizardController = {
                 </div>
 
                 ${data.storage === 'gdrive' ? `
-                <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800 space-y-3">
+                <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl space-y-3">
                     <div class="space-y-1.5 text-[10px] text-blue-600 dark:text-blue-400 leading-relaxed">
                         <div>${t.remote_gdrive_hint || 'В Google Cloud Console создайте OAuth Client ID (тип Web) и укажите в Authorized JavaScript origins адрес:'}</div>
-                        <div class="flex items-center justify-between bg-white dark:bg-gray-900 px-2.5 py-1 rounded border border-blue-200 dark:border-blue-800">
+                        <div class="flex items-center justify-between bg-white dark:bg-gray-900 px-2.5 py-1 rounded-lg">
                             <span class="font-mono text-gray-700 dark:text-gray-300 select-all">${window.location.origin}</span>
                             <button type="button" onclick="navigator.clipboard.writeText(window.location.origin); UI.showToast(window.aruState?.translations?.copied || 'Скопировано');" class="text-blue-600 dark:text-blue-400 font-bold hover:underline ml-2">${t.action_copy || 'Copy'}</button>
                         </div>
@@ -910,7 +910,7 @@ export const WizardController = {
                 </div>` : ''}
 
                 ${data.storage === 'webdav' ? `
-                <div class="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-2xl border border-purple-100 dark:border-purple-800 space-y-3">
+                <div class="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-2xl space-y-3">
                     <p class="text-[10px] text-purple-600 dark:text-purple-400 leading-relaxed">${t.remote_webdav_hint || 'Nextcloud, ownCloud, Synology или любой WebDAV. В браузере (PWA) сервер должен разрешать CORS (PROPFIND, MKCOL, Depth), либо используйте обратный прокси (/webdav).'}</p>
                     <div><label class="${labelCls}">${t.remote_label_webdav_url || 'Сервер WebDAV'}</label>
                         <input type="text" id="wiz-webdav-url" value="${esc(data.webdav_url || '')}" placeholder="https://cloud.example.com/remote.php/dav/files/me" class="${inputCls}"></div>
@@ -930,10 +930,10 @@ export const WizardController = {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm fade-in p-4">
             <div class="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-lg shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]">
                 <!-- Progress Header -->
-                <div class="p-6 pb-2 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                <div class="p-6 pb-2">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 bg-aru-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-aru-500/30">
+                            <div class="w-10 h-10 bg-aru-500 rounded-xl flex items-center justify-center text-white">
                                 <i data-lucide="sparkles" class="w-6 h-6"></i>
                             </div>
                             <div>
@@ -960,13 +960,13 @@ export const WizardController = {
                 </div>
 
                 <!-- Bottom Navigation -->
-                <div class="p-6 pt-2 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 flex gap-3">
+                <div class="p-6 pt-2 flex gap-3">
                     ${data.stage > 1 ? `
-                        <button onclick="app.prevWizStage()" class="flex-1 py-4 px-6 border border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 rounded-2xl font-bold transition-all flex items-center justify-center gap-2">
+                        <button onclick="app.prevWizStage()" class="flex-1 py-4 px-6 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-2xl font-bold transition-all flex items-center justify-center gap-2">
                             <i data-lucide="arrow-left" class="w-5 h-5"></i> <span data-i18n="wiz_prev">${t.wiz_prev || 'Назад'}</span>
                         </button>
                     ` : ''}
-                    <button onclick="${data.stage === 4 ? 'WizardController.app.handleWizardComplete()' : 'WizardController.app.nextWizStage()'}" class="flex-[2] py-4 px-6 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all shadow-lg shadow-aru-500/30 flex items-center justify-center gap-2 text-lg">
+                    <button onclick="${data.stage === 4 ? 'WizardController.app.handleWizardComplete()' : 'WizardController.app.nextWizStage()'}" class="flex-[2] py-4 px-6 bg-aru-500 hover:bg-aru-600 text-white rounded-2xl font-bold transition-all flex items-center justify-center gap-2 text-lg">
                         ${data.stage === 4 ? `<i data-lucide="check-circle" class="w-5 h-5"></i> <span data-i18n="wiz_create">${t.wiz_create || 'Создать и Сохранить'}</span>` : `<span data-i18n="wiz_next">${t.wiz_next || 'Далее'}</span> <i data-lucide="arrow-right" class="w-5 h-5"></i>`}
                     </button>
                 </div>

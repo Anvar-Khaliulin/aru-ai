@@ -296,6 +296,7 @@ export const TokenUtils = {
     recordApiUsage({
         provider = '',
         model = '',
+        fallbackFrom = '',
         estimatedPromptTokens = 0,
         promptTokens = 0,
         completionTokens = 0,
@@ -313,6 +314,7 @@ export const TokenUtils = {
         store.lastRequest = {
             provider,
             model,
+            fallbackFrom: fallbackFrom || '',
             estimatedPromptTokens: estTok,
             promptTokens: pTok,
             completionTokens: cTok,
@@ -320,9 +322,11 @@ export const TokenUtils = {
             finishReason: finishReason || '',
             at: Date.now()
         };
-        store.sessionPromptTokens += pTok;
-        store.sessionCompletionTokens += cTok;
-        store.sessionRequests += 1;
+        if (pTok > 0 || cTok > 0) {
+            store.sessionPromptTokens += pTok;
+            store.sessionCompletionTokens += cTok;
+            store.sessionRequests += 1;
+        }
 
         const modelKey = `${provider}:${model}`.toLowerCase();
         if (model && pTok > 50 && estTok > 50) {

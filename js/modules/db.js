@@ -1711,6 +1711,46 @@ export const DB = {
         }
     },
 
+    updateModuleMeta(id, { name, tags, type } = {}) {
+        const rows = this.query("SELECT id, type, name, tags FROM modules_data WHERE id = ? LIMIT 1", [id]);
+        const old = rows && rows[0];
+        if (!old) return { ok: false, reason: 'not_found' };
+
+        const cleanName = String(name || '').trim();
+        if (!cleanName) return { ok: false, reason: 'empty_name' };
+
+        const allowedTypes = ['app', 'game', 'doc', 'analytics'];
+        const cleanType = allowedTypes.includes(type) ? type : old.type;
+        const cleanTags = String(tags ?? '').trim();
+
+        const dup = this.query("SELECT id FROM modules_data WHERE type = ? AND name = ? AND id != ? LIMIT 1", [cleanType, cleanName, id]);
+        if (dup.length > 0) return { ok: false, reason: 'duplicate' };
+
+        const oldScope = this.getArtifactScopeKey({ source: 'module', type: old.type, title: old.name });
+        const newScope = this.getArtifactScopeKey({ source: 'module', type: cleanType, title: cleanName });
+
+        if (oldScope && newScope && oldScope !== newScope && this.tableExists('artifact_storage')) {
+            const oldKeys = this.query("SELECT key FROM artifact_storage WHERE scope_key = ?", [oldScope]);
+            for (const row of oldKeys) {
+                this.run("DELETE FROM artifact_storage WHERE scope_key = ? AND key = ?", [newScope, row.key], false);
+            }
+            this.run("UPDATE artifact_storage SET scope_key = ? WHERE scope_key = ?", [newScope, oldScope], false);
+        }
+
+        this.run("UPDATE modules_data SET name = ?, tags = ?, type = ? WHERE id = ?", [cleanName, cleanTags, cleanType, id]);
+        return {
+            ok: true,
+            id,
+            oldType: old.type,
+            oldName: old.name,
+            type: cleanType,
+            name: cleanName,
+            tags: cleanTags,
+            oldScope,
+            newScope
+        };
+    },
+
     deleteModule(id) {
         if (this.tableExists('artifact_storage')) {
             const rows = this.query("SELECT type, name FROM modules_data WHERE id = ? LIMIT 1", [id]);
@@ -2180,18 +2220,34 @@ export const DB = {
     },
 
     async importFromFile(file) {
-        return new Promise((resolve, reject) => {            const r = new FileReader();
+        return new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onerror = () => reject(r.error || new Error('Failed to read database file'));
             r.onload = async () => {
                 try {
                     if (!this.SQL) await this.init();
+                    const u8 = new Uint8Array(r.result);
+                    if (!this._hasSqliteMagic(u8)) {
+                        throw new Error('Invalid SQLite database file');
+                    }
+                    let nextDb = null;
+                    try {
+                        nextDb = new this.SQL.Database(u8);
+                        nextDb.exec('SELECT 1');
+                    } catch (probeErr) {
+                        if (nextDb) {
+                            try { nextDb.close(); } catch (_) {}
+                        }
+                        throw probeErr;
+                    }
+
                     window.SyncEngine?.stop?.();
                     window.RemoteStorage?.lock?.();
-                    const u8 = new Uint8Array(r.result);
                     if (this.db) {
                         try { this.db.close(); } catch (_) {}
                     }
                     this._syncReady = false;
-                    this.db = new this.SQL.Database(u8);
+                    this.db = nextDb;
 
                     // Reset File Handle on manual import as it breaks the link to previous file
                     this.fileHandle = null;

@@ -1,13 +1,13 @@
 /* Scoped to the notes view mounted by the desktop shell. */
 .wd-notes {
-    --notes-bg: #fff;
-    --notes-panel: #f8fafc;
-    --notes-field: rgba(15, 23, 42, .05);
-    --notes-text: #0f172a;
-    --notes-muted: #64748b;
-    --notes-hover: rgba(15, 23, 42, .05);
-    --notes-selected: rgba(249, 115, 22, .1);
-    --notes-accent: #c2410c;
+    --notes-bg: var(--aru-surface);
+    --notes-panel: var(--aru-surface-muted);
+    --notes-field: var(--aru-surface);
+    --notes-text: var(--aru-text);
+    --notes-muted: var(--aru-text-muted);
+    --notes-hover: var(--aru-surface-hover);
+    --notes-selected: var(--aru-accent-soft);
+    --notes-accent: var(--aru-accent-strong);
     display: grid;
     grid-template-columns: clamp(140px, 28%, 240px) minmax(0, 1fr);
     width: 100%;
@@ -20,14 +20,7 @@
 }
 
 .dark .wd-notes {
-    --notes-bg: #1c1c1e;
-    --notes-panel: #232326;
-    --notes-field: rgba(255, 255, 255, .07);
-    --notes-text: #e2e8f0;
-    --notes-muted: #94a3b8;
-    --notes-hover: rgba(255, 255, 255, .07);
-    --notes-selected: rgba(249, 115, 22, .15);
-    --notes-accent: #fb923c;
+    --notes-accent: var(--aru-accent);
 }
 
 .wd-notes,
@@ -46,11 +39,12 @@
 
 .wd-notes button {
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--aru-radius-sm);
     padding: 5px 9px;
     background: var(--notes-bg);
     color: inherit;
     cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
 }
 
 .wd-notes button:hover:not(:disabled) {
@@ -71,12 +65,8 @@
 .wd-notes input:focus,
 .wd-notes input:focus-visible {
     outline: none;
-    background: rgba(15, 23, 42, .09);
-}
-
-.dark .wd-notes input:focus,
-.dark .wd-notes input:focus-visible {
-    background: rgba(255, 255, 255, .12);
+    background: var(--aru-surface-hover);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .wd-notes-sidebar {
@@ -130,6 +120,7 @@
 
 .wd-notes button.wd-notes-item[aria-current="true"] {
     background: var(--notes-selected);
+    color: var(--notes-accent);
 }
 
 .wd-notes-item-title {
@@ -214,13 +205,13 @@
 
 .wd-notes button[data-action="save"],
 .wd-notes-title-form button[type="submit"] {
-    background: #f97316;
+    background: var(--aru-accent);
     color: #fff;
 }
 
 .wd-notes button[data-action="save"]:hover:not(:disabled),
 .wd-notes-title-form button[type="submit"]:hover:not(:disabled) {
-    background: #ea580c;
+    background: var(--aru-accent-strong);
 }
 
 .wd-notes-title-form,
@@ -246,10 +237,11 @@
     min-width: 90px;
     padding: 6px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--aru-radius-sm);
     background: var(--notes-field);
     color: var(--notes-text);
     outline: none;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .wd-notes input::placeholder {

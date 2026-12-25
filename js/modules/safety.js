@@ -39,7 +39,7 @@ export const Safety = {
                 (m, lead) => lead + m.slice(lead.length).replace(/[\s._\-|/\\*]+/g, '')
             );
         // Map common Latin/leet lookalikes into Cyrillic in a third pass so English words aren't mangled
-        const homoglyph = collapsed.replace(/[aeopcxkmbht03@]/g, (ch) => HOMOGLYPH_MAP[ch] || ch);
+        const homoglyph = collapsed.replace(/[aeopcxkmbhty03@]/g, (ch) => HOMOGLYPH_MAP[ch] || ch);
         return [normalized, collapsed, homoglyph];
     },
 

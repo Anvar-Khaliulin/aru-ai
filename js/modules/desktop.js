@@ -292,6 +292,7 @@ export const DesktopMode = {
     _clockTimer: null,
     _observer: null,
     _rawInnerHTML: Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'),
+    _prevInnerHTMLDesc: null,
     _adopting: false,
     tabWindows: new Map(),
     liveTab: null,
@@ -340,7 +341,6 @@ export const DesktopMode = {
         await this.loadTexts();
         this.loadWallpaper();
         this.loadScale();
-        this.patchModals();
 
         document.addEventListener('fullscreenchange', () => this.updateFullscreenBtn());
         document.addEventListener('keydown', (e) => {
@@ -516,6 +516,7 @@ export const DesktopMode = {
 
         const desc = this._rawInnerHTML;
         const self = this;
+        this._prevInnerHTMLDesc = Object.getOwnPropertyDescriptor(container, 'innerHTML') || null;
         Object.defineProperty(container, 'innerHTML', {
             configurable: true,
             get() { return desc.get.call(container); },
@@ -543,6 +544,25 @@ export const DesktopMode = {
             added.forEach((node) => self.adoptModal(node));
         });
         this._observer.observe(container, { childList: true });
+    },
+
+    unpatchModals() {
+        if (this._observer) {
+            try { this._observer.disconnect(); } catch (e) {}
+            this._observer = null;
+        }
+        const container = document.getElementById('modal-container');
+        if (container && container.__aruDesktopPatched) {
+            try {
+                if (this._prevInnerHTMLDesc) {
+                    Object.defineProperty(container, 'innerHTML', this._prevInnerHTMLDesc);
+                } else {
+                    delete container.innerHTML;
+                }
+            } catch (e) {}
+            delete container.__aruDesktopPatched;
+        }
+        this._prevInnerHTMLDesc = null;
     },
 
     hasAdoptedWindows() {
@@ -616,7 +636,7 @@ export const DesktopMode = {
         const isLibrary = modal.id === 'modal-library-overlay' || !!modal.querySelector('#library-grid');
         if (isLibrary) {
             const isList = window.Library?.state?.viewMode === 'list';
-            width = Math.min(isList ? 540 : 720, Math.max(360, area.w - 40));
+            width = Math.min(isList ? 580 : 840, Math.max(360, area.w - 40));
         }
         const focused = modal.contains(document.activeElement) ? document.activeElement : null;
         const win = this.createWindow({
@@ -692,7 +712,7 @@ export const DesktopMode = {
 
         const area = this.areaSize();
         const isList = window.Library?.state?.viewMode === 'list';
-        const targetW = Math.min(isList ? 540 : 720, Math.max(360, area.w - 40));
+        const targetW = Math.min(isList ? 580 : 840, Math.max(360, area.w - 40));
 
         // Apply width first so CSS grid column count and toolbar wrapping settle before measuring height.
         win.w = targetW;
@@ -719,11 +739,22 @@ export const DesktopMode = {
         nav.classList.add('wd-settings-nav');
         content.classList.add('wd-settings-content');
         dialog.lastElementChild.classList.add('wd-settings-footer');
-        const icons = { state: 'activity', dashboard: 'layout-dashboard', general: 'sliders-horizontal', memory: 'brain', rss: 'rss', network: 'network', storage: 'hard-drive', security: 'shield-check' };
+        const icons = {
+            state: 'activity',
+            dashboard: 'layout-dashboard',
+            general: 'cpu',
+            profile: 'user-cog',
+            memory: 'brain',
+            rss: 'rss',
+            network: 'network',
+            storage: 'hard-drive',
+            security: 'shield-check'
+        };
         nav.querySelectorAll('[data-tab]').forEach((button) => {
+            const existingI18n = button.querySelector('[data-i18n]')?.dataset?.i18n;
             const caption = document.createElement('span');
             caption.textContent = button.textContent;
-            caption.dataset.i18n = `settings_tab_${button.dataset.tab}`;
+            caption.dataset.i18n = existingI18n || `settings_tab_${button.dataset.tab}`;
             button.replaceChildren(caption);
             const icon = document.createElement('i');
             icon.dataset.lucide = icons[button.dataset.tab] || 'sliders-horizontal';
@@ -896,6 +927,7 @@ export const DesktopMode = {
         this.shell.classList.remove('hidden');
         document.body.classList.add('aru-desktop-mode');
         this.active = true;
+        this.patchModals();
         localStorage.setItem(MODE_KEY, '1');
 
         this.startClock();
@@ -926,6 +958,7 @@ export const DesktopMode = {
         this.tabWindows.clear();
         this.liveTab = null;
         this.clearContainer();
+        this.unpatchModals();
         this.stopClock();
 
         this.shell.classList.add('hidden');

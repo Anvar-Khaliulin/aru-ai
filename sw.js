@@ -3,7 +3,7 @@
 Progressive Web App Service Worker for offline caching and resource management.
 ---chat.aru-lab.space---PWA---
 */
-const APP_VERSION = '1.4.5';
+const APP_VERSION = '1.5.2';
 const CACHE_PREFIX = 'aru-ai';
 const CACHE_NAME = `${CACHE_PREFIX}-${APP_VERSION}`;
 const CDN_CACHE_PREFIX = `${CACHE_PREFIX}-cdn`;
@@ -50,6 +50,7 @@ const ASSETS_TO_CACHE = [
   './css/desktop.css',
   './css/desktop-notes.css',
   './css/dashboard.css',
+  './css/focus-mode.css',
   './data/info_en.html',
   './data/info_kz.html',
   './data/info_ru.html',
@@ -66,6 +67,7 @@ const ASSETS_TO_CACHE = [
   './js/modules/desktop.js',
   './js/modules/desktopNotes.js',
   './js/modules/files.js',
+  './js/modules/focusMode.js',
   './js/modules/foxRain.js',
   './js/modules/heuristics.js',
   './js/modules/lazyLoader.js',
@@ -129,13 +131,13 @@ const ASSETS_TO_CACHE = [
   './media/emotions/sleep.png',
   './media/emotions/thinking.png',
   './media/emotions/wow.png',
+  './media/int/android-chrome-192x192.png',
+  './media/int/android-chrome-512x512.png',
   './media/int/apple-touch-icon.png',
   './media/int/aru.png',
-  './media/int/favicon-96x96.png',
-  './media/int/favicon.ico',
-  './media/int/favicon.svg',
-  './media/int/web-app-manifest-192x192.png',
-  './media/int/web-app-manifest-512x512.png'
+  './media/int/favicon-32x32.png',
+  './media/int/favicon-48x48.png',
+  './media/int/favicon.ico'
 ];
 
 const APP_PATH_PREFIXES = [

@@ -16,6 +16,7 @@ export class LLMClient {
         this.apiKey = '';
         this.baseUrl = '';
         this.modelName = 'gemini-2.5-flash';
+        this.fallbackModels = [];
         this.systemInstruction = '';
         this.maxOutputTokens = 8192;
         this.contextLimit = 32768;
@@ -71,11 +72,124 @@ export class LLMClient {
         return chatUrl.replace(/\/chat\/completions$/i, '/models');
     }
 
+    static parseModelList(primary = '', fallbacks = []) {
+        const items = [];
+        const addRaw = (raw) => {
+            if (!raw) return;
+            if (Array.isArray(raw)) {
+                raw.forEach(addRaw);
+                return;
+            }
+            const str = String(raw).trim();
+            if (!str) return;
+            if (str.startsWith('[')) {
+                try {
+                    const parsed = JSON.parse(str);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(addRaw);
+                        return;
+                    }
+                } catch (_) {}
+            }
+            str.split(/[\r\n,]+/).forEach((part) => {
+                const clean = part.trim();
+                if (clean) items.push(clean);
+            });
+        };
+        addRaw(primary);
+        addRaw(fallbacks);
+        const seen = new Set();
+        const result = [];
+        for (const name of items) {
+            if (seen.has(name)) continue;
+            seen.add(name);
+            result.push(name);
+        }
+        return result;
+    }
+
+    static serializeFallbackModels(list) {
+        return LLMClient.parseModelList('', list).slice(0, 8).join('\n');
+    }
+
+    static isTextChatModel(rawModel, provider = 'custom') {
+        const obj = (rawModel && typeof rawModel === 'object') ? rawModel : null;
+        const rawId = obj ? (obj.id || obj.name || obj.model || '') : String(rawModel || '');
+        const id = String(rawId).trim().replace(/^models\//i, '');
+        if (!id) return false;
+        const label = obj ? String(obj.displayName || obj.label || obj.name || '').trim() : '';
+        const description = obj ? String(obj.description || '').trim() : '';
+        const idLower = id.toLowerCase();
+
+        if (provider === 'gemini') {
+            if (!/^(?:gemini|gemma)(?:$|[-_./\d])/i.test(idLower)) {
+                return false;
+            }
+        }
+
+        if (obj) {
+            if (provider === 'gemini') {
+                if (Array.isArray(obj.supportedGenerationMethods) && !obj.supportedGenerationMethods.includes('generateContent')) {
+                    return false;
+                }
+            } else if (provider === 'openrouter') {
+                const arch = obj.architecture || {};
+                if (Array.isArray(arch.output_modalities) && arch.output_modalities.length > 0) {
+                    const outMods = arch.output_modalities.map(m => String(m || '').toLowerCase());
+                    if (!outMods.includes('text')) return false;
+                    if (outMods.some(m => m === 'image' || m === 'audio' || m === 'video')) return false;
+                }
+                if (Array.isArray(arch.input_modalities) && arch.input_modalities.length > 0) {
+                    const inMods = arch.input_modalities.map(m => String(m || '').toLowerCase());
+                    if (!inMods.includes('text')) return false;
+                }
+                if (typeof arch.modality === 'string' && arch.modality.includes('->')) {
+                    const rhs = arch.modality.toLowerCase().split('->')[1] || '';
+                    if (!rhs.includes('text') || /(image|audio|video|embedding)/.test(rhs)) return false;
+                }
+            } else if (provider === 'custom') {
+                if (typeof obj.type === 'string' && /^(embed|embedding|rerank|audio|tts|stt|image|video|moderation)/i.test(obj.type)) {
+                    return false;
+                }
+                const details = obj.details || {};
+                if (details && typeof details === 'object') {
+                    const fam = String(details.family || '').toLowerCase();
+                    const fams = Array.isArray(details.families) ? details.families.map(f => String(f || '').toLowerCase()) : [];
+                    if (/^(bert|nomic-bert|clip|whisper)$/.test(fam)) {
+                        if (fams.length === 0 || fams.every(f => /(bert|clip|embed|whisper)/.test(f))) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        const nonLlmIdPatterns = [
+            /(?:^|[/:_.-])(text-)?embed(ding|dings)?(?:$|[/:_.-])|(?:^|[/:_.-])(rerank(er)?|bge|mxbai|e5|all-minilm|snowflake-arctic-embed|nomic-embed|gecko)(?:$|[/:_.-])/i,
+            /(?:^|[/:_.-])(imagen|dall-e|dalle|gpt-image|flux|stable-diffusion|sdxl|sd3|midjourney|ideogram|recraft|kandinsky|nano-banana|image-gen|image-preview|image-generation|genie|sam|yolo|clip|ocr|donut|trocr|pix2struct|llava|moondream|florence|paligemma)(?:$|[/:_.-])|-image(?:$|[/:_.-])|\/image(?:$|[/:_.-])|pro-vision/i,
+            /(?:^|[/:_.-])(veo|sora|kling|luma|runway|pika|hunyuan-video|ltx-video|mochi|wan2|video-gen|text-to-video|3d-gen|omni|video|world|cinema)(?:$|[/:_.-])/i,
+            /(?:^|[/:_.-])(whisper|tts|stt|asr|speech|voice|audio|native-audio|audio-preview|transcribe|transcription|diarize|lyria|music|musicgen|audiogen|suno|udio|kokoro|bark|piper|orpheus|parler|elevenlabs|realtime|duplex|live|translate)(?:$|[/:_.-])/i,
+            /(?:^|[/:_.-])(antigravity|agents?|mcp|deep-research|computer-use|robotics|aqa|attribution|moderation|omni-moderation|llama-guard\d*|shieldgemma\d*|guard\d*|safety|codex-edit|bison|davinci-002|babbage-002|bodybuilder|auto-router)(?:$|[/:_.-])/i
+        ];
+        if (nonLlmIdPatterns.some(rx => rx.test(idLower))) return false;
+
+        const metaText = `${label} ${description}`.trim();
+        if (metaText) {
+            const nonLlmMetaRx = /\b(imagen|veo|lyria|antigravity|tts|text-to-speech|speech-to-text|image generation|video generation|video editing|music generation|audio generation|world generation|world simulation|live audio|live translation|real-?time (?:audio|voice|video)|embeddings? model|vector embeddings?|rerank|whisper|deep research|computer use|robotics|mcp[- ]only|agent[- ]only)\b/i;
+            if (nonLlmMetaRx.test(metaText)) return false;
+        }
+
+        return true;
+    }
+
     setLLMConfig(config) {
         this.llmType = config.llmType || 'gemini';
         this.apiKey = config.apiKey || '';
         this.baseUrl = config.baseUrl || '';
-        this.modelName = config.modelName || (this.llmType === 'gemini' ? 'gemini-2.5-flash' : '');
+        const defaultPrimary = this.llmType === 'gemini' ? 'gemini-2.5-flash' : '';
+        const queue = LLMClient.parseModelList(config.modelName || defaultPrimary, config.fallbackModels);
+        this.modelName = queue[0] || defaultPrimary;
+        this.fallbackModels = queue.slice(1);
         this.maxOutputTokens = LLMClient._clampOutputTokens(config.maxOutputTokens);
         const ctxVal = parseInt(config.tokenLimit ?? config.contextLimit, 10);
         this.contextLimit = Number.isFinite(ctxVal) && ctxVal > 0
@@ -94,6 +208,16 @@ export class LLMClient {
     setApiKey(key) { this.apiKey = key; }
     setBaseUrl(url) { this.baseUrl = url; }
     setModelName(name) { this.modelName = name; }
+    setFallbackModels(fallbacks) {
+        const primary = this.modelName || '';
+        const queue = LLMClient.parseModelList(primary, fallbacks);
+        this.fallbackModels = primary ? queue.slice(1) : queue;
+    }
+    getModelQueue(overrideModel = null) {
+        if (overrideModel) return LLMClient.parseModelList(overrideModel, []);
+        const defaultPrimary = this.llmType === 'gemini' ? 'gemini-2.5-flash' : '';
+        return LLMClient.parseModelList(this.modelName || defaultPrimary, this.fallbackModels);
+    }
     setSystemInstruction(text) { this.systemInstruction = text; }
     setAgeMode(m) { this.ageMode = m || 'adult'; }
 
@@ -116,7 +240,7 @@ export class LLMClient {
         return total;
     }
 
-    _recordResult({ provider, model, estimatedPromptTokens, usage, finishReason, onMeta }) {
+    _recordResult({ provider, model, fallbackFrom = '', estimatedPromptTokens, usage, finishReason, onMeta }) {
         const promptTokens = Number(usage?.promptTokenCount ?? usage?.prompt_tokens ?? 0) || 0;
         const completionTokens = Number(usage?.candidatesTokenCount ?? usage?.completion_tokens ?? 0) || 0;
         const totalTokens = Number(usage?.totalTokenCount ?? usage?.total_tokens ?? (promptTokens + completionTokens)) || 0;
@@ -126,22 +250,22 @@ export class LLMClient {
         this.lastResult = {
             provider,
             model,
+            fallbackFrom: fallbackFrom || '',
             finishReason: reason,
             truncated,
             usage: { promptTokens, completionTokens, totalTokens }
         };
 
-        if (promptTokens > 0 || completionTokens > 0) {
-            TokenUtils.recordApiUsage({
-                provider,
-                model,
-                estimatedPromptTokens,
-                promptTokens,
-                completionTokens,
-                totalTokens,
-                finishReason: reason
-            });
-        }
+        TokenUtils.recordApiUsage({
+            provider,
+            model,
+            fallbackFrom: fallbackFrom || '',
+            estimatedPromptTokens,
+            promptTokens,
+            completionTokens,
+            totalTokens,
+            finishReason: reason
+        });
         if (typeof onMeta === 'function') {
             try { onMeta(this.lastResult); } catch (_) {}
         }
@@ -203,12 +327,74 @@ export class LLMClient {
         }
     }
 
+    _shouldFallbackError(err, signal = null) {
+        if (signal && signal.aborted) return false;
+        if (!err) return true;
+        if (err.name === 'AbortError') return false;
+        if (err.code === 'MISSING_API_KEY') return false;
+        if (err.isAuthError === true || err.httpStatus === 401) return false;
+        return true;
+    }
+
     async sendMessage(history, currentMessage, options = {}) {
         this.lastResult = null;
-        if (this.llmType === 'gemini') {
-            return this.sendGemini(history, currentMessage, options);
-        } else {
-            return this.sendOpenAI(history, currentMessage, options);
+        const callProvider = (opts) => (
+            this.llmType === 'gemini'
+                ? this.sendGemini(history, currentMessage, opts)
+                : this.sendOpenAI(history, currentMessage, opts)
+        );
+        const models = this.getModelQueue(options.model);
+        if (models.length <= 1) {
+            return callProvider(models.length === 1 ? { ...options, modelOverride: models[0] } : options);
+        }
+
+        let prevEmitted = false;
+        for (let i = 0; i < models.length; i++) {
+            const candidate = models[i];
+            if (i > 0 && prevEmitted && typeof options.onStream === 'function') {
+                try { options.onStream('', ''); } catch (_) {}
+            }
+            let emittedOnAttempt = false;
+            const wrappedOnStream = typeof options.onStream === 'function'
+                ? (accumulated, delta) => {
+                    if (accumulated || delta) emittedOnAttempt = true;
+                    options.onStream(accumulated, delta);
+                }
+                : undefined;
+
+            try {
+                const attemptOpts = {
+                    ...options,
+                    modelOverride: candidate,
+                    fallbackFrom: i > 0 ? models[0] : ''
+                };
+                if (wrappedOnStream) attemptOpts.onStream = wrappedOnStream;
+                const result = await callProvider(attemptOpts);
+                return result;
+            } catch (err) {
+                prevEmitted = emittedOnAttempt;
+                if (i < models.length - 1 && this._shouldFallbackError(err, options.signal)) {
+                    const nextModel = models[i + 1];
+                    console.warn(`LLM fallback (${this.llmType}): "${candidate}" failed (${err.message}); trying "${nextModel}" (${i + 2}/${models.length})`);
+                    if (typeof options.onFallback === 'function') {
+                        try {
+                            options.onFallback({
+                                provider: this.llmType,
+                                failedModel: candidate,
+                                nextModel,
+                                error: err,
+                                attempt: i + 1,
+                                total: models.length
+                            });
+                        } catch (_) {}
+                    }
+                    continue;
+                }
+                if (i > 0 && err instanceof Error && err.name !== 'AbortError') {
+                    err.triedModels = models.slice(0, i + 1);
+                }
+                throw err;
+            }
         }
     }
 
@@ -221,7 +407,7 @@ export class LLMClient {
 
         const sysInstr = options.systemInstruction !== undefined ? options.systemInstruction : this.systemInstruction;
         const ageMode = options.ageMode || this.ageMode;
-        const model = this.modelName || 'gemini-2.5-flash';
+        const model = options.modelOverride || this.modelName || 'gemini-2.5-flash';
         const wantStream = typeof options.onStream === 'function';
         const safeModel = encodeURIComponent(model);
         const url = wantStream
@@ -286,7 +472,12 @@ export class LLMClient {
                 const err = await res.json();
                 errMsg = err.error?.message || err.message || errMsg;
             } catch (_) {}
-            throw new Error(errMsg || 'Gemini error');
+            const httpErr = new Error(errMsg || 'Gemini error');
+            httpErr.httpStatus = res.status;
+            if (res.status === 401 || (res.status === 400 && /API_KEY_INVALID|API key not valid/i.test(errMsg))) {
+                httpErr.isAuthError = true;
+            }
+            throw httpErr;
         }
 
         const ctype = (res.headers.get('content-type') || '').toLowerCase();
@@ -324,6 +515,7 @@ export class LLMClient {
             this._recordResult({
                 provider: 'gemini',
                 model,
+                fallbackFrom: options.fallbackFrom || '',
                 estimatedPromptTokens,
                 usage,
                 finishReason,
@@ -350,6 +542,7 @@ export class LLMClient {
         this._recordResult({
             provider: 'gemini',
             model,
+            fallbackFrom: options.fallbackFrom || '',
             estimatedPromptTokens,
             usage: data.usageMetadata,
             finishReason: candidate?.finishReason,
@@ -380,7 +573,8 @@ export class LLMClient {
             err.code = 'MISSING_API_KEY';
             throw err;
         }
-        if (!this.modelName) throw new Error('LLM Model Name missing (check settings)');
+        const model = options.modelOverride || this.modelName;
+        if (!model) throw new Error('LLM Model Name missing (check settings)');
 
         const sysInstr = options.systemInstruction !== undefined ? options.systemInstruction : this.systemInstruction;
         const ageMode = options.ageMode || this.ageMode;
@@ -409,7 +603,7 @@ export class LLMClient {
         console.log(`OpenAI/OR Request: ${messages.length} messages in payload (~${estimatedPromptTokens} est. tokens, stream=${wantStream})`);
 
         const payload = {
-            model: this.modelName,
+            model,
             messages: messages,
             temperature: this.effectiveTemperature(ageMode, options.temperature),
             max_tokens: options.maxOutputTokens !== undefined
@@ -449,7 +643,10 @@ export class LLMClient {
                 const err = await res.json();
                 errorMsg = err.error?.message || err.message || JSON.stringify(err);
             } catch (e) {}
-            throw new Error(errorMsg);
+            const httpErr = new Error(errorMsg);
+            httpErr.httpStatus = res.status;
+            if (res.status === 401) httpErr.isAuthError = true;
+            throw httpErr;
         }
 
         const ctype = (res.headers.get('content-type') || '').toLowerCase();
@@ -480,7 +677,8 @@ export class LLMClient {
 
             this._recordResult({
                 provider: this.llmType,
-                model: this.modelName,
+                model,
+                fallbackFrom: options.fallbackFrom || '',
                 estimatedPromptTokens,
                 usage,
                 finishReason,
@@ -515,7 +713,8 @@ export class LLMClient {
 
         this._recordResult({
             provider: this.llmType,
-            model: this.modelName,
+            model,
+            fallbackFrom: options.fallbackFrom || '',
             estimatedPromptTokens,
             usage: data.usage,
             finishReason,

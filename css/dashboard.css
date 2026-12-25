@@ -42,16 +42,6 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     min-width: 0;
 }
 
-.dash-fox-badge {
-    width: 42px;
-    height: 42px;
-    border-radius: 14px;
-    object-fit: contain;
-    background: var(--aru-accent-soft);
-    padding: 4px;
-    flex-shrink: 0;
-}
-
 .dash-greet-title {
     font-size: 1.08rem;
     font-weight: 700;
@@ -127,8 +117,9 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     gap: 12px;
     padding: 16px;
     border-radius: var(--aru-radius-lg);
-    background: var(--aru-card-bg);
-    border: 1px solid var(--aru-border-subtle);
+    background: var(--aru-surface-muted);
+    border: 0;
+    box-shadow: none;
 }
 
 .dash-all-off {
@@ -158,7 +149,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 .dash-icon-btn {
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -183,18 +174,20 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     font-size: 11px;
     font-weight: 600;
     color: var(--aru-text-muted);
-    background: var(--aru-surface-muted);
+    background: var(--aru-surface);
+    border: 0;
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
 .dash-mini-pill:hover {
     background: var(--aru-surface-hover);
     color: var(--aru-text);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-card-footer-link {
     margin-top: auto;
     padding-top: 8px;
-    border-top: 1px solid var(--aru-border-subtle);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -348,7 +341,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px;
     padding: 8px 10px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     background: rgba(255, 255, 255, 0.14);
 }
 
@@ -442,7 +435,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 
 .dash-cal-cell {
     height: 31px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -492,8 +485,11 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 .dash-cal-cell.is-selected .dash-cal-dot { background: #fff; }
 
 .dash-cal-agenda {
-    padding-top: 8px;
-    border-top: 1px solid var(--aru-border-subtle);
+    margin-top: 4px;
+    padding: 8px 10px;
+    border-radius: var(--aru-radius);
+    background: var(--aru-surface);
+    border: 0;
 }
 
 .dash-cal-agenda-head {
@@ -511,7 +507,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     align-items: center;
     gap: 7px;
     padding: 4px 6px;
-    border-radius: 7px;
+    border-radius: var(--aru-radius-sm);
     font-size: 12px;
     color: var(--aru-text);
     text-align: left;
@@ -551,13 +547,15 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     flex-direction: column;
     align-items: flex-start;
     padding: 8px 10px;
-    border-radius: 10px;
-    background: var(--aru-surface-muted);
-    transition: background-color 120ms ease;
+    border-radius: var(--aru-radius);
+    background: var(--aru-surface);
+    border: 0;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
 }
 
 .dash-counter-pill:hover {
     background: var(--aru-surface-hover);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-counter-num {
@@ -581,33 +579,44 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     flex-wrap: wrap;
     gap: 6px;
     padding: 8px;
-    border-radius: 10px;
-    background: var(--aru-surface-muted);
+    border-radius: var(--aru-radius);
+    background: var(--aru-surface);
+    border: 0;
 }
 
 .dash-quick-task-input {
     flex: 1 1 160px;
     min-width: 0;
     padding: 6px 10px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     font-size: 12px;
-    background: var(--aru-surface);
+    background: var(--aru-surface-muted);
+    border: 0;
     color: var(--aru-text);
     outline: none;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .dash-quick-task-date {
     padding: 6px 8px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     font-size: 11px;
-    background: var(--aru-surface);
+    background: var(--aru-surface-muted);
+    border: 0;
     color: var(--aru-text);
     outline: none;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dash-quick-task-input:focus,
+.dash-quick-task-date:focus {
+    background: var(--aru-surface-hover);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-quick-task-save {
     padding: 6px 12px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     font-size: 11.5px;
     font-weight: 700;
     background: var(--aru-accent);
@@ -625,9 +634,14 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     align-items: flex-start;
     gap: 9px;
     padding: 7px 8px;
-    border-radius: 10px;
+    border-radius: var(--aru-radius);
     background: var(--aru-surface);
-    border: 1px solid var(--aru-border-subtle);
+    border: 0;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.dash-task-row:hover {
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-task-check {
@@ -688,9 +702,9 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 
 .dash-fit-tile {
     padding: 9px 8px;
-    border-radius: 10px;
+    border-radius: var(--aru-radius);
     background: var(--aru-surface);
-    border: 1px solid var(--aru-border-subtle);
+    border: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -714,8 +728,9 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     align-items: center;
     gap: 8px;
     padding: 8px 10px;
-    border-radius: 10px;
-    background: var(--aru-surface-muted);
+    border-radius: var(--aru-radius);
+    background: var(--aru-surface);
+    border: 0;
     font-size: 12px;
     color: var(--aru-text);
 }
@@ -735,8 +750,16 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
-    background: var(--aru-surface-muted);
+    background: var(--aru-surface);
+    border: 0;
     color: var(--aru-text-muted);
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.dash-tag-chip:not(.is-active):hover {
+    background: var(--aru-surface-hover);
+    color: var(--aru-text);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-tag-chip.is-active {
@@ -765,15 +788,20 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     display: flex;
     gap: 10px;
     padding: 10px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     background: var(--aru-surface);
-    border: 1px solid var(--aru-border-subtle);
+    border: 0;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.dash-news-item:hover {
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-news-thumb {
     width: 60px;
     height: 60px;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     overflow: hidden;
     flex-shrink: 0;
     background: var(--aru-surface-muted);
@@ -808,13 +836,13 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     color: var(--aru-text-muted);
     background: var(--aru-surface-muted);
     padding: 2px 7px;
-    border-radius: 6px;
+    border-radius: var(--aru-radius-sm);
 }
 
 .dash-news-btn {
     width: 26px;
     height: 26px;
-    border-radius: 7px;
+    border-radius: var(--aru-radius-sm);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -843,7 +871,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     grid-auto-columns: 1fr;
     gap: 4px;
     padding: 4px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     background: var(--aru-surface-muted);
 }
 
@@ -853,7 +881,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     justify-content: center;
     gap: 5px;
     padding: 7px 8px;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     font-size: 12px;
     font-weight: 600;
     color: var(--aru-text-muted);
@@ -924,7 +952,7 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 .wd-widgets .wd-widget-card {
     height: auto;
     flex-shrink: 0;
-    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.28);
+    box-shadow: var(--aru-shadow-lg);
 }
 
 .wd-widgets .dash-weather-card.wd-widget-card {
@@ -945,15 +973,37 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 .wd-widgets .dash-card.wd-widget-card {
     padding: 12px 13px;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.84);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-color: rgba(255, 255, 255, 0.45);
+    background: var(--aru-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 0;
+    box-shadow: var(--aru-shadow-lg);
 }
 
-.dark .wd-widgets .dash-card.wd-widget-card {
-    background: rgba(28, 28, 30, 0.82);
-    border-color: rgba(255, 255, 255, 0.08);
+.wd-widgets .dash-card .dash-counter-pill,
+.wd-widgets .dash-card .dash-task-row,
+.wd-widgets .dash-card .dash-fit-tile,
+.wd-widgets .dash-card .dash-fit-status,
+.wd-widgets .dash-card .dash-news-item,
+.wd-widgets .dash-card .dash-quick-task-form,
+.wd-widgets .dash-card .dash-cal-agenda,
+.wd-widgets .dash-card .dash-mini-pill,
+.wd-widgets .dash-card .dash-tag-chip:not(.is-active) {
+    background: var(--aru-surface-muted);
+}
+
+.wd-widgets .dash-card .dash-news-source,
+.wd-widgets .dash-card .dash-news-btn:not(.is-accent),
+.wd-widgets .dash-card .dash-news-thumb,
+.wd-widgets .dash-card .dash-quick-task-input,
+.wd-widgets .dash-card .dash-quick-task-date {
+    background: var(--aru-surface);
+}
+
+.wd-widgets .dash-card .dash-quick-task-input:focus,
+.wd-widgets .dash-card .dash-quick-task-date:focus,
+.wd-widgets .dash-card .dash-agenda-row:hover {
+    background: var(--aru-surface-hover);
 }
 
 /* Compact desktop widget density so right-column cards fit 2K screens cleanly */
@@ -965,11 +1015,11 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
     height: 24px;
     gap: 1px;
     font-size: 11px;
-    border-radius: 6px;
+    border-radius: var(--aru-radius-sm);
 }
 
 .wd-widgets .dash-cal-agenda {
-    padding-top: 6px;
+    padding: 6px 8px;
 }
 
 .wd-widgets .dash-counter-pill {
@@ -1053,23 +1103,23 @@ Styles for Aru Dashboard (Desktop Bento, Mobile compact view, and macOS-style De
 
 /* Dashboard Briefing Card & Trigger */
 .dash-briefing-btn {
-    border: 1px solid var(--aru-border-subtle);
-    background: var(--aru-surface-card);
+    border: 0;
+    background: var(--aru-surface-muted);
 }
 
 .dash-briefing-btn:hover {
-    border-color: var(--aru-accent);
     background: var(--aru-accent-soft);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .dash-briefing-card {
-    border-color: rgba(249, 115, 22, 0.25);
-    background: linear-gradient(135deg, rgba(249, 115, 22, 0.06) 0%, var(--aru-surface-card) 48%);
+    border: 0;
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.08) 0%, var(--aru-surface-muted) 52%);
 }
 
 .dark .dash-briefing-card {
-    border-color: rgba(249, 115, 22, 0.28);
-    background: linear-gradient(135deg, rgba(249, 115, 22, 0.1) 0%, var(--aru-surface-card) 52%);
+    border: 0;
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.14) 0%, var(--aru-surface-muted) 56%);
 }
 
 .dash-briefing-loading,

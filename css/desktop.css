@@ -18,8 +18,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     z-index: 45;
     overflow: hidden;
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-    color: #0f172a;
-    background: #0f172a;
+    color: var(--aru-text);
+    background: var(--aru-bg);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -31,7 +31,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background-color: #0f172a;
+    background-color: #131315;
     pointer-events: none;
 }
 
@@ -92,7 +92,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 .wd-icon {
     width: 88px;
     padding: 8px 4px 7px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -110,27 +110,27 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-icon:focus-visible {
-    outline: 2px solid #f97316;
+    outline: 2px solid var(--aru-accent);
     outline-offset: 2px;
 }
 
 .wd-icon-tile {
     width: 46px;
     height: 46px;
-    border-radius: 13px;
+    border-radius: var(--aru-radius);
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    background: rgba(15, 23, 42, 0.62);
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+    background: rgba(20, 20, 22, 0.62);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
 }
 
 .wd-icon span {
     font-size: 11px;
     font-weight: 600;
     line-height: 1.2;
-    text-shadow: 0 1px 3px rgba(15, 23, 42, .65);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .65);
 }
 
 /* ---------- Taskbar ---------- */
@@ -146,14 +146,12 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     align-items: center;
     gap: 6px;
     padding: 0 10px;
-    color: #334155;
-    background: #f7f7f8;
-    box-shadow: 0 -2px 6px rgba(15, 23, 42, 0.05), 0 -14px 36px rgba(15, 23, 42, 0.1);
+    color: var(--aru-text);
+    background: var(--aru-surface);
+    box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.05), 0 -12px 32px -12px rgba(0, 0, 0, 0.14);
 }
 
 .dark .wd-taskbar {
-    color: #e2e8f0;
-    background: #1c1c1e;
     box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.4), 0 -16px 40px rgba(0, 0, 0, 0.55);
 }
 
@@ -161,7 +159,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     width: 40px;
     height: 40px;
     flex: 0 0 40px;
-    border-radius: 11px;
+    border-radius: var(--aru-radius-sm);
     border: 0;
     display: flex;
     align-items: center;
@@ -173,21 +171,16 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-start-btn:hover {
-    background: rgba(15, 23, 42, .07);
+    background: var(--aru-surface-hover);
 }
 
 .wd-start-btn.active {
-    background: rgba(249, 115, 22, .16);
-    color: #ea580c;
-}
-
-.dark .wd-start-btn:hover {
-    background: rgba(255, 255, 255, .09);
+    background: var(--aru-accent-soft);
+    color: var(--aru-accent-strong);
 }
 
 .dark .wd-start-btn.active {
-    background: rgba(249, 115, 22, .24);
-    color: #fdba74;
+    color: var(--aru-accent);
 }
 
 .wd-taskbar-wins {
@@ -213,7 +206,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     gap: 7px;
     padding: 0 10px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     background: transparent;
     color: inherit;
     font-size: 12px;
@@ -224,23 +217,18 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-task-btn:hover {
-    background: rgba(15, 23, 42, .07);
+    background: var(--aru-surface-hover);
     opacity: 1;
 }
 
-.dark .wd-task-btn:hover {
-    background: rgba(255, 255, 255, .09);
-}
-
 .wd-task-btn.active {
-    background: rgba(249, 115, 22, .14);
-    color: #c2410c;
+    background: var(--aru-accent-soft);
+    color: var(--aru-accent-strong);
     opacity: 1;
 }
 
 .dark .wd-task-btn.active {
-    background: rgba(249, 115, 22, .22);
-    color: #fdba74;
+    color: var(--aru-accent);
 }
 
 .wd-task-btn span {
@@ -266,7 +254,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     min-width: 38px;
     padding: 0 9px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -281,12 +269,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 
 .wd-tray-btn:hover,
 .wd-tray-btn.active {
-    background: rgba(15, 23, 42, .07);
-}
-
-.dark .wd-tray-btn:hover,
-.dark .wd-tray-btn.active {
-    background: rgba(255, 255, 255, .09);
+    background: var(--aru-surface-hover);
 }
 
 .wd-tray-lang-label {
@@ -312,7 +295,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 .wd-clock-date {
     font-size: 9.5px;
     font-weight: 500;
-    opacity: .62;
+    color: var(--aru-text-muted);
+    opacity: 1;
 }
 
 /* ---------- Start menu ---------- */
@@ -321,18 +305,17 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 .wd-lang-menu {
     position: absolute;
     z-index: 45;
-    border-radius: 14px;
-    background: #ffffff;
-    color: #0f172a;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 28px 70px -18px rgba(15, 23, 42, 0.42);
+    border: 0;
+    border-radius: var(--aru-radius-lg);
+    background: var(--aru-surface);
+    color: var(--aru-text);
+    box-shadow: var(--aru-shadow-lg);
     animation: wd-pop .16s ease-out;
 }
 
 .dark .wd-start-menu,
 .dark .wd-lang-menu {
-    background: #232326;
-    color: #e2e8f0;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 30px 74px rgba(0, 0, 0, 0.6);
+    background: var(--aru-surface-muted);
 }
 
 .wd-start-menu {
@@ -357,16 +340,17 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     width: 40px;
     height: 40px;
     flex: 0 0 40px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #64748b;
-    background: rgba(148, 163, 184, .14);
+    color: var(--aru-text-muted);
+    background: var(--aru-surface-muted);
 }
 
 .dark .wd-start-avatar {
-    background: rgba(249, 115, 22, .18);
+    background: var(--aru-accent-soft);
+    color: var(--aru-accent);
 }
 
 .wd-start-user {
@@ -378,11 +362,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 .wd-start-mode {
     font-size: 10.5px;
     font-weight: 500;
-    color: #64748b;
-}
-
-.dark .wd-start-mode {
-    color: #94a3b8;
+    color: var(--aru-text-muted);
 }
 
 .wd-start-grid {
@@ -395,7 +375,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     border: 0;
     background: transparent;
     color: inherit;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     padding: 9px 10px;
     display: flex;
     align-items: center;
@@ -409,28 +389,23 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 
 .wd-start-app:hover,
 .wd-start-app:focus-visible {
-    background: rgba(15, 23, 42, .07);
-}
-
-.dark .wd-start-app:hover,
-.dark .wd-start-app:focus-visible {
-    background: rgba(255, 255, 255, .08);
+    background: var(--aru-surface-hover);
 }
 
 .wd-start-app:focus-visible {
-    outline: 2px solid #f97316;
+    outline: 2px solid var(--aru-accent);
     outline-offset: -2px;
 }
 
 .wd-start-app-icon {
     width: 42px;
     height: 42px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, .17);
+    box-shadow: var(--aru-shadow-sm);
 }
 
 .wd-start-footer {
@@ -464,36 +439,36 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     align-items: center;
     gap: 9px;
     padding: 9px 10px;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
 }
 
 .wd-lang-item:hover {
-    background: rgba(249, 115, 22, .11);
-    color: #c2410c;
+    background: var(--aru-accent-soft);
+    color: var(--aru-accent-strong);
 }
 
 .dark .wd-lang-item:hover {
-    color: #fdba74;
+    color: var(--aru-accent);
 }
 
 .wd-lang-item .wd-lang-code {
     width: 26px;
     font-size: 10px;
     font-weight: 800;
-    color: #94a3b8;
+    color: var(--aru-text-muted);
     letter-spacing: .05em;
 }
 
 .wd-lang-item.active .wd-lang-code {
-    color: #f97316;
+    color: var(--aru-accent);
 }
 
 .wd-lang-item .wd-lang-check {
     margin-left: auto;
-    color: #f97316;
+    color: var(--aru-accent);
 }
 
 /* ---------- Context menu ---------- */
@@ -503,17 +478,16 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     z-index: 50;
     min-width: 252px;
     padding: 6px;
-    border-radius: 12px;
-    background: #ffffff;
-    color: #0f172a;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 24px 60px -14px rgba(15, 23, 42, 0.4);
+    border: 0;
+    border-radius: var(--aru-radius);
+    background: var(--aru-surface);
+    color: var(--aru-text);
+    box-shadow: var(--aru-shadow-lg);
     animation: wd-pop .12s ease-out;
 }
 
 .dark .wd-context-menu {
-    background: #232326;
-    color: #e2e8f0;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 26px 64px rgba(0, 0, 0, 0.6);
+    background: var(--aru-surface-muted);
 }
 
 .wd-menu-item {
@@ -525,7 +499,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     align-items: center;
     gap: 10px;
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     font-size: 12.5px;
     font-weight: 500;
     text-align: left;
@@ -534,23 +508,23 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 
 .wd-menu-item:hover,
 .wd-menu-item:focus-visible {
-    background: rgba(249, 115, 22, .12);
-    color: #c2410c;
+    background: var(--aru-accent-soft);
+    color: var(--aru-accent-strong);
 }
 
 .wd-menu-item:focus-visible {
-    outline: 2px solid #f97316;
+    outline: 2px solid var(--aru-accent);
     outline-offset: -2px;
 }
 
 .dark .wd-menu-item:hover,
 .dark .wd-menu-item:focus-visible {
-    color: #fdba74;
+    color: var(--aru-accent);
 }
 
 .wd-menu-item .wd-menu-check {
     margin-left: auto;
-    color: #f97316;
+    color: var(--aru-accent);
 }
 
 /* Group spacing stays; the hairline itself is gone. */
@@ -570,7 +544,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-weight: 800;
     letter-spacing: .09em;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: var(--aru-text-faint);
 }
 
 /* ---------- Windows ---------- */
@@ -581,20 +555,18 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     flex-direction: column;
     min-width: 320px;
     min-height: 190px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     overflow: hidden;
-    background: #fff;
-    color: #0f172a;
+    background: var(--aru-surface);
+    color: var(--aru-text);
     /* Depth comes from layered shadows; windows have no outline of their own. */
     box-shadow:
-        0 2px 8px rgba(15, 23, 42, .1),
-        0 18px 40px -12px rgba(15, 23, 42, .28) !important;
+        0 2px 8px rgba(0, 0, 0, .09),
+        0 18px 40px -12px rgba(0, 0, 0, .24) !important;
     animation: wd-window-in .18s ease-out;
 }
 
 .dark .wd-window {
-    background: #1c1c1e;
-    color: #e2e8f0;
     box-shadow:
         0 3px 12px rgba(0, 0, 0, .55),
         0 22px 50px -12px rgba(0, 0, 0, .8) !important;
@@ -602,8 +574,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 
 .wd-window.focused {
     box-shadow:
-        0 4px 14px rgba(15, 23, 42, .16),
-        0 30px 66px -14px rgba(15, 23, 42, .38) !important;
+        0 4px 14px rgba(0, 0, 0, .14),
+        0 30px 66px -14px rgba(0, 0, 0, .34) !important;
 }
 
 .dark .wd-window.focused {
@@ -636,13 +608,9 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     align-items: center;
     gap: 8px;
     padding: 0 6px 0 12px;
-    background: #f4f4f6;
+    background: var(--aru-surface-muted);
     user-select: none;
     touch-action: none;
-}
-
-.dark .wd-window-titlebar {
-    background: #232326;
 }
 
 .wd-window-icon {
@@ -652,7 +620,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #f97316;
+    color: var(--aru-accent);
 }
 
 .wd-window-title {
@@ -663,11 +631,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     white-space: nowrap;
     font-size: 12.5px;
     font-weight: 600;
-    color: #334155;
-}
-
-.dark .wd-window-title {
-    color: #e2e8f0;
+    color: var(--aru-text);
 }
 
 .wd-window-controls {
@@ -680,28 +644,19 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     width: 30px;
     height: 28px;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--aru-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #64748b;
+    color: var(--aru-text-muted);
     background: transparent;
     cursor: pointer;
     transition: background-color .12s ease, color .12s ease;
 }
 
 .wd-win-btn:hover {
-    background: rgba(15, 23, 42, .08);
-    color: #0f172a;
-}
-
-.dark .wd-win-btn {
-    color: #94a3b8;
-}
-
-.dark .wd-win-btn:hover {
-    background: rgba(255, 255, 255, .1);
-    color: #fff;
+    background: var(--aru-surface-hover);
+    color: var(--aru-text);
 }
 
 .wd-win-btn[data-wd-win="close"]:hover {
@@ -714,11 +669,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    background: #fff;
-}
-
-.dark .wd-window-body {
-    background: #1c1c1e;
+    background: var(--aru-surface);
 }
 
 .wd-window-resize {
@@ -730,11 +681,11 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     z-index: 80;
     cursor: nwse-resize;
     touch-action: none;
-    background: linear-gradient(135deg, transparent 0 50%, rgba(100, 116, 139, .55) 50% 62%, transparent 62%);
+    background: linear-gradient(135deg, transparent 0 50%, rgba(154, 154, 160, .48) 50% 62%, transparent 62%);
 }
 
 .wd-window-resize:hover {
-    background: linear-gradient(135deg, transparent 0 46%, rgba(100, 116, 139, .82) 46% 62%, transparent 62%);
+    background: linear-gradient(135deg, transparent 0 46%, rgba(154, 154, 160, .78) 46% 62%, transparent 62%);
 }
 
 .wd-window.maximized .wd-window-resize {
@@ -758,8 +709,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 .wd-btn {
     height: 36px;
     padding: 0 14px;
-    border-radius: 9px;
-    border: 1px solid transparent;
+    border-radius: var(--aru-radius-sm);
+    border: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -767,43 +718,43 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
 
 .wd-btn-primary {
-    background: #f97316;
+    background: var(--aru-accent);
     color: #fff;
-    box-shadow: 0 6px 16px rgba(249, 115, 22, .3);
+    box-shadow: none;
 }
 
 .wd-btn-primary:hover {
-    background: #ea580c;
+    background: var(--aru-accent-strong);
 }
 
 .wd-btn-ghost {
-    background: rgba(15, 23, 42, .05);
-    color: inherit;
+    background: var(--aru-surface-muted);
+    color: var(--aru-text);
 }
 
 .wd-btn-ghost:hover {
-    background: rgba(15, 23, 42, .1);
+    background: var(--aru-surface-hover);
 }
 
-.dark .wd-btn-ghost {
-    background: rgba(255, 255, 255, .08);
+.dark .wd-start-menu .wd-btn-ghost {
+    background: var(--aru-surface);
 }
 
-.dark .wd-btn-ghost:hover {
-    background: rgba(255, 255, 255, .14);
+.dark .wd-start-menu .wd-btn-ghost:hover {
+    background: var(--aru-surface-hover);
 }
 
 .wd-btn-danger {
-    background: rgba(239, 68, 68, .1);
+    background: rgba(239, 68, 68, .12);
     color: #dc2626;
 }
 
 .wd-btn-danger:hover {
-    background: rgba(239, 68, 68, .18);
+    background: rgba(239, 68, 68, .2);
 }
 
 .dark .wd-btn-danger {
@@ -819,13 +770,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     display: flex;
     flex-direction: column;
     gap: 14px;
-    background: #f8fafc;
-    color: #0f172a;
-}
-
-.dark .wd-pers {
-    background: #1c1c1e;
-    color: #e2e8f0;
+    background: var(--aru-surface);
+    color: var(--aru-text);
 }
 
 .wd-pers-preview-wrap {
@@ -838,13 +784,9 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    border-radius: 12px;
+    border-radius: var(--aru-radius);
     overflow: hidden;
-    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, .35);
-}
-
-.dark .wd-pers-preview {
-    box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .7);
+    box-shadow: var(--aru-shadow-sm);
 }
 
 .wd-pers-preview-label {
@@ -852,7 +794,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-weight: 800;
     letter-spacing: .1em;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: var(--aru-text-muted);
 }
 
 .wd-pers-presets {
@@ -864,21 +806,21 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 .wd-preset {
     position: relative;
     aspect-ratio: 16 / 9;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     overflow: hidden;
     border: 0;
     padding: 0;
     cursor: pointer;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, .14);
+    box-shadow: var(--aru-shadow-xs);
     transition: box-shadow .15s ease;
 }
 
 .wd-preset:hover {
-    box-shadow: 0 0 0 2px rgba(249, 115, 22, .5), 0 3px 10px rgba(15, 23, 42, .14);
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, .5), var(--aru-shadow-xs);
 }
 
 .wd-preset.active {
-    box-shadow: 0 0 0 2px #f97316, 0 0 0 5px rgba(249, 115, 22, .2), 0 3px 10px rgba(15, 23, 42, .14);
+    box-shadow: 0 0 0 2px var(--aru-accent), 0 0 0 5px rgba(249, 115, 22, .2), var(--aru-shadow-xs);
 }
 
 .wd-preset .wd-wallpaper {
@@ -895,8 +837,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-weight: 700;
     color: #fff;
     text-align: left;
-    text-shadow: 0 1px 3px rgba(15, 23, 42, .8);
-    background: linear-gradient(to top, rgba(15, 23, 42, .55), transparent);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+    background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent);
 }
 
 .wd-pers-grid {
@@ -906,15 +848,11 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-card {
-    background: #fff;
-    border-radius: 12px;
+    background: var(--aru-surface-muted);
+    border: 0;
+    border-radius: var(--aru-radius);
     padding: 12px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-}
-
-.dark .wd-card {
-    background: #232326;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    box-shadow: none;
 }
 
 .wd-card.wide {
@@ -926,7 +864,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-weight: 800;
     letter-spacing: .09em;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: var(--aru-text-muted);
     margin-bottom: 9px;
     display: flex;
     align-items: center;
@@ -947,7 +885,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: var(--aru-text-muted);
     margin-bottom: 4px;
 }
 
@@ -956,44 +894,29 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     width: 100%;
     height: 34px;
     padding: 0 10px;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     border: 0;
-    background: rgba(15, 23, 42, .05);
-    color: #0f172a;
+    background: var(--aru-surface);
+    color: var(--aru-text);
     font-size: 12px;
     outline: none;
     transition: background-color .15s ease, box-shadow .15s ease;
 }
 
-.dark .wd-input,
-.dark .wd-select {
-    background: rgba(255, 255, 255, .07);
-    color: #e2e8f0;
-}
-
 .wd-input:focus,
 .wd-select:focus {
-    background: rgba(15, 23, 42, .08);
-    box-shadow: none;
-}
-
-.dark .wd-input:focus,
-.dark .wd-select:focus {
-    background: rgba(255, 255, 255, .11);
+    background: var(--aru-surface-hover);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .wd-color {
     width: 100%;
     height: 34px;
     padding: 2px;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm);
     border: 0;
-    background: rgba(15, 23, 42, .05);
+    background: var(--aru-surface);
     cursor: pointer;
-}
-
-.dark .wd-color {
-    background: rgba(255, 255, 255, .07);
 }
 
 .wd-row {
@@ -1008,7 +931,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 
 .wd-range {
     width: 100%;
-    accent-color: #f97316;
+    accent-color: var(--aru-accent);
 }
 
 .wd-range-row {
@@ -1022,18 +945,14 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     text-align: right;
     font-size: 10.5px;
     font-weight: 700;
-    color: #64748b;
+    color: var(--aru-text-muted);
     font-variant-numeric: tabular-nums;
-}
-
-.dark .wd-range-row output {
-    color: #94a3b8;
 }
 
 .wd-hint {
     font-size: 10px;
     line-height: 1.45;
-    color: #94a3b8;
+    color: var(--aru-text-faint);
     margin-top: 5px;
 }
 
@@ -1041,30 +960,21 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     width: 100%;
     min-height: 190px;
     padding: 10px;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm);
     border: 0;
-    background: rgba(15, 23, 42, .05);
-    color: #0f172a;
+    background: var(--aru-surface);
+    color: var(--aru-text);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11.5px;
     line-height: 1.5;
     resize: vertical;
     outline: none;
-    transition: background-color .15s ease;
-}
-
-.dark .wd-json {
-    background: rgba(255, 255, 255, .07);
-    color: #e2e8f0;
+    transition: background-color .15s ease, box-shadow .15s ease;
 }
 
 .wd-json:focus {
-    background: rgba(15, 23, 42, .08);
-    box-shadow: none;
-}
-
-.dark .wd-json:focus {
-    background: rgba(255, 255, 255, .11);
+    background: var(--aru-surface-hover);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 .wd-json-actions {
@@ -1087,12 +997,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     justify-content: flex-end;
     gap: 8px;
     padding: 12px 0 2px;
-    background: linear-gradient(to top, #f8fafc 62%, rgba(248, 250, 252, 0));
+    background: linear-gradient(to top, var(--aru-surface) 62%, transparent);
     z-index: 2;
-}
-
-.dark .wd-pers-actions {
-    background: linear-gradient(to top, #0f172a 62%, rgba(15, 23, 42, 0));
 }
 
 /* ---------- Calendar ---------- */
@@ -1103,13 +1009,8 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     flex-direction: column;
     gap: 10px;
     padding: 14px;
-    background: #fff;
-    color: #0f172a;
-}
-
-.dark .wd-cal {
-    background: #1c1c1e;
-    color: #e2e8f0;
+    background: var(--aru-surface);
+    color: var(--aru-text);
 }
 
 .wd-cal-head {
@@ -1130,7 +1031,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     width: 32px;
     height: 32px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1140,11 +1041,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-cal-nav:hover {
-    background: rgba(15, 23, 42, .07);
-}
-
-.dark .wd-cal-nav:hover {
-    background: rgba(255, 255, 255, .09);
+    background: var(--aru-surface-hover);
 }
 
 .wd-cal-grid {
@@ -1159,14 +1056,14 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     font-weight: 800;
     letter-spacing: .04em;
     text-transform: uppercase;
-    color: #94a3b8;
+    color: var(--aru-text-faint);
     padding-bottom: 2px;
 }
 
 .wd-cal-cell {
     aspect-ratio: 1;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1179,7 +1076,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-cal-cell:hover {
-    background: rgba(249, 115, 22, .12);
+    background: var(--aru-accent-soft);
 }
 
 .wd-cal-cell.other {
@@ -1187,13 +1084,13 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 }
 
 .wd-cal-cell.today {
-    background: #f97316;
+    background: var(--aru-accent);
     color: #fff;
     font-weight: 700;
 }
 
 .wd-cal-cell.selected {
-    box-shadow: inset 0 0 0 2px rgba(249, 115, 22, .7);
+    box-shadow: inset 0 0 0 2px var(--aru-accent);
 }
 
 .wd-cal-foot {
@@ -1204,11 +1101,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
     gap: 8px;
     padding-top: 8px;
     font-size: 11px;
-    color: #64748b;
-}
-
-.dark .wd-cal-foot {
-    color: #94a3b8;
+    color: var(--aru-text-muted);
 }
 
 /* ---------- Scrollbars inside windows ---------- */
@@ -1221,7 +1114,7 @@ Desktop shell styles: wallpaper layers, taskbar, start menu, windows, personaliz
 
 .wd-window-body *::-webkit-scrollbar-thumb,
 .wd-pers::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, .45);
+    background: var(--aru-border);
     border-radius: 4px;
 }
 
@@ -1308,7 +1201,7 @@ body.aru-desktop-mode > #app {
     gap: 4px;
     overflow-y: auto;
     border: 0;
-    background: rgba(148, 163, 184, .08) !important;
+    background: var(--aru-surface-muted) !important;
 }
 
 .wd-settings-nav .tab-btn {
@@ -1317,13 +1210,23 @@ body.aru-desktop-mode > #app {
     gap: 10px;
     padding: 10px !important;
     border: 0 !important;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm);
+    color: var(--aru-text);
     text-align: left;
     font-size: 12px;
 }
 
+.wd-settings-nav .tab-btn:hover {
+    background: var(--aru-surface-hover) !important;
+}
+
 .wd-settings-nav .tab-btn.is-active {
-    background: rgba(249, 115, 22, .12) !important;
+    background: var(--aru-accent-soft) !important;
+    color: var(--aru-accent-strong) !important;
+}
+
+.dark .wd-settings-nav .tab-btn.is-active {
+    color: var(--aru-accent) !important;
 }
 
 .wd-settings-content {
@@ -1331,6 +1234,7 @@ body.aru-desktop-mode > #app {
     grid-row: 1 !important;
     min-width: 0;
     min-height: 0;
+    background: var(--aru-surface);
 }
 
 .wd-settings-footer {
@@ -1347,9 +1251,9 @@ body.aru-desktop-mode > #app {
     height: 424px;
     max-height: calc(100% - 80px);
     z-index: 45;
-    border-radius: 16px;
+    border-radius: var(--aru-radius-lg);
     overflow: auto;
-    box-shadow: 0 22px 60px rgba(15, 23, 42, .3);
+    box-shadow: var(--aru-shadow-lg);
 }
 
 .wd-cal-cell {
@@ -1445,7 +1349,7 @@ body.aru-desktop-mode > #app {
     flex: 0 0 7px;
     cursor: col-resize;
     touch-action: none;
-    background: rgba(148, 163, 184, .12);
+    background: var(--aru-surface-muted);
 }
 
 .wd-canvas-divider:hover,
@@ -1454,7 +1358,7 @@ body.aru-desktop-mode > #app {
 }
 
 .wd-canvas-divider:focus-visible {
-    outline: 2px solid #f97316;
+    outline: 2px solid var(--aru-accent);
     outline-offset: -2px;
 }
 
@@ -1497,7 +1401,7 @@ body.aru-desktop-mode #canvas-panel.canvas-fullscreen {
     justify-content: center;
     height: 100%;
     padding: 18px;
-    background: rgba(148, 163, 184, .12);
-    color: #94a3b8;
+    background: var(--aru-surface-muted);
+    color: var(--aru-text-muted);
     text-align: center;
 }

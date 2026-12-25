@@ -413,7 +413,97 @@ export const Heuristics = {
         }
     },
 
-    evaluateLifeEvents({ skipPersist = false } = {}) {
+    _lastActiveKey() {
+        return `aru_last_active_${(DB && DB.dbPath) || 'default'}`;
+    },
+
+    _loadLastActiveMs() {
+        try {
+            if (typeof localStorage === 'undefined') return NaN;
+            const raw = localStorage.getItem(this._lastActiveKey());
+            if (!raw) return NaN;
+            const ts = Number(raw);
+            if (!Number.isFinite(ts) || ts <= 0 || ts > Date.now() + 60000) return NaN;
+            return ts;
+        } catch (_) {
+            return NaN;
+        }
+    },
+
+    _saveLastActiveMs(ts = Date.now()) {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            if (!Number.isFinite(ts) || ts <= 0) return;
+            localStorage.setItem(this._lastActiveKey(), String(Math.floor(ts)));
+        } catch (_) {}
+    },
+
+    touchActivity(ts = Date.now()) {
+        this._saveLastActiveMs(ts);
+        if (this._lifeState) {
+            this._lifeState.absenceDays = 0;
+            this._lifeState.absenceAnnounced = true;
+        }
+    },
+
+    resetLifeState() {
+        this._sessionPrevLastActiveMs = NaN;
+        this._lifeState = {
+            absenceChecked: false,
+            absenceDays: 0,
+            absenceAnnounced: false,
+            tasksDoneToday: 0,
+            tasksBoostDate: '',
+            fitStreakDays: 0,
+            workoutDoneToday: false,
+            fitBoostDate: '',
+            isLateNight: false
+        };
+    },
+
+    _getLatestActivityMs({ useSessionPrev = false } = {}) {
+        const now = Date.now();
+        const maxValid = now + 60000;
+        let latest = NaN;
+        const consider = (ts) => {
+            if (Number.isFinite(ts) && ts > 0 && ts <= maxValid) {
+                if (!Number.isFinite(latest) || ts > latest) latest = ts;
+            }
+        };
+
+        consider(useSessionPrev ? this._sessionPrevLastActiveMs : this._loadLastActiveMs());
+
+        if (DB && DB.db) {
+            const sources = [
+                { table: 'messages', sql: "SELECT MAX(created_at) AS ts FROM messages WHERE role = 'user'" },
+                { table: 'chats', sql: "SELECT MAX(updated_at) AS ts FROM chats" },
+                { table: 'modules_data', sql: "SELECT MAX(created_at) AS ts FROM modules_data" },
+                { table: 'chat_artifacts', sql: "SELECT MAX(updated_at) AS ts FROM chat_artifacts" },
+                { table: 'artifact_storage', sql: "SELECT MAX(updated_at) AS ts FROM artifact_storage" },
+                { table: 'fit_chat_messages', sql: "SELECT MAX(created_at) AS ts FROM fit_chat_messages WHERE role = 'user'" },
+                { table: 'fit_daily_logs', sql: "SELECT MAX(updated_at) AS ts FROM fit_daily_logs" },
+                { table: 'fit_workouts', sql: "SELECT MAX(created_at) AS ts FROM fit_workouts" },
+                { table: 'fit_meals', sql: "SELECT MAX(created_at) AS ts FROM fit_meals" },
+                { table: 'fit_health_logs', sql: "SELECT MAX(created_at) AS ts FROM fit_health_logs" },
+                { table: 'skill_project_messages', sql: "SELECT MAX(created_at) AS ts FROM skill_project_messages" },
+                { table: 'skill_runs', sql: "SELECT MAX(updated_at) AS ts FROM skill_runs" },
+                { table: 'memory_facts', sql: "SELECT MAX(created_at) AS ts FROM memory_facts" },
+                { table: 'memory_facts', sql: "SELECT MAX(updated_at) AS ts FROM memory_facts" }
+            ];
+            for (const src of sources) {
+                try {
+                    if (typeof DB.tableExists === 'function' && !DB.tableExists(src.table)) continue;
+                    const rows = DB.query(src.sql);
+                    if (rows && rows.length > 0 && rows[0].ts) {
+                        consider(this._parseDbTimestamp(rows[0].ts));
+                    }
+                } catch (_) {}
+            }
+        }
+        return latest;
+    },
+
+    evaluateLifeEvents({ skipPersist = false, recheckAbsence = false } = {}) {
         const now = new Date();
         const todayKey = this._localIsoDate(now);
         const hour = now.getHours();
@@ -432,24 +522,36 @@ export const Heuristics = {
         let moodDelta = 0;
         let affinityDelta = 0;
 
-        // 1. Long absence warmth (checked once per session before current user message is inserted)
-        if (!this._lifeState.absenceChecked) {
-            this._lifeState.absenceChecked = true;
+        // 1. Long absence warmth (checked across all activity sources; re-checked after cloud sync)
+        if (!this._lifeState.absenceChecked || recheckAbsence) {
+            const isInitialCheck = !this._lifeState.absenceChecked;
+            if (isInitialCheck) {
+                this._sessionPrevLastActiveMs = this._loadLastActiveMs();
+            }
             try {
-                const rows = DB.query("SELECT created_at FROM messages WHERE role = 'user' ORDER BY id DESC LIMIT 1");
-                if (rows.length > 0 && rows[0].created_at) {
-                    const lastMs = this._parseDbTimestamp(rows[0].created_at);
-                    if (Number.isFinite(lastMs)) {
-                        const diffDays = Math.floor((Date.now() - lastMs) / 86400000);
-                        if (diffDays >= 3) {
-                            this._lifeState.absenceDays = diffDays;
+                const lastMs = this._getLatestActivityMs({ useSessionPrev: true });
+                if (Number.isFinite(lastMs)) {
+                    const diffDays = Math.floor((Date.now() - lastMs) / 86400000);
+                    if (diffDays >= 3) {
+                        this._lifeState.absenceDays = diffDays;
+                        if (isInitialCheck) {
                             this._lifeState.absenceAnnounced = false;
                             if ((state.personality?.mood ?? 50) < 65) moodDelta += 5;
                             affinityDelta += 2;
                         }
+                    } else {
+                        this._lifeState.absenceDays = 0;
+                        this._lifeState.absenceAnnounced = true;
                     }
+                } else {
+                    this._lifeState.absenceDays = 0;
+                    this._lifeState.absenceAnnounced = true;
                 }
             } catch (_) {}
+            this._lifeState.absenceChecked = true;
+            if (isInitialCheck) {
+                this._saveLastActiveMs(Date.now());
+            }
         }
 
         // 2. Task Manager productivity today (>= 3 tasks completed today -> genuine encouragement once/day)

@@ -27,7 +27,8 @@ const defaultState = {
     activeTabIndex: -1,
     pluginsTranslations: {},
     userSettings: {
-        show_stickers: 'true'
+        show_stickers: 'true',
+        mobile_hide_system_bars: 'false'
     },
     isFileDataPending: false,
     tokenTelemetry: {

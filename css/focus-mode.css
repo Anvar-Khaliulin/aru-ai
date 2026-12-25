@@ -1,0 +1,446 @@
+/*
+---ARU-LAB.SPACE---ALMATY---2026---
+Mobile OLED Focus Mode: pure black monochrome surface, pixel-shift burn-in guard,
+and software rotation support for orientation-locked phones.
+*/
+
+body.aru-focus-mode {
+    overflow: hidden !important;
+    background: #000000 !important;
+}
+
+#focus-mode-root {
+    position: fixed;
+    inset: 0;
+    z-index: 220;
+    background: #000000;
+    color: #d4d4d8;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.fm-canvas {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    transform: translate(-50%, -50%);
+    padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+#focus-mode-root[data-orient="cw90"] .fm-canvas {
+    width: 100dvh;
+    height: 100dvw;
+    padding: 16px 26px;
+    transform: translate(-50%, -50%) rotate(90deg);
+}
+
+#focus-mode-root[data-orient="ccw90"] .fm-canvas {
+    width: 100dvh;
+    height: 100dvw;
+    padding: 16px 26px;
+    transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+/* Burn-in shift stage: no CSS transition so pixel jumps cause zero extra animation frames */
+.fm-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    transform: translate3d(var(--fm-shift-x, 0px), var(--fm-shift-y, 0px), 0);
+}
+
+/* Top minimal monochrome HUD */
+.fm-hud {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.fm-hud-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fm-hud-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    min-width: 34px;
+    padding: 0 10px;
+    border: 1px solid #27272a;
+    border-radius: 999px;
+    background: #0a0a0a;
+    color: #a1a1aa;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.fm-hud-btn.is-icon {
+    padding: 0;
+    justify-content: center;
+}
+
+.fm-hud-btn:active {
+    background: #18181b;
+    color: #e4e4e7;
+}
+
+.fm-hud-btn svg,
+.fm-hud-btn i {
+    width: 15px;
+    height: 15px;
+    flex: none;
+}
+
+/* Main content area */
+.fm-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 28px;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 28px;
+}
+
+/* Left / Top: Clock, Date, Weather */
+.fm-info-pane {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-info-pane {
+    gap: 8px;
+    padding-right: 12px;
+    border-right: 1px solid #18181b;
+}
+
+.fm-clock {
+    font-size: clamp(4.2rem, 21vw, 6.4rem);
+    font-weight: 200;
+    line-height: 0.96;
+    letter-spacing: -0.04em;
+    color: #e4e4e7;
+    font-variant-numeric: tabular-nums;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-clock {
+    font-size: clamp(3.6rem, 11vw, 5.2rem);
+}
+
+.fm-date {
+    font-size: 15px;
+    font-weight: 400;
+    color: #8e8e93;
+    letter-spacing: 0.01em;
+    text-transform: capitalize;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-date {
+    font-size: 14px;
+}
+
+.fm-weather {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 400;
+    color: #a1a1aa;
+}
+
+.fm-weather svg,
+.fm-weather i {
+    width: 17px;
+    height: 17px;
+    color: #a1a1aa;
+    flex: none;
+}
+
+.fm-weather-temp {
+    font-weight: 500;
+    color: #d4d4d8;
+    font-variant-numeric: tabular-nums;
+}
+
+.fm-weather-sep {
+    color: #3f3f46;
+}
+
+/* Divider only in portrait */
+.fm-divider {
+    height: 1px;
+    width: min(240px, 70%);
+    margin: 0 auto;
+    background: #18181b;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-divider {
+    display: none;
+}
+
+/* Right / Bottom: Focus Mode Controls */
+.fm-focus-pane {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 16px;
+    min-width: 0;
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-focus-pane {
+    gap: 12px;
+    max-width: 360px;
+}
+
+.fm-focus-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #71717a;
+}
+
+.fm-duration-big {
+    font-size: clamp(2.1rem, 8vw, 2.9rem);
+    font-weight: 300;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: #e4e4e7;
+    font-variant-numeric: tabular-nums;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-duration-big {
+    font-size: clamp(1.9rem, 5.5vw, 2.5rem);
+}
+
+.fm-subtext {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #71717a;
+}
+
+/* Slider row */
+.fm-slider-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fm-step-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid #27272a;
+    background: #0a0a0a;
+    color: #a1a1aa;
+    font-size: 18px;
+    font-weight: 300;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: none;
+}
+
+.fm-step-btn:active {
+    background: #18181b;
+    color: #e4e4e7;
+}
+
+.fm-range {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+}
+
+.fm-range:focus {
+    outline: none;
+}
+
+.fm-range::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 999px;
+    background: #27272a;
+}
+
+.fm-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9.5px;
+    border-radius: 50%;
+    background: #d4d4d8;
+    border: 2px solid #000000;
+}
+
+.fm-range::-moz-range-track {
+    height: 3px;
+    border-radius: 999px;
+    background: #27272a;
+}
+
+.fm-range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #d4d4d8;
+    border: 2px solid #000000;
+}
+
+/* Monochrome progress track */
+.fm-progress-track {
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: #1c1c1e;
+    overflow: hidden;
+}
+
+.fm-progress-fill {
+    height: 100%;
+    background: #a1a1aa;
+    border-radius: 999px;
+}
+
+/* Buttons */
+.fm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.fm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid #27272a;
+    background: #0a0a0a;
+    color: #d4d4d8;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.fm-btn:active {
+    background: #18181b;
+}
+
+.fm-btn-primary {
+    background: #e4e4e7;
+    color: #000000;
+    border-color: #e4e4e7;
+    min-width: 144px;
+}
+
+.fm-btn-primary:active {
+    background: #a1a1aa;
+    border-color: #a1a1aa;
+}
+
+.fm-btn svg,
+.fm-btn i {
+    width: 15px;
+    height: 15px;
+    flex: none;
+}
+
+#focus-mode-root[data-layout="landscape"] .fm-btn {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 12.5px;
+}
+
+/* Subtle phase segments indicator */
+.fm-segments {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.fm-seg {
+    height: 2px;
+    border-radius: 999px;
+    background: #27272a;
+}
+
+.fm-seg.is-break {
+    background: #18181b;
+}
+
+.fm-seg.is-active {
+    background: #d4d4d8;
+}
+
+.fm-seg.is-done {
+    background: #52525b;
+}
+
+/* White screen flash overlay for silent phase changes */
+.fm-flash {
+    position: fixed;
+    inset: 0;
+    z-index: 230;
+    background: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.fm-flash.is-lit {
+    opacity: 0.85;
+}

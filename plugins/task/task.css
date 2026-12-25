@@ -11,15 +11,15 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     --task-accent-strong: #6d28d9;
     --task-accent-soft: rgba(124, 58, 237, 0.12);
     --task-bg: var(--aru-surface, #ffffff);
-    --task-muted: var(--aru-surface-muted, #f4f4f7);
-    --task-col-bg: #f3f4f8;
-    --task-hover: var(--aru-surface-hover, #e8e9ef);
-    --task-card: #ffffff;
-    --task-border: rgba(24, 24, 27, 0.08);
-    --task-text: var(--aru-text, #18181b);
-    --task-subtle: var(--aru-text-muted, #6b7280);
-    --task-shadow: 0 1px 2px rgba(24, 24, 27, 0.05), 0 1px 1px rgba(24, 24, 27, 0.03);
-    --task-shadow-hover: 0 8px 20px -4px rgba(24, 24, 27, 0.1), 0 2px 6px rgba(24, 24, 27, 0.04);
+    --task-muted: var(--aru-surface-muted, #f4f4f6);
+    --task-col-bg: var(--aru-surface-muted, #f4f4f6);
+    --task-hover: var(--aru-surface-hover, #e9e9ed);
+    --task-card: var(--aru-surface, #ffffff);
+    --task-border: var(--aru-border-subtle, rgba(24, 24, 27, 0.08));
+    --task-text: var(--aru-text, #1c1c1e);
+    --task-subtle: var(--aru-text-muted, #6e6e73);
+    --task-shadow: var(--aru-shadow-xs, 0 1px 2px rgba(24, 24, 27, 0.05));
+    --task-shadow-hover: var(--aru-shadow-sm, 0 6px 14px -8px rgba(15, 23, 42, 0.22));
     --task-emerald: #10b981;
     --task-amber: #f59e0b;
     --task-orange: #f97316;
@@ -41,16 +41,6 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     --task-accent: #a78bfa;
     --task-accent-strong: #8b5cf6;
     --task-accent-soft: rgba(167, 139, 250, 0.18);
-    --task-bg: var(--aru-surface, #18181b);
-    --task-muted: var(--aru-surface-muted, #222227);
-    --task-col-bg: #202026;
-    --task-hover: var(--aru-surface-hover, #2d2d35);
-    --task-card: #282830;
-    --task-border: rgba(255, 255, 255, 0.08);
-    --task-text: var(--aru-text, #f4f4f5);
-    --task-subtle: var(--aru-text-muted, #a1a1aa);
-    --task-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-    --task-shadow-hover: 0 10px 24px -4px rgba(0, 0, 0, 0.42);
 }
 
 #task-plugin-root.sidebar-collapsed,
@@ -72,7 +62,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     overflow: hidden;
     padding: 18px 14px 16px;
     background: var(--task-muted);
-    border-right: 1px solid var(--task-border);
+    border-right: 0;
     transition: opacity 180ms ease, padding 180ms ease;
 }
 
@@ -112,7 +102,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-sidebar-footer {
     padding-top: 12px;
     margin-top: auto;
-    border-top: 1px solid var(--task-border);
+    border-top: 0;
 }
 
 .task-sidebar-backdrop {
@@ -150,7 +140,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     align-items: center;
     gap: 9px;
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     color: var(--task-subtle);
     cursor: pointer;
     font-size: 0.82rem;
@@ -216,7 +206,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     background: transparent;
     color: var(--task-subtle);
     padding: 4px;
-    border-radius: 6px;
+    border-radius: var(--aru-radius-sm, 8px);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -241,7 +231,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     background: transparent;
     color: var(--task-subtle);
     padding: 6px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -290,7 +280,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     min-height: 58px;
     padding: 10px 18px;
     background: var(--task-bg);
-    border-bottom: 1px solid var(--task-border);
+    border-bottom: 0;
     flex-shrink: 0;
 }
 
@@ -332,7 +322,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-icon-btn {
     padding: 6px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: transparent;
     color: var(--task-subtle);
     cursor: pointer;
@@ -351,14 +341,14 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     display: inline-flex;
     align-items: center;
     padding: 3px;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--task-muted);
     gap: 2px;
 }
 
 .task-view-tab {
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     padding: 5px 10px;
     background: transparent;
     color: var(--task-subtle);
@@ -383,7 +373,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     align-items: center;
     gap: 8px 10px;
     padding: 10px 18px;
-    border-bottom: 1px solid var(--task-border);
+    border-bottom: 0;
     background: var(--task-bg);
     flex-shrink: 0;
 }
@@ -407,7 +397,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     width: 100%;
     padding: 6px 28px 6px 30px;
     border: 1px solid transparent;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--task-muted);
     color: var(--task-text);
     font-size: 0.78rem;
@@ -419,7 +409,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-search-input:focus-visible {
     background: var(--task-hover) !important;
     border-color: transparent !important;
-    box-shadow: none !important;
+    box-shadow: var(--aru-shadow-xs) !important;
     outline: none !important;
 }
 
@@ -444,10 +434,10 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 }
 
 .task-filter-pill {
-    border: 1px solid var(--task-border);
+    border: 0;
     border-radius: 999px;
     padding: 4px 10px;
-    background: transparent;
+    background: var(--task-muted);
     color: var(--task-subtle);
     font-size: 0.72rem;
     font-weight: 600;
@@ -459,7 +449,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 }
 
 .task-filter-pill:hover {
-    background: var(--task-muted);
+    background: var(--task-hover);
     color: var(--task-text);
 }
 
@@ -485,10 +475,10 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     width: 32px;
     height: 32px;
     border-radius: 999px;
-    border: 1px solid var(--task-border);
+    border: 0;
     background: var(--task-card);
     color: var(--task-text);
-    box-shadow: var(--task-shadow-hover);
+    box-shadow: var(--aru-shadow-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -554,8 +544,8 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     min-width: 296px;
     max-height: 100%;
     flex-direction: column;
-    border: 1px solid var(--task-border);
-    border-radius: 16px;
+    border: 0;
+    border-radius: var(--aru-radius-lg, 16px);
     background: var(--task-col-bg);
 }
 
@@ -611,8 +601,8 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-plugin-root .task-card {
     position: relative;
     padding: 11px 12px;
-    border: 1px solid var(--task-border);
-    border-radius: 12px;
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
     background: var(--task-card);
     box-shadow: var(--task-shadow);
     cursor: grab;
@@ -641,8 +631,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 
 #task-plugin-root .task-card:focus-visible,
 .task-plugin-root .task-card:focus-visible {
-    border-color: var(--task-accent);
-    box-shadow: 0 0 0 2px var(--task-accent-soft), var(--task-shadow);
+    box-shadow: 0 0 0 2px var(--task-accent-soft), var(--task-shadow-hover);
 }
 
 #task-plugin-root .task-card.prio-urgent,
@@ -769,7 +758,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     align-items: center;
     gap: 4px;
     padding: 2px 7px;
-    border-radius: 6px;
+    border-radius: var(--aru-radius-sm, 8px);
     font-size: 0.66rem;
     font-weight: 700;
     background: var(--task-muted);
@@ -829,7 +818,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-inline-add {
     margin: 4px 10px 10px;
     padding: 9px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius, 12px);
     background: var(--task-muted);
     border: 1px solid transparent;
     box-shadow: none;
@@ -874,7 +863,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     margin: 4px 10px 10px;
     padding: 8px 10px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: transparent;
     color: var(--task-subtle);
     font-size: 0.75rem;
@@ -898,8 +887,12 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     width: 100%;
     max-width: 920px;
     margin: 0 auto;
-    border: 1px solid var(--task-border);
-    border-radius: 14px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border: 0;
+    border-radius: var(--aru-radius-lg, 16px);
     background: var(--task-col-bg);
     overflow: hidden;
 }
@@ -908,8 +901,8 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--task-border);
+    padding: 6px 10px 4px;
+    border-bottom: 0;
 }
 
 #task-plugin-root .task-list-row,
@@ -919,8 +912,9 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     align-items: center;
     gap: 10px;
     padding: 10px 14px;
+    border-radius: var(--aru-radius, 12px);
     background: var(--task-card);
-    border-bottom: 1px solid var(--task-border);
+    border-bottom: 0;
     cursor: pointer;
     outline: none;
     transition: background-color 140ms ease;
@@ -967,7 +961,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 
 #task-plugin-root .task-list-row:hover,
 .task-plugin-root .task-list-row:hover {
-    background: var(--task-muted);
+    box-shadow: var(--aru-shadow-xs);
 }
 
 #task-plugin-root .task-list-row:focus-visible,
@@ -1026,7 +1020,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 
 .task-list-col-select {
     padding: 4px 8px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     border: 1px solid transparent;
     background: var(--task-muted);
     color: var(--task-text);
@@ -1041,7 +1035,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-list-col-select:focus-visible {
     background: var(--task-hover) !important;
     border-color: transparent !important;
-    box-shadow: none !important;
+    box-shadow: var(--aru-shadow-xs) !important;
     outline: none !important;
 }
 
@@ -1049,7 +1043,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 #task-plugin-root .btn-task,
 .task-plugin-root .btn-task {
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     font-size: 0.78rem;
     font-weight: 700;
     cursor: pointer;
@@ -1093,7 +1087,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     padding: 7px 11px;
     background: var(--task-muted);
     color: var(--task-text);
-    border: 1px solid var(--task-border);
+    border: 0;
 }
 
 #task-plugin-root .btn-task-outline:hover:not(:disabled),
@@ -1124,7 +1118,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     justify-content: flex-end;
     gap: 8px;
     padding-top: 12px;
-    border-top: 1px solid var(--task-border);
+    border-top: 0;
 }
 
 #task-plugin-root .task-ai-hint,
@@ -1175,10 +1169,10 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     width: 100%;
     max-width: 520px;
     max-height: 88dvh;
-    border-radius: 20px;
+    border-radius: var(--aru-radius-lg, 16px);
     background: var(--task-bg);
-    border: 1px solid var(--task-border);
-    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.28);
+    border: 0;
+    box-shadow: var(--aru-shadow-lg, 0 22px 54px rgba(0, 0, 0, 0.28));
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1187,7 +1181,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 
 .task-modal-head {
     padding: 14px 18px;
-    border-bottom: 1px solid var(--task-border);
+    border-bottom: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1225,7 +1219,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     width: 100%;
     padding: 9px 11px;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     outline: none;
     background: var(--task-muted);
     color: var(--task-text);
@@ -1239,7 +1233,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 .task-plugin-root .task-modal-input:focus-visible {
     background: var(--task-hover) !important;
     border-color: transparent !important;
-    box-shadow: none !important;
+    box-shadow: var(--aru-shadow-xs) !important;
     outline: none !important;
 }
 
@@ -1250,8 +1244,8 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 }
 
 .task-prio-pill {
-    border: 1px solid var(--task-border);
-    border-radius: 8px;
+    border: 0;
+    border-radius: var(--aru-radius-sm, 8px);
     padding: 5px 9px;
     background: var(--task-muted);
     color: var(--task-subtle);
@@ -1287,10 +1281,10 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 }
 
 .task-preset-btn {
-    border: 1px solid var(--task-border);
-    border-radius: 7px;
+    border: 0;
+    border-radius: var(--aru-radius-sm, 8px);
     padding: 3px 8px;
-    background: transparent;
+    background: var(--task-muted);
     color: var(--task-subtle);
     font-size: 0.68rem;
     font-weight: 600;
@@ -1298,7 +1292,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
 }
 
 .task-preset-btn:hover {
-    background: var(--task-muted);
+    background: var(--task-hover);
     color: var(--task-text);
 }
 
@@ -1307,7 +1301,7 @@ Scoped strictly to #task-plugin-root / .task-plugin-root (aligned with Skills & 
     align-items: center;
     gap: 8px;
     padding: 6px 8px;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--task-muted);
 }
 

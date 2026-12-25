@@ -58,7 +58,7 @@ export const Library = {
         <div id="modal-library-overlay" class="fixed top-[60px] md:top-[72px] inset-x-0 bottom-0 z-[100] flex items-center justify-center bg-white/5 dark:bg-black/5 backdrop-blur-md fade-in p-2 md:p-4" onclick="if (event.target === this) document.getElementById('modal-container').innerHTML=''">
             <div class="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-3xl h-[80dvh] flex flex-col shadow-2xl relative overflow-hidden" role="dialog" aria-modal="true">
                 <!-- Header -->
-                <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50">
+                <div class="lib-header p-4 shrink-0 flex justify-between items-center">
                     <h3 class="text-lg font-bold dark:text-white flex items-center gap-2">
                         <i data-lucide="library" class="w-5 h-5 text-aru-500"></i> ${t.lib_title || 'Aru Library'}
                     </h3>
@@ -68,35 +68,35 @@ export const Library = {
                 </div>
 
                 <!-- Toolbar -->
-                <div id="lib-toolbar" class="p-3 md:p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col md:flex-row md:flex-wrap md:items-center gap-2.5 md:gap-3 bg-white dark:bg-gray-900">
-                    <div class="flex items-center justify-start gap-2 w-full md:w-auto">
-                        <div class="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-800 rounded-xl p-1 shrink-0">
+                <div id="lib-toolbar" class="p-3 md:p-4 shrink-0 flex flex-wrap items-center gap-2.5 md:gap-3">
+                    <div class="flex items-center justify-start gap-2 shrink-0">
+                        <div class="lib-filter-track flex items-center gap-0.5 p-1 shrink-0">
                             <button type="button" onclick="window.Library.setFilter('all')" id="lib-filter-all" class="${allBtnCls}" aria-pressed="${ft === 'all'}">${t.lib_filter_all || 'All'}</button>
                             ${typeButtonsHtml}
                         </div>
-                        <button type="button" onclick="window.Library.toggleViewMode()" id="lib-view-toggle" class="w-9 h-9 flex shrink-0 items-center justify-center bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-500 rounded-xl transition-all shadow-sm active:scale-95" title="${t.lib_toggle_view || 'Toggle View'}">
+                        <button type="button" onclick="window.Library.toggleViewMode()" id="lib-view-toggle" class="lib-icon-btn w-9 h-9 flex shrink-0 items-center justify-center rounded-xl transition-all active:scale-95" title="${t.lib_toggle_view || 'Toggle View'}">
                             <i data-lucide="${viewIcon}" class="w-4 h-4"></i>
                         </button>
-                        <button type="button" onclick="window.Library.openAddModal()" class="w-9 h-9 flex shrink-0 items-center justify-center bg-aru-500 hover:bg-aru-600 text-white rounded-xl shadow-md transition-all active:scale-95" title="${t.lib_add_artifact || 'Add Artifact'}">
+                        <button type="button" onclick="window.Library.openAddModal()" class="w-9 h-9 flex shrink-0 items-center justify-center bg-aru-500 hover:bg-aru-600 text-white rounded-xl transition-all active:scale-95" title="${t.lib_add_artifact || 'Add Artifact'}">
                             <i data-lucide="plus" class="w-4 h-4"></i>
                         </button>
                     </div>
-                    <div class="relative w-full md:flex-1 md:min-w-[160px] md:max-w-xs md:ml-auto">
+                    <div class="relative flex-1 min-w-[170px] sm:max-w-xs ml-auto">
                         <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"></i>
-                        <input type="text" value="${UI.escapeHTML(this.state.searchQuery || '')}" oninput="window.Library.search(this.value)" placeholder="${t.lib_search_placeholder || 'Search...'}" class="w-full pl-9 pr-3 py-2 bg-gray-50 dark:bg-gray-800 border-none rounded-xl text-xs md:text-sm outline-none dark:text-white">
+                        <input type="text" value="${UI.escapeHTML(this.state.searchQuery || '')}" oninput="window.Library.search(this.value)" placeholder="${t.lib_search_placeholder || 'Search...'}" class="w-full pl-9 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border-none rounded-xl text-xs md:text-sm outline-none dark:text-white">
                     </div>
                 </div>
 
                 <!-- Grid -->
-                <div id="library-grid" class="flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 content-start">
+                <div id="library-grid" class="flex-1 min-h-0 overflow-y-auto p-4 grid gap-3 content-start is-grid-view">
                     <!-- Items go here -->
                     <div class="col-span-full flex justify-center py-10"><div class="animate-spin w-8 h-8 border-4 border-aru-500 border-t-transparent rounded-full"></div></div>
                 </div>
 
                 <!-- Add Artifact Modal Overlay (hidden by default) -->
                 <div id="lib-add-overlay" class="hidden absolute inset-0 z-[101] bg-white/5 dark:bg-black/5 backdrop-blur-md flex items-center justify-center p-2 md:p-4 animate-fade-in">
-                    <div class="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-2xl shadow-2xl relative border border-gray-100 dark:border-gray-800 flex flex-col max-h-full overflow-hidden animate-fade-in-up">
-                        <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50">
+                    <div class="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-2xl shadow-2xl relative flex flex-col max-h-full overflow-hidden animate-fade-in-up">
+                        <div class="p-4 flex justify-between items-center bg-white dark:bg-gray-900">
                            <h3 class="text-xl font-bold dark:text-white flex items-center gap-2">
                                 <i data-lucide="plus-circle" class="w-6 h-6 text-aru-500"></i> ${t.lib_add_title || 'New Artifact'}
                             </h3>
@@ -105,19 +105,19 @@ export const Library = {
                             </button>
                         </div>
                         
-                        <div class="flex-1 overflow-y-auto p-6 md:p-8 custom-scrollbar bg-white dark:bg-gray-950">
+                        <div class="flex-1 overflow-y-auto p-6 md:p-8 custom-scrollbar">
                             <form id="lib-add-form" onsubmit="window.Library.handleAddArtifact(event)" class="space-y-4">
                                 <div>
                                     <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_name || 'Name'}</label>
-                                    <input type="text" name="name" required class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl focus:border-aru-500 outline-none dark:text-gray-200 text-xs">
+                                    <input type="text" name="name" required class="w-full p-3 rounded-xl outline-none text-xs">
                                 </div>
                                 <div>
                                     <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_tags || 'Key Words'}</label>
-                                    <input type="text" name="tags" placeholder="app, utility, test" class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl focus:border-aru-500 outline-none dark:text-gray-200 text-xs">
+                                    <input type="text" name="tags" placeholder="app, utility, test" class="w-full p-3 rounded-xl outline-none text-xs">
                                 </div>
                                 <div>
                                     <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_type || 'Artifact Type'}</label>
-                                    <select name="type" required class="w-full p-3 bg-white dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 rounded-xl focus:border-aru-500 outline-none dark:text-gray-200 text-xs">
+                                    <select name="type" required class="w-full p-3 rounded-xl outline-none text-xs">
                                         <option value="app">${t.lib_type_app || 'Aru App'}</option>
                                         <option value="game">${t.lib_type_game || 'Aru Game'}</option>
                                         <option value="doc">${t.lib_type_doc || 'Aru Doc'}</option>
@@ -128,7 +128,7 @@ export const Library = {
                                     <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_file || 'HTML File'}</label>
                                     <div class="relative group">
                                         <input type="file" name="file" id="lib-file-input" accept=".html,.htm,.md,.markdown,.txt" required data-empty-label="${UI.escapeHTML(t.lib_file_select || 'Select file')}" onchange="this.nextElementSibling.querySelector('span').textContent = this.files[0] ? this.files[0].name : this.dataset.emptyLabel" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                        <div class="w-full p-4 bg-gray-50 dark:bg-gray-900 border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-2xl flex items-center justify-center gap-3 group-hover:border-aru-400 transition-all">
+                                        <div class="w-full p-4 bg-gray-100 dark:bg-gray-800 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl flex items-center justify-center gap-3 group-hover:border-aru-400 transition-all">
                                             <i data-lucide="upload-cloud" class="w-5 h-5 text-gray-400 group-hover:text-aru-500"></i>
                                             <span id="lib-file-label" class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">${t.lib_file_select || 'Select file'}</span>
                                         </div>
@@ -137,8 +137,53 @@ export const Library = {
                             </form>
                         </div>
 
-                        <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end bg-gray-50 dark:bg-gray-900/50">
-                            <button form="lib-add-form" type="submit" class="px-6 py-2 bg-aru-500 hover:bg-aru-600 text-white rounded-xl font-bold transition shadow-lg shadow-aru-500/20 active:scale-95">
+                        <div class="p-4 flex justify-end">
+                            <button form="lib-add-form" type="submit" class="px-6 py-2 bg-aru-500 hover:bg-aru-600 text-white rounded-xl font-bold transition active:scale-95">
+                                ${t.btn_save || 'Сохранить'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Edit Artifact Modal Overlay (hidden by default) -->
+                <div id="lib-edit-overlay" class="hidden absolute inset-0 z-[101] bg-white/5 dark:bg-black/5 backdrop-blur-md flex items-center justify-center p-2 md:p-4 animate-fade-in">
+                    <div class="bg-white dark:bg-gray-900 rounded-3xl w-full max-w-md shadow-2xl relative flex flex-col max-h-full overflow-hidden animate-fade-in-up">
+                        <div class="p-4 flex justify-between items-center bg-white dark:bg-gray-900">
+                            <h3 class="text-lg font-bold dark:text-white flex items-center gap-2">
+                                <i data-lucide="pencil" class="w-5 h-5 text-aru-500"></i> ${t.lib_edit_title || 'Редактировать артефакт'}
+                            </h3>
+                            <button type="button" onclick="document.getElementById('lib-edit-overlay').classList.add('hidden')" aria-label="${UI.escapeHTML(t.btn_close || 'Close')}" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-gray-400 transition">
+                                <i data-lucide="x" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                            <form id="lib-edit-form" onsubmit="window.Library.handleEditArtifact(event)" class="space-y-4">
+                                <input type="hidden" name="id">
+                                <div>
+                                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_name || 'Name'}</label>
+                                    <input type="text" name="name" required class="w-full p-3 rounded-xl outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_tags || 'Key Words'}</label>
+                                    <input type="text" name="tags" placeholder="app, utility, test" class="w-full p-3 rounded-xl outline-none text-xs">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">${t.lib_label_type || 'Artifact Type'}</label>
+                                    <select name="type" required class="w-full p-3 rounded-xl outline-none text-xs">
+                                        <option value="app">${t.lib_type_app || 'Aru App'}</option>
+                                        <option value="game">${t.lib_type_game || 'Aru Game'}</option>
+                                        <option value="doc">${t.lib_type_doc || 'Aru Doc'}</option>
+                                        <option value="analytics">${t.lib_type_analytics || 'AnDoc (Analytics)'}</option>
+                                    </select>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="p-4 flex justify-end gap-2">
+                            <button type="button" onclick="document.getElementById('lib-edit-overlay').classList.add('hidden')" class="px-4 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition">
+                                ${t.btn_cancel || 'Отмена'}
+                            </button>
+                            <button form="lib-edit-form" type="submit" class="px-6 py-2 bg-aru-500 hover:bg-aru-600 text-white rounded-xl font-bold text-xs transition active:scale-95">
                                 ${t.btn_save || 'Сохранить'}
                             </button>
                         </div>
@@ -156,8 +201,11 @@ export const Library = {
                 return;
             }
             if (e.key === 'Escape') {
+                const editOv = document.getElementById('lib-edit-overlay');
                 const addOv = document.getElementById('lib-add-overlay');
-                if (addOv && !addOv.classList.contains('hidden')) {
+                if (editOv && !editOv.classList.contains('hidden')) {
+                    editOv.classList.add('hidden');
+                } else if (addOv && !addOv.classList.contains('hidden')) {
                     addOv.classList.add('hidden');
                 } else {
                     document.removeEventListener('keydown', onLibKey);
@@ -259,40 +307,48 @@ export const Library = {
         }
 
         if (this.state.viewMode === 'list') {
-            grid.className = "flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900 flex flex-col gap-2 content-start";
+            grid.className = "flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-2";
         } else {
-            grid.className = "flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 content-start";
+            grid.className = "flex-1 min-h-0 overflow-y-auto p-4 grid gap-3 content-start is-grid-view";
         }
 
         const config = {
-            game: { icon: 'gamepad-2', color: 'bg-orange-100 text-orange-600', label: t.lib_label_game || 'Game' },
-            app: { icon: 'layout', color: 'bg-purple-100 text-purple-600', label: t.lib_label_app || 'App' },
-            analytics: { icon: 'bar-chart-3', color: 'bg-blue-100 text-blue-600', label: t.lib_label_analytics || 'Analytics' },
-            doc: { icon: 'file-text', color: 'bg-emerald-100 text-emerald-600', label: t.lib_label_doc || 'Doc' }
+            game: { icon: 'gamepad-2', color: 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400', label: t.lib_label_game || 'Game' },
+            app: { icon: 'layout', color: 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400', label: t.lib_label_app || 'App' },
+            analytics: { icon: 'bar-chart-3', color: 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400', label: t.lib_label_analytics || 'Analytics' },
+            doc: { icon: 'file-text', color: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400', label: t.lib_label_doc || 'Doc' }
         };
         const scopesWithData = DB.getArtifactStorageScopes ? DB.getArtifactStorageScopes() : new Set();
 
+        const isDesktop = !!window.DesktopMode?.active;
+
         grid.innerHTML = modules.map(m => {
-            const item = config[m.type] || config.doc;
+            const safeType = Object.prototype.hasOwnProperty.call(config, m.type) ? m.type : 'doc';
+            const item = config[safeType];
             const rawTags = m.tags || (m.type === 'app' ? 'Web Application' : (m.type === 'game' ? 'Game' : 'Script/Doc'));
-            const standaloneList = window.DesktopMode?.active ? `<button type="button" onclick="event.stopPropagation(); DesktopMode.openArtifact(${m.id})" class="p-2 bg-gray-50 dark:bg-gray-700 hover:bg-aru-500 text-gray-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(window.DesktopMode.t('artifact_window'))}"><i data-lucide="external-link" class="w-4 h-4"></i></button>` : '';
-            const standaloneGrid = window.DesktopMode?.active ? `<button type="button" onclick="event.stopPropagation(); DesktopMode.openArtifact(${m.id})" class="w-8 h-8 shrink-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 hover:bg-aru-500 text-gray-500 hover:text-white border border-gray-100 dark:border-gray-600 rounded-lg transition shadow-sm" title="${UI.escapeHTML(window.DesktopMode.t('artifact_window'))}"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></button>` : '';
+            const standaloneList = isDesktop ? `<button type="button" onclick="event.stopPropagation(); DesktopMode.openArtifact(${m.id})" class="lib-icon-btn p-2 hover:bg-aru-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(window.DesktopMode.t('artifact_window'))}"><i data-lucide="external-link" class="w-4 h-4"></i></button>` : '';
+            const standaloneGrid = isDesktop ? `<button type="button" onclick="event.stopPropagation(); DesktopMode.openArtifact(${m.id})" class="lib-icon-btn w-7 h-7 shrink-0 flex items-center justify-center hover:bg-aru-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(window.DesktopMode.t('artifact_window'))}"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></button>` : '';
+            const editBtnList = `<button type="button" onclick="event.stopPropagation(); window.Library.openEditModal(${m.id})" class="lib-icon-btn p-2 hover:bg-aru-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(t.lib_edit_artifact || 'Редактировать')}"><i data-lucide="pencil" class="w-4 h-4"></i></button>`;
+            const editBtnGrid = `<button type="button" onclick="event.stopPropagation(); window.Library.openEditModal(${m.id})" class="lib-icon-btn ${isDesktop ? 'w-7 h-7' : 'w-8 h-8'} shrink-0 flex items-center justify-center hover:text-aru-500 rounded-lg transition" title="${UI.escapeHTML(t.lib_edit_artifact || 'Редактировать')}"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>`;
             const scope = DB.getArtifactScopeKey ? DB.getArtifactScopeKey({ source: 'module', type: m.type, title: m.name }) : null;
             const hasData = !!(scope && scopesWithData.has(scope));
             const resetBtnList = hasData
-                ? `<button type="button" onclick="event.stopPropagation(); window.Library.resetItemData(${m.id})" class="p-2 bg-gray-50 dark:bg-gray-700 hover:bg-amber-500 text-gray-400 hover:text-white rounded-lg transition shadow-sm" title="${UI.escapeHTML(t.artifact_reset_data_tooltip || 'Reset saved data')}"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>`
+                ? `<button type="button" onclick="event.stopPropagation(); window.Library.resetItemData(${m.id})" class="lib-icon-btn p-2 hover:bg-amber-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(t.artifact_reset_data_tooltip || 'Reset saved data')}"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>`
                 : '';
             const resetBtnGrid = hasData
-                ? `<button type="button" onclick="event.stopPropagation(); window.Library.resetItemData(${m.id})" class="w-8 h-8 shrink-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-amber-500 border border-gray-100 dark:border-gray-600 rounded-lg transition shadow-sm" title="${UI.escapeHTML(t.artifact_reset_data_tooltip || 'Reset saved data')}"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>`
+                ? `<button type="button" onclick="event.stopPropagation(); window.Library.resetItemData(${m.id})" class="lib-icon-btn ${isDesktop ? 'w-7 h-7' : 'w-8 h-8'} shrink-0 flex items-center justify-center hover:text-amber-500 rounded-lg transition" title="${UI.escapeHTML(t.artifact_reset_data_tooltip || 'Reset saved data')}"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>`
                 : '';
 
             if (this.state.viewMode === 'list') {
                 const shortName = m.name.length > 30 ? m.name.substring(0, 30) + '...' : m.name;
                 const tagsArray = rawTags.split(',').map(t => t.trim()).filter(Boolean);
                 const shortTags = tagsArray.slice(0, 2).join(', ') + (tagsArray.length > 2 ? '...' : '');
+                const rowClick = isDesktop ? `DesktopMode.openArtifact(${m.id})` : `window.Library.launch(${m.id})`;
+                const openIcon = isDesktop ? 'palette' : 'play';
+                const openTitle = isDesktop ? (t.lib_open_canvas || 'Открыть на холсте') : (t.btn_open || 'Open');
 
                 return `
-                <div class="bg-white dark:bg-gray-800 rounded-xl p-3 border border-gray-100 dark:border-gray-800 hover:border-aru-500 transition-all duration-300 flex flex-nowrap items-center gap-3 group hover:shadow-md cursor-pointer" onclick="window.Library.launch(${m.id})">
+                <div class="lib-row lib-type-${safeType} flex flex-nowrap items-center gap-3 group cursor-pointer" onclick="${rowClick}">
                     <div class="w-10 h-10 rounded-lg ${item.color} flex shrink-0 items-center justify-center">
                         <i data-lucide="${item.icon}" class="w-5 h-5"></i>
                     </div>
@@ -301,38 +357,45 @@ export const Library = {
                         <p class="text-[11px] text-gray-400 dark:text-gray-500 truncate" title="${UI.escapeHTML(rawTags)}">${UI.escapeHTML(shortTags)}</p>
                     </div>
                     <div class="hidden sm:block shrink-0 pr-2">
-                        <span class="text-[9px] font-black uppercase tracking-widest text-gray-400 border border-gray-100 dark:border-gray-700 px-2 py-1 rounded-lg">${item.label}</span>
+                        <span class="lib-type-badge text-[9px] font-black uppercase tracking-widest px-2 py-1">${item.label}</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                         ${standaloneList}
+                        ${editBtnList}
                         ${resetBtnList}
-                        <button onclick="event.stopPropagation(); window.Library.launch(${m.id})" class="p-2 bg-gray-50 dark:bg-gray-700 hover:bg-aru-500 text-gray-500 hover:text-white rounded-lg transition shadow-sm" title="${t.btn_open || 'Open'}">
-                            <i data-lucide="play" class="w-4 h-4"></i>
+                        <button type="button" onclick="event.stopPropagation(); window.Library.launch(${m.id})" class="lib-icon-btn p-2 hover:bg-aru-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(openTitle)}">
+                            <i data-lucide="${openIcon}" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="event.stopPropagation(); window.Library.deleteItem(${m.id})" class="p-2 bg-gray-50 dark:bg-gray-700 hover:bg-red-500 text-gray-400 hover:text-white rounded-lg transition shadow-sm" title="${t.btn_delete || 'Delete'}">
+                        <button type="button" onclick="event.stopPropagation(); window.Library.deleteItem(${m.id})" class="lib-icon-btn p-2 hover:bg-red-500 hover:text-white rounded-lg transition" title="${UI.escapeHTML(t.btn_delete || 'Delete')}">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>`;
             } else {
+                const cardClickAttr = isDesktop ? `onclick="DesktopMode.openArtifact(${m.id})"` : '';
+                const cardCursor = isDesktop ? 'cursor-pointer' : '';
+                const openTitle = isDesktop ? (t.lib_open_canvas || 'Открыть на холсте') : (t.btn_open || 'Open');
+                const openBtnIcon = isDesktop ? `<i data-lucide="palette" class="w-3.5 h-3.5 shrink-0"></i>` : '';
+
                 return `
-                <div class="bg-white dark:bg-gray-800 rounded-xl p-3.5 border border-gray-100 dark:border-gray-800 hover:border-aru-500 dark:hover:border-aru-500 transition-all duration-200 group flex flex-col gap-2.5 relative shadow-sm hover:shadow-md">
+                <div ${cardClickAttr} class="lib-card lib-type-${safeType} group flex flex-col gap-2.5 ${cardCursor}">
                     <div class="flex items-center justify-between gap-2">
                         <div class="w-9 h-9 rounded-lg ${item.color} flex items-center justify-center shrink-0">
                             <i data-lucide="${item.icon}" class="w-5 h-5"></i>
                         </div>
-                        <span class="shrink-0 text-[9px] font-black uppercase tracking-widest text-gray-400 border border-gray-100 dark:border-gray-700 px-2 py-0.5 rounded-md">${item.label}</span>
+                        <span class="lib-type-badge shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-0.5">${item.label}</span>
                     </div>
                     <div class="min-w-0 flex flex-col gap-1">
                         <h4 class="font-bold text-gray-800 dark:text-gray-100 text-[13px] leading-snug line-clamp-2 break-words" title="${UI.escapeHTML(m.name)}">${UI.escapeHTML(m.name)}</h4>
                         <p class="text-[11px] text-gray-400 dark:text-gray-500 leading-normal truncate" title="${UI.escapeHTML(rawTags)}">${UI.escapeHTML(rawTags)}</p>
                     </div>
 
-                    <div class="mt-auto flex items-center gap-1.5 border-t border-gray-100 dark:border-gray-700 pt-2.5">
-                        <button onclick="window.Library.launch(${m.id})" class="flex-1 min-w-0 h-8 px-2.5 bg-aru-500 hover:bg-aru-600 text-white text-[10px] font-bold uppercase tracking-wider rounded-lg transition shadow-sm">${t.btn_open || 'Open'}</button>
+                    <div class="mt-auto flex items-center ${isDesktop ? 'gap-1' : 'gap-1.5'} pt-1.5">
+                        <button type="button" onclick="event.stopPropagation(); window.Library.launch(${m.id})" class="flex-1 min-w-0 whitespace-nowrap ${isDesktop ? 'h-7 px-2 text-[9.5px] tracking-wide gap-1' : 'h-8 px-2.5 text-[10px] tracking-wider gap-1.5'} bg-aru-500 hover:bg-aru-600 text-white font-bold uppercase rounded-lg transition inline-flex items-center justify-center" title="${UI.escapeHTML(openTitle)}">${openBtnIcon}<span class="truncate">${t.btn_open || 'Open'}</span></button>
                         ${standaloneGrid}
+                        ${editBtnGrid}
                         ${resetBtnGrid}
-                        <button onclick="event.stopPropagation(); window.Library.deleteItem(${m.id})" class="w-8 h-8 shrink-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-red-500 border border-gray-100 dark:border-gray-600 rounded-lg transition shadow-sm" title="${t.btn_delete || 'Delete'}">
+                        <button type="button" onclick="event.stopPropagation(); window.Library.deleteItem(${m.id})" class="lib-icon-btn ${isDesktop ? 'w-7 h-7' : 'w-8 h-8'} shrink-0 flex items-center justify-center hover:text-red-500 rounded-lg transition" title="${UI.escapeHTML(t.btn_delete || 'Delete')}">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -404,6 +467,78 @@ export const Library = {
             console.error("Failed to delete module", e);
             await UI.alert(t.lib_error || 'Delete Error');
         }
+    },
+
+    openEditModal(id) {
+        const rows = DB.query("SELECT id, type, name, tags FROM modules_data WHERE id = ? LIMIT 1", [id]);
+        const m = rows && rows[0];
+        if (!m) return;
+
+        const overlay = document.getElementById('lib-edit-overlay');
+        const form = document.getElementById('lib-edit-form');
+        if (!overlay || !form) return;
+
+        form.id.value = m.id;
+        form.name.value = m.name || '';
+        form.tags.value = m.tags || '';
+        form.type.value = ['app', 'game', 'doc', 'analytics'].includes(m.type) ? m.type : 'doc';
+
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        lucide.createIcons();
+        setTimeout(() => form.name?.focus?.(), 30);
+    },
+
+    handleEditArtifact(event) {
+        event.preventDefault();
+        const t = state.translations || {};
+        const form = event.target;
+        const id = parseInt(form.id.value, 10);
+        const name = form.name.value;
+        const tags = form.tags.value;
+        const type = form.type.value;
+
+        const res = DB.updateModuleMeta(id, { name, tags, type });
+        if (!res.ok) {
+            if (res.reason === 'duplicate') {
+                UI.showToast(t.lib_edit_duplicate || 'Артефакт с таким названием и типом уже существует', 'alert-circle');
+            } else {
+                UI.showToast(t.lib_save_error || 'Ошибка сохранения артефакта', 'alert-circle');
+            }
+            return;
+        }
+
+        if (Array.isArray(state.tabs)) {
+            state.tabs.forEach((tab) => {
+                if (tab.artifact && tab.artifact.source === 'module' && tab.artifact.type === res.oldType && tab.artifact.title === res.oldName) {
+                    tab.artifact.title = res.name;
+                    tab.artifact.type = res.type;
+                    tab.artifact.storageScope = res.newScope;
+                }
+            });
+        }
+        if (CanvasManager.currentArtifact && CanvasManager.currentArtifact.source === 'module' && CanvasManager.currentArtifact.type === res.oldType && CanvasManager.currentArtifact.title === res.oldName) {
+            CanvasManager.currentArtifact.title = res.name;
+            CanvasManager.currentArtifact.type = res.type;
+            CanvasManager.currentArtifact.storageScope = res.newScope;
+            const titleEl = document.getElementById('canvas-title');
+            if (titleEl) titleEl.textContent = res.name;
+        }
+        const dtWin = window.DesktopMode?.windows?.get?.(`artifact-${id}`);
+        if (dtWin) {
+            dtWin.title = res.name;
+            const dtTitleEl = dtWin.el?.querySelector?.('.wd-title');
+            if (dtTitleEl) dtTitleEl.textContent = res.name;
+            window.DesktopMode?.renderTaskbar?.();
+        }
+
+        const overlay = document.getElementById('lib-edit-overlay');
+        if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+        this.loadModules();
+        UI.showToast(t.lib_edit_saved || 'Артефакт обновлен', 'check-circle');
     },
 
     openAddModal() {

@@ -858,7 +858,7 @@ Object.assign(window.FitCarePlugin, {
                     const actionCards = this.renderChatActionCards(message.meta);
                     return `
                         <div class="fit-chat-row is-assistant">
-                            <img class="fit-chat-avatar" src="media/int/aru.png" alt="Aru">
+                            <span class="fit-chat-avatar"><img src="media/int/aru.png" alt="Aru"></span>
                             <div class="fit-chat-msg-col">
                                 <div class="fit-chat-bubble assistant">${body}${actionCards}</div>
                                 <div class="fit-chat-msg-foot">
@@ -878,7 +878,7 @@ Object.assign(window.FitCarePlugin, {
                     </div>
                 `;
             }).join('')
-            : `<div class="fit-chat-welcome"><img src="media/int/aru.png" alt="Aru"><strong>Aru Fit &amp; Care</strong><span>${this.esc(this.t('chat_empty'))}</span></div>`;
+            : `<div class="fit-chat-welcome"><span class="fit-chat-avatar is-lg"><img src="media/int/aru.png" alt="Aru"></span><strong>Aru Fit &amp; Care</strong><span>${this.esc(this.t('chat_empty'))}</span></div>`;
 
         const chips = [
             { label: this.t('chat_chip_summary'), prompt: this.t('chat_chip_summary_prompt') },
@@ -893,14 +893,14 @@ Object.assign(window.FitCarePlugin, {
             <div class="fit-chat">
                 <div id="fit-chat-thread" class="fit-chat-thread">
                     ${thread}
-                    ${busyThisDay ? `<div class="fit-chat-row is-assistant"><img class="fit-chat-avatar" src="media/int/aru.png" alt="Aru"><div class="fit-chat-bubble assistant fit-chat-typing-dots"><i></i><i></i><i></i></div></div>` : ''}
+                    ${busyThisDay ? `<div class="fit-chat-row is-assistant"><span class="fit-chat-avatar"><img src="media/int/aru.png" alt="Aru"></span><div class="fit-chat-bubble assistant fit-chat-typing-dots"><i></i><i></i><i></i></div></div>` : ''}
                 </div>
                 ${error ? `<div class="fit-alert fit-alert-danger"><i data-lucide="circle-alert"></i><span>${this.esc(error)}</span></div>` : ''}
                 <div class="fit-chat-chips">
                     ${chips.map((c) => `<button type="button" class="fit-chat-chip" data-fit-action="chat-chip" data-prompt="${this.esc(c.prompt)}" ${busy ? 'disabled' : ''}>${this.esc(c.label)}</button>`).join('')}
                 </div>
                 <div class="fit-chat-composer">
-                    <textarea id="fit-chat-input" rows="1" placeholder="${this.esc(this.t('chat_placeholder'))}" aria-label="${this.esc(this.t('aru_tab'))}">${this.esc(this.getChatDraft(date))}</textarea>
+                    <textarea id="fit-chat-input" rows="2" placeholder="${this.esc(this.t('chat_placeholder'))}" aria-label="${this.esc(this.t('aru_tab'))}">${this.esc(this.getChatDraft(date))}</textarea>
                     ${busy
                         ? `<button type="button" class="fit-chat-send is-stop" data-fit-action="chat-stop" aria-label="${this.esc(this.t('cancel'))}" title="${this.esc(this.t('cancel'))}"><i data-lucide="square"></i></button>`
                         : `<button type="button" class="fit-chat-send" data-fit-action="chat-send" aria-label="${this.esc(this.t('chat_send'))}"><i data-lucide="send"></i></button>`}

@@ -648,12 +648,20 @@ Object.assign(window.SkillsPlugin, {
             if (type === 'openrouter') baseUrl = us.openrouter_url || '';
             else if (type === 'custom') baseUrl = us.custom_url || '';
         }
+        let fallbackModels = '';
         if (!modelName) {
-            if (type === 'gemini') modelName = us.gemini_model || '';
-            else if (type === 'openrouter') modelName = us.openrouter_model || '';
-            else modelName = us.custom_model || '';
+            if (type === 'gemini') {
+                modelName = us.gemini_model || '';
+                fallbackModels = us.gemini_fallback_models || '';
+            } else if (type === 'openrouter') {
+                modelName = us.openrouter_model || '';
+                fallbackModels = us.openrouter_fallback_models || '';
+            } else {
+                modelName = us.custom_model || '';
+                fallbackModels = us.custom_fallback_models || '';
+            }
         }
-        return { type, apiKey, baseUrl, modelName };
+        return { type, apiKey, baseUrl, modelName, fallbackModels };
     },
 
     uniqueArtifactTitle(projectId, title, isAuto) {
@@ -740,6 +748,7 @@ Object.assign(window.SkillsPlugin, {
                 apiKey: cfg.apiKey,
                 baseUrl: cfg.baseUrl,
                 modelName: cfg.modelName,
+                fallbackModels: cfg.fallbackModels,
                 maxOutputTokens: outputCap,
                 contextLimit: effectiveCtx,
                 passNumCtx: us.custom_pass_num_ctx === true || us.custom_pass_num_ctx === 'true',

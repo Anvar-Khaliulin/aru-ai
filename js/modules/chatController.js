@@ -383,10 +383,29 @@ export const ChatController = {
         const TU = window.TokenUtils;
         const s = state.userSettings || {};
         const limits = TU ? TU.resolveEffectiveLimits(s) : { llmType: s.llm_type || 'gemini', tokenLimit: parseInt(s.token_limit, 10) || 32768, maxOutputTokens: 8192, sharedWindow: false };
-        const modelRaw = limits.llmType === 'gemini'
+        const configuredModelRaw = limits.llmType === 'gemini'
             ? (s.gemini_model || 'gemini-2.5-flash')
             : (limits.llmType === 'openrouter' ? (s.openrouter_model || 'OpenRouter') : (s.custom_model || 'Local API'));
+        const configuredQueue = (() => {
+            try {
+                const q = ChatController.app?.llm?.getModelQueue?.();
+                if (Array.isArray(q) && q.length > 0 && ChatController.app.llm.llmType === limits.llmType) {
+                    return q;
+                }
+            } catch (_) {}
+            return configuredModelRaw ? [configuredModelRaw] : [];
+        })();
+        const lastReq = state.tokenTelemetry?.lastRequest || null;
+        let activeModelRaw = configuredModelRaw;
+        if (tab && tab.lastAnsweredModel && tab.lastAnsweredProvider === limits.llmType && configuredQueue.includes(tab.lastAnsweredModel)) {
+            activeModelRaw = tab.lastAnsweredModel;
+        } else if (lastReq && lastReq.model && lastReq.provider === limits.llmType && configuredQueue.includes(lastReq.model)) {
+            activeModelRaw = lastReq.model;
+        }
+        const modelRaw = activeModelRaw;
         const modelShort = String(modelRaw).split('/').pop() || modelRaw;
+        const configuredModelShort = String(configuredModelRaw).split('/').pop() || configuredModelRaw;
+        const isFallbackActive = Boolean(activeModelRaw && configuredModelRaw && activeModelRaw !== configuredModelRaw);
         const modelKey = modelRaw ? `${limits.llmType}:${modelRaw}` : '';
 
         const est = (txt) => TU
@@ -473,6 +492,8 @@ export const ChatController = {
         return {
             llmType: limits.llmType,
             modelShort,
+            configuredModelShort,
+            isFallbackActive,
             tokenLimit: limits.tokenLimit,
             maxOutputTokens: limits.maxOutputTokens,
             sharedWindow: !!limits.sharedWindow,
@@ -548,7 +569,10 @@ export const ChatController = {
                 <div class="flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <div class="text-xs font-bold text-gray-800 dark:text-gray-100 truncate">${UI.escapeHTML(t.token_popover_title || 'Контекст и токены')}</div>
-                        <div class="text-[10px] text-gray-400 truncate">${UI.escapeHTML(info.modelShort)}</div>
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-[10px] text-gray-400 truncate">${UI.escapeHTML(info.modelShort)}</span>
+                            ${info.isFallbackActive ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0" title="${UI.escapeHTML(info.configuredModelShort || '')}">${UI.escapeHTML(t.token_popover_fallback_badge || 'резерв')}</span>` : ''}
+                        </div>
                     </div>
                     <button type="button" onclick="window.ChatController?.closeTokenPopover(); app.openSettings('general')" class="p-1.5 rounded-lg text-gray-400 hover:text-aru-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0" title="${UI.escapeHTML(t.token_popover_settings || 'Настройки лимитов')}">
                         <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
@@ -582,6 +606,7 @@ export const ChatController = {
         const bar = document.getElementById('composer-context-bar');
         const tokensSlot = document.getElementById('composer-tokens-slot');
         const canvasSlot = document.getElementById('composer-canvas-slot');
+        const searchSlot = document.getElementById('composer-search-slot');
         if (!bar || !tokensSlot || !canvasSlot) return;
 
         const tab = state.tabs[state.activeTabIndex];
@@ -590,6 +615,7 @@ export const ChatController = {
             ChatController.closeTokenPopover();
             tokensSlot.replaceChildren();
             canvasSlot.replaceChildren();
+            if (searchSlot) searchSlot.replaceChildren();
             return;
         }
 
@@ -639,64 +665,453 @@ export const ChatController = {
             canvasSlot.replaceChildren();
         }
 
+        if (searchSlot) {
+            const searchAvailable = !Safety.isChildMode() && (state.userSettings.search_provider || 'none') !== 'none';
+            const showSearchSwitch = searchAvailable && state.userSettings.search_always === 'true';
+            if (showSearchSwitch) {
+                const searchOn = !!tab.isSearchEnabled;
+                const searchSwitchCls = searchOn
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300';
+                const searchTrackCls = searchOn
+                    ? 'bg-emerald-500 justify-end'
+                    : 'bg-rose-300 dark:bg-rose-800/80 justify-start';
+                const searchHint = searchOn
+                    ? (t.search_ctx_hint_on || 'Веб-поиск включен для каждого ответа')
+                    : (t.search_ctx_hint_off || 'Веб-поиск выключен');
+
+                searchSlot.innerHTML = `
+                    <button type="button" role="switch" aria-checked="${searchOn ? 'true' : 'false'}"
+                        onclick="window.app?.toggleSearchMode(true)"
+                        title="${UI.escapeHTML(searchHint)}"
+                        aria-label="${UI.escapeHTML(searchHint)}"
+                        class="h-7 inline-flex items-center gap-2 px-2.5 rounded-full border transition ${searchSwitchCls}">
+                        <i data-lucide="search" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span class="w-7 h-4 rounded-full p-0.5 inline-flex items-center transition-colors ${searchTrackCls}">
+                            <span class="w-3 h-3 rounded-full bg-white shadow-sm"></span>
+                        </span>
+                    </button>`;
+            } else {
+                searchSlot.replaceChildren();
+            }
+        }
+
         bar.classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
+    },
+
+    _previewRenderer: null,
+    _tabCardsBound: false,
+    _suppressTabCardClickUntil: 0,
+
+    getTabCardTheme: (tab) => {
+        if (!tab) {
+            return { kind: 'chat', themeClass: 'tab-theme-chat', icon: 'message-square', isPlugin: false, badgeIcon: '', subtitle: '' };
+        }
+        if (tab.type === 'plugin') {
+            const def = window.PluginManager?.getPluginDefinition ? window.PluginManager.getPluginDefinition(tab.pluginId) : null;
+            const byPlugin = {
+                task: { themeClass: 'tab-theme-task', icon: 'clipboard-check' },
+                skills: { themeClass: 'tab-theme-skills', icon: 'blocks' },
+                'fit-care': { themeClass: 'tab-theme-fit', icon: 'heart-pulse' }
+            };
+            const matched = byPlugin[tab.pluginId] || {
+                themeClass: 'tab-theme-plugin',
+                icon: tab.icon || def?.icon || 'app-window'
+            };
+            let subtitle = '';
+            if (def?.descKey && window.PluginManager?.getTranslation) {
+                const tr = window.PluginManager.getTranslation(def.descKey);
+                if (tr && tr !== def.descKey) subtitle = tr;
+            }
+            return {
+                kind: 'plugin',
+                themeClass: matched.themeClass,
+                icon: matched.icon,
+                isPlugin: true,
+                badgeIcon: 'puzzle',
+                subtitle
+            };
+        }
+        if (tab.isPrivate) {
+            return {
+                kind: 'private',
+                themeClass: 'tab-theme-private',
+                icon: 'shield-check',
+                isPlugin: false,
+                badgeIcon: '',
+                subtitle: ''
+            };
+        }
+        return {
+            kind: 'chat',
+            themeClass: 'tab-theme-chat',
+            icon: 'message-square',
+            isPlugin: false,
+            badgeIcon: '',
+            subtitle: ''
+        };
+    },
+
+    _getPreviewMarkedRenderer: () => {
+        if (ChatController._previewRenderer) return ChatController._previewRenderer;
+        if (typeof marked === 'undefined') return null;
+
+        const renderer = new marked.Renderer();
+        const renderInline = (ctx, tokenOrText, extraTokens) => {
+            if (typeof tokenOrText === 'object' && tokenOrText !== null) {
+                if (ctx && ctx.parser && Array.isArray(tokenOrText.tokens)) {
+                    return ctx.parser.parseInline(tokenOrText.tokens);
+                }
+                return UI.escapeHTML(tokenOrText.text || '');
+            }
+            if (ctx && ctx.parser && Array.isArray(extraTokens)) {
+                return ctx.parser.parseInline(extraTokens);
+            }
+            return String(tokenOrText || '');
+        };
+
+        renderer.heading = function (tokenOrText) {
+            const inner = renderInline(this, tokenOrText);
+            return `<p class="tab-preview-heading"><strong>${inner}</strong></p>\n`;
+        };
+        renderer.link = function (tokenOrHref, _title, text) {
+            const inner = (typeof tokenOrHref === 'object' && tokenOrHref !== null)
+                ? renderInline(this, tokenOrHref)
+                : String(text || tokenOrHref || '');
+            return `<span class="tab-preview-link">${inner}</span>`;
+        };
+        renderer.image = function (tokenOrHref, _title, text) {
+            const alt = (typeof tokenOrHref === 'object' && tokenOrHref !== null)
+                ? (tokenOrHref.text || '')
+                : (text || '');
+            return `<span class="tab-preview-img">[${UI.escapeHTML(alt || 'img')}]</span>`;
+        };
+        renderer.html = (tokenOrHtml) => {
+            const raw = (typeof tokenOrHtml === 'object' && tokenOrHtml !== null)
+                ? String(tokenOrHtml.text || tokenOrHtml.raw || '')
+                : String(tokenOrHtml || '');
+            const stripped = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+            return UI.escapeHTML(stripped);
+        };
+        renderer.code = (tokenOrCode, language) => {
+            let lang = language;
+            if (typeof tokenOrCode === 'object' && tokenOrCode !== null) {
+                lang = tokenOrCode.lang || language;
+            }
+            const safeLang = UI.escapeHTML(String(lang || 'code').replace(/[^a-z0-9_+#.-]/gi, '').slice(0, 14) || 'code');
+            return `<span class="tab-preview-code-pill">${safeLang}</span>`;
+        };
+        renderer.codespan = (tokenOrText) => {
+            const raw = (typeof tokenOrText === 'object' && tokenOrText !== null)
+                ? String(tokenOrText.text || '')
+                : String(tokenOrText || '');
+            return `<code>${UI.escapeHTML(raw)}</code>`;
+        };
+
+        ChatController._previewRenderer = renderer;
+        return renderer;
+    },
+
+    formatTabPreview: (rawContent, isHTML = false) => {
+        if (!rawContent) return '';
+        let text = String(rawContent);
+
+        const hadArtifact = /\[\[ARU_ARTIFACT\b/i.test(text);
+        text = text.replace(/\[\[ARU_ARTIFACT[^\]]*\]\][\s\S]*?(?:\[\[\/ARU_ARTIFACT\]\]|$)/gi, '');
+        text = text.replace(/\[\[(?:MEMORY|TASK|FIT|TOOL|MOOD|REACTION|ARU_SUGGESTIONS):[\s\S]*?\]\]/gi, '');
+        text = text.replace(/<!--[\s\S]*?-->/g, '');
+        text = text.trim();
+
+        if (!text) {
+            return hadArtifact
+                ? '<p><span class="tab-preview-code-pill">artifact</span></p>'
+                : '';
+        }
+
+        const looksHtml = isHTML || /^\s*<(?:div|section|article|table|ul|ol|p|h[1-6]|pre|code|header|main|style|script)\b/i.test(text);
+        if (looksHtml) {
+            let plain = '';
+            if (typeof DOMParser !== 'undefined') {
+                try {
+                    const doc = new DOMParser().parseFromString(text, 'text/html');
+                    doc.body.querySelectorAll('script, style, svg, button').forEach(n => n.remove());
+                    plain = (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+                } catch (_) {}
+            }
+            if (!plain) {
+                plain = text
+                    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                    .replace(/<[^>]+>/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+            }
+            if (!plain) return '';
+            const clipped = plain.length > 180 ? plain.slice(0, 180).trimEnd() + '...' : plain;
+            return `<p>${UI.escapeHTML(clipped)}</p>`;
+        }
+
+        const codeBlocks = [];
+        const tokenPrefix = 'ARUTABCODE';
+        text = text.replace(/```([a-zA-Z0-9_+#.-]*)[ \t]*\r?\n?([\s\S]*?)(?:```|$)/g, (_m, lang, body) => {
+            const safeLang = String(lang || '').replace(/[^a-z0-9_+#.-]/gi, '').slice(0, 14) || 'code';
+            const firstLine = String(body || '')
+                .split(/\r?\n/)
+                .map(line => line.trim())
+                .find(line => line.length > 0) || '';
+            const idx = codeBlocks.length;
+            codeBlocks.push({
+                lang: safeLang,
+                firstLine: firstLine.length > 56 ? firstLine.slice(0, 56).trimEnd() + '...' : firstLine
+            });
+            return ` ${tokenPrefix}${idx}TOKEN `;
+        });
+
+        const hasProse = text.replace(new RegExp(`${tokenPrefix}\\d+TOKEN`, 'g'), '').replace(/\s+/g, '').length > 0;
+
+        let working = text.trim();
+        if (working.length > 240) {
+            let cut = working.slice(0, 240);
+            const lastTok = cut.lastIndexOf(tokenPrefix);
+            if (lastTok !== -1 && !/TOKEN$/.test(cut.slice(lastTok)) && working.indexOf('TOKEN', lastTok) !== -1) {
+                cut = working.slice(0, working.indexOf('TOKEN', lastTok) + 5);
+            }
+            const backtickCount = (cut.match(/`/g) || []).length;
+            if (backtickCount % 2 === 1) {
+                cut = cut.slice(0, cut.lastIndexOf('`'));
+            }
+            working = cut.trimEnd() + '...';
+        }
+
+        let html = '';
+        const renderer = ChatController._getPreviewMarkedRenderer();
+        if (typeof marked !== 'undefined' && renderer) {
+            try {
+                html = marked.parse(working, { renderer, breaks: true, gfm: true });
+            } catch (_) {
+                html = `<p>${UI.escapeHTML(working)}</p>`;
+            }
+        } else {
+            html = `<p>${UI.escapeHTML(working)
+                .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+                .replace(/`([^`\n]+)`/g, '<code>$1</code>')}</p>`;
+        }
+
+        html = html.replace(new RegExp(`${tokenPrefix}(\\d+)TOKEN`, 'g'), (_m, idxStr) => {
+            const blk = codeBlocks[Number(idxStr)];
+            if (!blk) return '';
+            const pill = `<span class="tab-preview-code-pill">${UI.escapeHTML(blk.lang)}</span>`;
+            if (!hasProse && blk.firstLine) {
+                return `${pill} <code class="tab-preview-code-snippet">${UI.escapeHTML(blk.firstLine)}</code>`;
+            }
+            return pill;
+        });
+
+        if (typeof DOMPurify !== 'undefined') {
+            return DOMPurify.sanitize(html, {
+                ALLOWED_TAGS: ['p', 'br', 'strong', 'b', 'em', 'i', 'code', 'del', 'ul', 'ol', 'li', 'blockquote', 'span'],
+                ALLOWED_ATTR: ['class']
+            });
+        }
+        return html;
+    },
+
+    bindTabCardInteractions: () => {
+        if (ChatController._tabCardsBound) return;
+        const container = document.getElementById('tab-cards-container');
+        if (!container) return;
+        ChatController._tabCardsBound = true;
+
+        container.addEventListener('click', (e) => {
+            if (Date.now() < ChatController._suppressTabCardClickUntil) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            const closeBtn = e.target.closest('[data-tab-close]');
+            if (closeBtn) {
+                const idx = parseInt(closeBtn.dataset.tabClose, 10);
+                if (!Number.isNaN(idx)) ChatController.closeTab(idx, e);
+                return;
+            }
+            const card = e.target.closest('.tab-card');
+            if (card) {
+                const idx = parseInt(card.dataset.tabIndex, 10);
+                if (!Number.isNaN(idx)) {
+                    ChatController.switchTab(idx);
+                    ChatController.closeTabSwitcher();
+                }
+            }
+        });
+
+        let swipe = null;
+
+        container.addEventListener('touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1) {
+                swipe = null;
+                return;
+            }
+            if (e.target.closest('[data-tab-close]')) {
+                swipe = null;
+                return;
+            }
+            const card = e.target.closest('.tab-card');
+            if (!card) {
+                swipe = null;
+                return;
+            }
+            const slot = card.closest('.tab-card-slot');
+            const idx = parseInt(card.dataset.tabIndex, 10);
+            if (!slot || slot.classList.contains('is-dismissing') || Number.isNaN(idx)) return;
+
+            const touch = e.touches[0];
+            swipe = {
+                startX: touch.clientX,
+                startY: touch.clientY,
+                lastX: touch.clientX,
+                startTime: Date.now(),
+                slot,
+                card,
+                cardW: card.offsetWidth || 320,
+                tabIndex: idx,
+                locked: false,
+                armed: false
+            };
+        }, { passive: true });
+
+        container.addEventListener('touchmove', (e) => {
+            if (!swipe || !e.touches || e.touches.length !== 1) return;
+            const touch = e.touches[0];
+            const dx = touch.clientX - swipe.startX;
+            const dy = touch.clientY - swipe.startY;
+            swipe.lastX = touch.clientX;
+
+            if (!swipe.locked) {
+                const absX = Math.abs(dx);
+                const absY = Math.abs(dy);
+                if (absX < 10 && absY < 10) return;
+                if (dx > 6 || absX <= absY * 1.25 || dx >= 0) {
+                    swipe = null;
+                    return;
+                }
+                swipe.locked = true;
+                swipe.slot.classList.add('is-swiping');
+                swipe.card.classList.add('is-swiping');
+            }
+
+            e.preventDefault();
+            const clampedDx = Math.min(0, dx);
+            const armDist = Math.min(Math.max(swipe.cardW * 0.32, 88), 130);
+            swipe.card.style.transform = `translate3d(${clampedDx}px, 0, 0)`;
+            swipe.card.style.opacity = String(Math.max(0.45, 1 - Math.abs(clampedDx) / (swipe.cardW * 1.5)));
+
+            const nextArmed = Math.abs(clampedDx) >= armDist;
+            if (nextArmed !== swipe.armed) {
+                swipe.armed = nextArmed;
+                swipe.slot.classList.toggle('is-armed', nextArmed);
+                if (nextArmed) {
+                    try { navigator.vibrate?.(10); } catch (_) {}
+                }
+            }
+        }, { passive: false });
+
+        const finishSwipe = () => {
+            if (!swipe) return;
+            const s = swipe;
+            swipe = null;
+
+            const dx = s.lastX - s.startX;
+            if (!s.locked) return;
+
+            ChatController._suppressTabCardClickUntil = Date.now() + 300;
+            const armDist = Math.min(Math.max(s.cardW * 0.32, 88), 130);
+            const dt = Math.max(Date.now() - s.startTime, 1);
+            const vx = dx / dt;
+            const shouldDismiss = Math.abs(dx) >= armDist || (dx < -48 && vx < -0.45);
+
+            s.slot.classList.remove('is-swiping');
+            s.card.classList.remove('is-swiping');
+            if (shouldDismiss) {
+                s.slot.classList.add('is-armed', 'is-dismissing');
+                s.card.classList.add('is-dismissing');
+                const idxToClose = s.tabIndex;
+                window.setTimeout(() => {
+                    ChatController.closeTab(idxToClose);
+                }, 190);
+            } else {
+                s.slot.classList.remove('is-armed');
+                s.card.style.transform = '';
+                s.card.style.opacity = '';
+            }
+        };
+
+        container.addEventListener('touchend', finishSwipe, { passive: true });
+        container.addEventListener('touchcancel', finishSwipe, { passive: true });
     },
 
     renderTabCards: () => {
         const container = document.getElementById('tab-cards-container');
         if (!container) return;
 
+        ChatController.bindTabCardInteractions();
+
+        const countEl = document.getElementById('tab-switcher-count');
+        if (countEl) {
+            countEl.textContent = String(state.tabs.length);
+            countEl.classList.toggle('hidden', state.tabs.length === 0);
+        }
+
+        const t = state.translations || {};
+        if (state.tabs.length === 0) {
+            container.innerHTML = `<div class="col-span-full py-12 text-center text-sm text-gray-400">${UI.escapeHTML(t.empty_conversation || 'Пустой диалог')}</div>`;
+            ChatController.updateTabBadge();
+            return;
+        }
+
         container.innerHTML = state.tabs.map((tab, index) => {
-            const isPrivate = tab.isPrivate;
+            const theme = ChatController.getTabCardTheme(tab);
+            const isActive = state.activeTabIndex === index;
+
             let messages = [];
             if (tab.type === 'chat') {
-                // Try tab.messages first (active session cache), then DB
                 messages = (tab.messages && tab.messages.length > 0) ? tab.messages : (tab.chatId ? DB.getMessages(tab.chatId) : []);
             }
-            const activeLabel = PluginManager.getTranslation('plugin_active');
-            const lastMsg = (messages && messages.length > 0) ? messages[messages.length - 1].content : (tab.type === 'plugin' ? (activeLabel !== 'plugin_active' ? activeLabel : 'Plugin active') : '');
-            const preview = UI.escapeHTML(lastMsg).slice(0, 80) + (lastMsg.length > 80 ? '...' : '');
+            const lastMsgObj = messages && messages.length > 0 ? messages[messages.length - 1] : null;
+            const previewHtml = theme.isPlugin
+                ? ''
+                : (lastMsgObj ? ChatController.formatTabPreview(lastMsgObj.content, !!lastMsgObj.isHTML) : '');
 
-            const activeBorder = state.activeTabIndex === index ? 'border-aru-500 ring-2 ring-aru-100 dark:ring-aru-900/30' : 'border-gray-200 dark:border-gray-800';
+            const artifactChip = (!theme.isPlugin && tab.artifact && tab.artifact.title)
+                ? `<div class="tab-card-artifact-chip"><i data-lucide="palette" class="w-3 h-3 shrink-0"></i><span class="truncate">${UI.escapeHTML(tab.artifact.title)}</span></div>`
+                : '';
 
-            let typeBorder = '';
-            let cardBg = 'bg-white dark:bg-gray-900';
-            let iconBg = 'bg-aru-50 dark:bg-aru-900/20';
-            let iconColor = 'text-aru-500';
-            let icon = 'message-square';
-
-            if (tab.type === 'plugin') {
-                typeBorder = 'border-purple-400 dark:border-purple-600 ring-1 ring-purple-100 dark:ring-purple-900/20';
-                cardBg = 'bg-purple-50/30 dark:bg-purple-950/40';
-                iconBg = 'bg-purple-100 dark:bg-purple-900/40';
-                iconColor = 'text-purple-600 dark:text-purple-400';
-                icon = tab.icon || 'app-window';
-            } else if (isPrivate) {
-                typeBorder = 'border-blue-400 dark:border-blue-600 ring-1 ring-blue-100 dark:ring-blue-900/20';
-                cardBg = 'bg-blue-50/30 dark:bg-blue-950/40';
-                iconBg = 'bg-blue-100 dark:bg-blue-900/40';
-                iconColor = 'text-blue-600 dark:text-blue-400';
-                icon = 'shield-check';
-            }
+            const bodyHtml = theme.isPlugin
+                ? `${theme.subtitle ? `<p class="tab-card-plugin-desc">${UI.escapeHTML(theme.subtitle)}</p>` : ''}<i data-lucide="${theme.icon}" class="tab-card-watermark" aria-hidden="true"></i>`
+                : `<div class="tab-card-preview"><div class="tab-card-preview-inner">${previewHtml || `<p class="tab-card-empty">${UI.escapeHTML(t.empty_conversation || 'Empty conversation')}</p>`}</div></div>${artifactChip}`;
 
             return `
-            <div onclick="app.switchTab(${index}); app.closeTabSwitcher();" class="tab-card ${cardBg} border ${activeBorder} ${typeBorder} rounded-3xl p-4 flex flex-col shadow-sm relative overflow-hidden transition-all active:scale-[0.98]">
-                <div class="flex justify-between items-start mb-3">
-                    <div class="flex items-center gap-2.5 overflow-hidden">
-                        <div class="p-2 ${iconBg} rounded-xl shrink-0">
-                            <i data-lucide="${icon}" class="w-5 h-5 ${iconColor}"></i>
-                        </div>
-                        <span class="font-bold text-sm truncate text-gray-800 dark:text-gray-100">${UI.escapeHTML(tab.title)}</span>
-                    </div>
-                    <button onclick="app.closeTab(${index}, event)" class="p-2 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition shrink-0">
-                        <i data-lucide="x" class="w-5 h-5"></i>
-                    </button>
+            <div class="tab-card-slot" data-tab-index="${index}">
+                <div class="tab-card-dismiss-bg" aria-hidden="true">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
                 </div>
-                <div class="flex-1 bg-gray-50 dark:bg-gray-950/50 rounded-2xl border border-gray-100 dark:border-gray-800/50 p-3 overflow-hidden">
-                    <p class="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400 italic">
-                        ${preview || '<span class="opacity-50">' + ((state.translations && state.translations.empty_conversation) || 'Empty conversation') + '</span>'}
-                    </p>
+                <div class="tab-card ${theme.themeClass} ${isActive ? 'is-active' : ''}" data-tab-index="${index}">
+                    <div class="tab-card-header">
+                        <div class="tab-card-title-group">
+                            <div class="tab-card-icon">
+                                <i data-lucide="${theme.icon}" class="w-4 h-4"></i>
+                            </div>
+                            <span class="tab-card-title">${UI.escapeHTML(tab.title)}</span>
+                            ${theme.isPlugin ? `<span class="tab-plugin-badge" aria-label="Plugin"><i data-lucide="${theme.badgeIcon}" class="w-3 h-3"></i></span>` : ''}
+                            ${tab.isSending ? '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin shrink-0 text-aru-500"></i>' : ''}
+                            ${isActive ? '<span class="tab-card-active-dot" aria-hidden="true"></span>' : ''}
+                        </div>
+                        <button type="button" class="tab-card-close" data-tab-close="${index}" aria-label="${UI.escapeHTML(t.btn_close || 'Close')}">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    ${bodyHtml}
                 </div>
             </div>`;
         }).join('');
@@ -1118,7 +1533,7 @@ export const ChatController = {
         }
         const chat = DB.getChats().find(c => c.id == id);
         if (!chat) return;
-        state.tabs.push({ chatId: id, type: 'chat', title: chat.title || 'Chat', artifact: null, isSending: false, isCanvasOpen: false, attachments: [] });
+        state.tabs.push({ chatId: id, type: 'chat', title: chat.title || 'Chat', artifact: null, isSending: false, isCanvasOpen: false, attachments: [], isSearchEnabled: false });
         await ChatController.switchTab(state.tabs.length - 1);
     },
 
@@ -1302,7 +1717,7 @@ export const ChatController = {
         if (targetChatId === state.currentChatId) UI.showTyping();
 
         let searchContext = '';
-        if (activeTab.isSearchEnabled) {
+        if (activeTab.isSearchEnabled && !Safety.isChildMode() && (state.userSettings.search_provider || 'none') !== 'none') {
             console.log("Grounding: Web Search active, querying...");
             try {
                 const snippets = await Search.query(text, { signal: controller.signal });
@@ -1477,9 +1892,12 @@ export const ChatController = {
         if (!activeTab.isPrivate) {
             modelMsgId = DB.saveMessage(targetChatId, 'model', finalHtml, emotion, 1);
             if (Heuristics._lifeState) Heuristics._lifeState.absenceAnnounced = true;
+            try { Heuristics.touchActivity?.(); } catch (_) {}
             Promise.resolve().then(() => DB.indexChatAndChapters?.(targetChatId, ChatController.app?.semanticCore || window.semanticCore)).catch(() => {});
         } else {
             activeTab.messages.push({ role: 'model', content: finalHtml, emotion: emotion, isHTML: true });
+            if (Heuristics._lifeState) Heuristics._lifeState.absenceAnnounced = true;
+            try { Heuristics.touchActivity?.(); } catch (_) {}
         }
 
         if (targetChatId === state.currentChatId) {
@@ -1675,7 +2093,26 @@ export const ChatController = {
                 signal: controller.signal,
                 systemInstruction: sysPrompt,
                 ageMode: sysMode,
-                onMeta: (meta) => { lastMeta = meta; },
+                onMeta: (meta) => {
+                    lastMeta = meta;
+                    if (activeTab && meta && meta.model) {
+                        activeTab.lastAnsweredModel = meta.model;
+                        activeTab.lastAnsweredProvider = meta.provider || '';
+                        activeTab.lastFallbackFrom = meta.fallbackFrom || '';
+                    }
+                    if (targetChatId === state.currentChatId) {
+                        ChatController.syncComposerContextBar();
+                    }
+                },
+                onFallback: ({ failedModel, nextModel }) => {
+                    if (targetChatId !== state.currentChatId) return;
+                    const t = state.translations || {};
+                    const shortName = (m) => String(m || '').split('/').pop() || String(m || '');
+                    const msg = (t.toast_model_fallback || 'Модель {from} недоступна, переключаюсь на {to}')
+                        .replace('{from}', shortName(failedModel))
+                        .replace('{to}', shortName(nextModel));
+                    UI.showToast(msg, 'shuffle');
+                },
                 onStream: (accumulated) => {
                     streamedText = accumulated;
                     liveState.text = accumulated;
@@ -1915,9 +2352,12 @@ export const ChatController = {
             let newsModelMsgId = null;
             if (isPrivate) {
                 activeTab.messages.push({ role: 'model', content: finalHtml, emotion: emotion, isHTML: true });
+                if (Heuristics._lifeState) Heuristics._lifeState.absenceAnnounced = true;
+                try { Heuristics.touchActivity?.(); } catch (_) {}
             } else {
                 newsModelMsgId = DB.saveMessage(targetChatId, 'model', finalHtml, emotion, 1);
                 if (Heuristics._lifeState) Heuristics._lifeState.absenceAnnounced = true;
+                try { Heuristics.touchActivity?.(); } catch (_) {}
                 Promise.resolve().then(() => DB.indexChatAndChapters?.(targetChatId, ChatController.app?.semanticCore || window.semanticCore)).catch(() => {});
             }
             if (targetChatId === state.currentChatId) {

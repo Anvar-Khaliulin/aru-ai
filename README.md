@@ -18,7 +18,7 @@
     <img src="https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square" alt="License">
   </a>
   <a href="https://github.com/Anvar-Khaliulin/aru-ai/releases">
-    <img src="https://img.shields.io/badge/Release-v1.4.5-green.svg?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/Release-v1.5.2-green.svg?style=flat-square" alt="Version">
   </a>
   <img src="https://img.shields.io/badge/Built_With-Vanilla_JS-yellow.svg?style=flat-square&logo=javascript" alt="Vanilla JS">
   <img src="https://img.shields.io/badge/Storage-SQLite-003B57.svg?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">

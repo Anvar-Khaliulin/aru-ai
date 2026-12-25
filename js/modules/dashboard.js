@@ -1431,7 +1431,6 @@ export const Dashboard = {
         const headerHTML = `
         <header class="dash-header">
             <div class="dash-header-greet">
-                <img src="media/emotions/${greet.mascot}.png" alt="Aru" class="dash-fox-badge">
                 <div class="min-w-0">
                     <h2 class="dash-greet-title truncate">${this.esc(greet.greeting)}</h2>
                     <p class="dash-greet-date truncate">${this.esc(greet.dateLabel)}</p>
@@ -1470,7 +1469,7 @@ export const Dashboard = {
             // Smart mobile layout: compact Weather strip + segmented [Tasks/Calendar] | [News] | [Fit & Care]
             const segs = [];
             if (w.tasks || w.calendar) segs.push({ id: 'tasks', icon: w.tasks ? 'check-square' : 'calendar', label: this.t('dashboard_tab_agenda', 'Дела') });
-            if (w.news) segs.push({ id: 'news', icon: 'rss', label: this.t('dashboard_w_news', 'Новости') });
+            if (w.news) segs.push({ id: 'news', icon: 'rss', label: this.t('dashboard_tab_news', 'Новости') });
             if (w.fit) segs.push({ id: 'fit', icon: 'heart-pulse', label: this.t('dashboard_tab_fit', 'Здоровье') });
 
             if (!segs.some(s => s.id === this._mobileTab)) {
@@ -1891,9 +1890,8 @@ export const Dashboard = {
                 </div>
                 <div class="flex items-center gap-1">
                     ${b.status === 'ready' && b.text ? `
-                    <button type="button" class="dash-mini-pill" data-dash-action="discuss-briefing">
-                        <span>${this.esc(this.t('dashboard_briefing_discuss', 'Обсудить в чате'))}</span>
-                        <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                    <button type="button" class="dash-icon-btn" data-dash-action="discuss-briefing" title="${this.esc(this.t('dashboard_briefing_discuss', 'Обсудить в чате'))}" aria-label="${this.esc(this.t('dashboard_briefing_discuss', 'Обсудить в чате'))}">
+                        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
                     </button>` : ''}
                     <button type="button" class="dash-icon-btn" data-dash-action="refresh-briefing" title="${this.esc(this.t('dashboard_refresh', 'Обновить'))}">
                         <i data-lucide="refresh-cw" class="w-3.5 h-3.5 ${b.status === 'loading' ? 'animate-spin' : ''}"></i>
@@ -1953,6 +1951,8 @@ export const Dashboard = {
             b.snapshot = snapshot;
             b.generatedAt = Date.now();
             this._saveBriefingCache();
+            if (Heuristics._lifeState) Heuristics._lifeState.absenceAnnounced = true;
+            try { Heuristics.touchActivity?.(); } catch (_) {}
         } catch (e) {
             b.status = 'error';
             b.error = e?.message || 'Error';

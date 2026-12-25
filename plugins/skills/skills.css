@@ -21,12 +21,12 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     --skills-error: #dc2626;
     --skills-ok: #059669;
     --skills-bg: var(--aru-surface, #ffffff);
-    --skills-muted: var(--aru-surface-muted, #f0f0f1);
-    --skills-hover: var(--aru-surface-hover, #e9e9eb);
-    --skills-card: #ffffff;
-    --skills-text: var(--aru-text, #18181b);
-    --skills-subtle: var(--aru-text-muted, #71717a);
-    --skills-border: #e4e4e7;
+    --skills-muted: var(--aru-surface-muted, #f4f4f6);
+    --skills-hover: var(--aru-surface-hover, #e9e9ed);
+    --skills-card: var(--aru-surface, #ffffff);
+    --skills-text: var(--aru-text, #1c1c1e);
+    --skills-subtle: var(--aru-text-muted, #6e6e73);
+    --skills-border: var(--aru-border-subtle, #e9e9ec);
     --skills-shadow: var(--aru-shadow-xs, 0 1px 2px rgba(24, 24, 27, 0.05));
     display: flex;
     flex-direction: column;
@@ -46,14 +46,6 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     --skills-accent-border: rgba(96, 165, 250, 0.45);
     --skills-error: #f87171;
     --skills-ok: #34d399;
-    --skills-bg: var(--aru-surface, #1c1c1e);
-    --skills-muted: var(--aru-surface-muted, #252529);
-    --skills-hover: var(--aru-surface-hover, #303035);
-    --skills-card: #232328;
-    --skills-text: var(--aru-text, #f4f4f5);
-    --skills-subtle: var(--aru-text-muted, #a1a1aa);
-    --skills-border: #2e2e36;
-    --skills-shadow: var(--aru-shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.28));
 }
 
 /* ---------- layout: chat column + collapsible rail ---------- */
@@ -85,7 +77,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 12px;
     padding: 12px 20px;
     border-bottom: 0;
-    box-shadow: 0 8px 24px -22px rgba(15, 23, 42, 0.45);
+    box-shadow: none;
     background: var(--skills-bg);
 }
 
@@ -102,7 +94,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     justify-content: center;
     width: 38px;
     height: 38px;
-    border-radius: 12px;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-accent-soft);
     color: var(--skills-accent);
     flex-shrink: 0;
@@ -111,7 +103,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-logo-lg {
     width: 64px;
     height: 64px;
-    border-radius: 20px;
+    border-radius: var(--aru-radius-lg, 16px);
 }
 
 .skills-title-btn {
@@ -122,7 +114,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     padding: 3px 8px;
     margin-left: -8px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: transparent;
     color: var(--skills-text);
     font-family: inherit;
@@ -308,8 +300,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 /* relay run block - grey "Thinking"-style line */
 
 .skills-run-block {
-    border: 1px solid var(--skills-border);
-    border-radius: 12px;
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-muted);
     overflow: hidden;
 }
@@ -356,17 +348,17 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     display: grid;
     gap: 12px;
     padding: 12px;
-    border-top: 1px solid var(--skills-border);
+    border-top: 0;
     background: var(--skills-bg);
 }
 
 /* answer message */
 
 .skills-answer {
-    border: 1px solid var(--skills-border);
-    border-radius: 12px;
-    background: var(--skills-card);
-    box-shadow: var(--skills-shadow);
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
+    background: var(--skills-muted);
+    box-shadow: none;
     overflow: hidden;
 }
 
@@ -450,7 +442,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 6px;
     padding: 4px 6px 4px 10px;
-    border: 1px solid var(--skills-border);
+    border: 0;
     border-radius: 999px;
     background: var(--skills-muted);
     color: var(--skills-text);
@@ -490,7 +482,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 8px;
     padding: 7px 7px 7px 14px;
     border: 0;
-    border-radius: 16px;
+    border-radius: var(--aru-radius-lg, 16px);
     background: var(--skills-muted);
     box-shadow: none;
     transition: background-color 160ms ease, box-shadow 160ms ease;
@@ -536,7 +528,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     width: 36px;
     height: 36px;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-accent);
     color: #ffffff;
     cursor: pointer;
@@ -598,8 +590,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     width: 0;
     min-width: 0;
     overflow: hidden;
-    border-left: 1px solid transparent;
-    background: var(--skills-bg);
+    border-left: 0;
+    background: var(--skills-muted);
     transition: flex-basis 220ms ease;
 }
 
@@ -608,7 +600,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     flex: 0 0 340px;
     width: 340px;
     max-width: 100%;
-    border-left-color: var(--skills-border);
+    border-left-color: transparent;
 }
 
 #skills-rail-body,
@@ -702,8 +694,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     justify-content: center;
     gap: 8px;
     padding: 8px 12px;
-    border: 1px solid var(--skills-border);
-    border-radius: 10px;
+    border: 0;
+    border-radius: var(--aru-radius-sm, 8px);
     background: transparent;
     color: var(--skills-subtle);
     font-family: inherit;
@@ -733,8 +725,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     padding: 8px 10px;
     min-width: 0;
     max-width: 100%;
-    border: 1px solid var(--skills-border);
-    border-radius: 12px;
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-card);
 }
 
@@ -768,7 +760,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     min-width: 0;
     padding: 8px 12px;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-muted);
     color: var(--skills-text);
     font-size: 0.8rem;
@@ -781,7 +773,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-add-step-select:focus-visible {
     background: var(--skills-hover) !important;
     border-color: transparent !important;
-    box-shadow: none !important;
+    box-shadow: var(--aru-shadow-xs) !important;
     outline: none !important;
 }
 
@@ -801,7 +793,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 10px;
     padding: 32px 14px;
     border: 1px dashed var(--skills-border);
-    border-radius: 16px;
+    border-radius: var(--aru-radius-lg, 16px);
     color: var(--skills-subtle);
     text-align: center;
     font-size: 0.78rem;
@@ -816,8 +808,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     padding: 11px 11px 11px 16px;
     min-width: 0;
     max-width: 100%;
-    border: 1px solid var(--skills-border);
-    border-radius: 14px;
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-card);
     box-shadow: var(--skills-shadow);
     transition: border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
@@ -880,7 +872,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-plugin-root .skills-step-card.st-running {
     border-color: var(--skills-accent-border);
     background: var(--skills-accent-soft);
-    box-shadow: 0 0 0 3px var(--skills-accent-soft);
+    box-shadow: 0 0 0 2px var(--skills-accent-soft);
 }
 
 #skills-plugin-root .skills-step-card.st-done,
@@ -983,7 +975,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 5px;
     row-gap: 6px;
     padding-top: 8px;
-    border-top: 1px solid var(--skills-border);
+    border-top: 0;
 }
 
 .skills-step-bottom-right {
@@ -999,7 +991,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 4px;
     padding: 3px 7px;
-    border: 1px solid var(--skills-border);
+    border: 0;
     border-radius: 999px;
     background: transparent;
     color: var(--skills-subtle);
@@ -1046,7 +1038,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     inset: 0;
     border-radius: 999px;
     background: var(--skills-muted);
-    border: 1px solid var(--skills-border);
+    border: 0;
     cursor: pointer;
     transition: background-color 200ms ease, border-color 200ms ease;
 }
@@ -1151,7 +1143,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 
 .skills-run-step-error {
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: rgba(239, 68, 68, 0.1);
     color: var(--skills-error);
     font-size: 0.74rem;
@@ -1207,7 +1199,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-io pre {
     margin: 6px 0 0;
     padding: 10px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-muted);
     color: var(--skills-text);
     font-family: inherit;
@@ -1222,7 +1214,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-io-body {
     margin-top: 6px;
     padding: 10px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-muted);
     font-size: 0.78rem;
     line-height: 1.6;
@@ -1236,7 +1228,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 8px;
     padding: 8px 12px;
     background: rgba(245, 158, 11, 0.1);
-    border-bottom: 1px solid var(--skills-border);
+    border-bottom: 0;
     color: #b45309;
     font-size: 0.74rem;
     font-weight: 600;
@@ -1259,8 +1251,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid var(--skills-border);
-    border-radius: 12px;
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-card);
     box-shadow: var(--skills-shadow);
     cursor: pointer;
@@ -1284,7 +1276,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     width: 34px;
     height: 34px;
     flex-shrink: 0;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-accent-soft);
     color: var(--skills-accent-strong);
 }
@@ -1337,7 +1329,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     color: var(--skills-subtle);
     text-align: center;
     border: 1px dashed var(--skills-border);
-    border-radius: 16px;
+    border-radius: var(--aru-radius-lg, 16px);
     font-size: 0.82rem;
 }
 
@@ -1347,7 +1339,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     justify-content: center;
     gap: 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     font-family: inherit;
     font-size: 0.8rem;
     font-weight: 700;
@@ -1423,11 +1415,11 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     flex-direction: column;
     gap: 10px;
     padding: 16px;
-    border: 1px solid var(--skills-border);
-    border-radius: 16px;
-    background: var(--skills-card);
-    box-shadow: var(--skills-shadow);
-    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    border: 0;
+    border-radius: var(--aru-radius-lg, 16px);
+    background: var(--skills-muted);
+    box-shadow: none;
+    transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
 #skills-plugin-root .skills-card::before,
@@ -1492,7 +1484,6 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 
 #skills-plugin-root .skills-card:hover,
 .skills-plugin-root .skills-card:hover {
-    border-color: var(--skills-accent-border);
     box-shadow: var(--aru-shadow-sm, 0 8px 22px rgba(24, 24, 27, 0.1));
 }
 
@@ -1508,7 +1499,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     justify-content: center;
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-accent-soft);
     color: var(--skills-accent);
     flex-shrink: 0;
@@ -1545,7 +1536,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 6px;
     margin-top: auto;
     padding-top: 8px;
-    border-top: 1px solid var(--skills-border);
+    border-top: 0;
 }
 
 /* ---------- modals ---------- */
@@ -1564,7 +1555,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     width: 100%;
     padding: 10px 12px;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: var(--aru-radius-sm, 8px);
     outline: none;
     background: var(--skills-muted);
     color: var(--skills-text);
@@ -1576,7 +1567,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-modal-input:focus-visible {
     background: var(--skills-hover) !important;
     border-color: transparent !important;
-    box-shadow: none !important;
+    box-shadow: var(--aru-shadow-xs) !important;
     outline: none !important;
 }
 
@@ -1605,14 +1596,14 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 }
 
 #skills-modal-card > div:first-child {
-    border-bottom: 1px solid var(--skills-border);
+    border-bottom: 0;
 }
 
 .skills-modal-footer {
     display: flex;
     gap: 8px;
     padding-top: 12px;
-    border-top: 1px solid var(--skills-border);
+    border-top: 0;
 }
 
 #skills-modal-body {
@@ -1629,9 +1620,9 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 6px;
     padding: 6px;
-    border: 1px solid var(--skills-border);
-    border-radius: 12px;
-    background: var(--skills-card);
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
+    background: var(--skills-muted);
     transition: border-color 160ms ease, background-color 160ms ease;
 }
 
@@ -1648,7 +1639,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     min-width: 0;
     padding: 6px 8px;
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: transparent;
     color: var(--skills-text);
     font-family: inherit;
@@ -1809,7 +1800,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 #skills-plugin-root .skills-rich img,
 .skills-plugin-root .skills-rich img {
     max-width: 100%;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
 }
 
 /* ---------- Studio v2: Pipeline Strip, Presets, Run Inspector, Compare, HITL & Tabbed Rail ---------- */
@@ -1817,7 +1808,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-btn-xs {
     padding: 4px 9px !important;
     font-size: 0.72rem !important;
-    border-radius: 8px !important;
+    border-radius: var(--aru-radius-sm, 8px)!important;
 }
 
 .skills-presets-btn {
@@ -1826,7 +1817,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 }
 
 .skills-pipeline-strip {
-    border-bottom: 1px solid var(--skills-border);
+    border-bottom: 0;
     background: var(--skills-muted);
     padding: 7px 14px;
     min-width: 0;
@@ -1886,7 +1877,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     width: 26px;
     height: 26px;
     padding: 0;
-    border: 1px solid var(--skills-border);
+    border: 0;
     border-radius: 999px;
     background: var(--skills-card);
     color: var(--skills-text);
@@ -1924,9 +1915,9 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 6px;
     padding: 5px 10px;
-    border: 1px solid var(--skills-border);
+    border: 0;
     border-radius: 999px;
-    background: var(--skills-card);
+    background: var(--skills-muted);
     color: var(--skills-text);
     font-family: inherit;
     font-size: 0.74rem;
@@ -2036,21 +2027,21 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     flex-direction: column;
     gap: 6px;
     padding: 12px 14px;
-    border: 1px solid var(--skills-border);
-    border-radius: 14px;
-    background: var(--skills-card);
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
+    background: var(--skills-muted);
     color: var(--skills-text);
     font-family: inherit;
     cursor: pointer;
     text-align: left;
-    box-shadow: var(--skills-shadow);
+    box-shadow: none;
     transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .skills-preset-quick-card:hover {
-    border-color: var(--skills-accent);
+    background: var(--skills-hover);
     transform: translateY(-1px);
-    box-shadow: var(--aru-shadow-sm, 0 8px 20px rgba(15, 23, 42, 0.08));
+    box-shadow: var(--aru-shadow-sm, 0 8px 20px rgba(0, 0, 0, 0.08));
 }
 
 .skills-preset-quick-top {
@@ -2066,7 +2057,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     justify-content: center;
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-accent-soft);
     color: var(--skills-accent);
 }
@@ -2132,7 +2123,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 5px;
     padding: 3px 9px;
-    border: 1px solid var(--skills-border);
+    border: 0;
     border-radius: 999px;
     background: var(--skills-card);
     color: var(--skills-text);
@@ -2170,7 +2161,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     overflow-x: auto;
     scrollbar-width: none;
     padding-bottom: 6px;
-    border-bottom: 1px solid var(--skills-border);
+    border-bottom: 0;
 }
 
 .skills-inspector-tab {
@@ -2178,8 +2169,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: center;
     gap: 6px;
     padding: 6px 11px;
-    border: 1px solid var(--skills-border);
-    border-radius: 10px;
+    border: 0;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-muted);
     color: var(--skills-subtle);
     font-family: inherit;
@@ -2244,8 +2235,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-compare-col {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--skills-border);
-    border-radius: 12px;
+    border: 0;
+    border-radius: var(--aru-radius, 12px);
     background: var(--skills-muted);
     overflow: hidden;
     min-width: 0;
@@ -2257,7 +2248,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     justify-content: space-between;
     gap: 8px;
     padding: 8px 10px;
-    border-bottom: 1px solid var(--skills-border);
+    border-bottom: 0;
     background: var(--skills-card);
 }
 
@@ -2293,8 +2284,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     gap: 10px;
     flex-wrap: wrap;
     padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: var(--aru-radius-sm, 8px);
+    border: 0;
     background: rgba(245, 158, 11, 0.09);
 }
 
@@ -2344,14 +2335,14 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     padding: 4px;
-    border-radius: 12px;
-    background: var(--skills-muted);
+    border-radius: var(--aru-radius, 12px);
+    background: var(--skills-hover);
 }
 
 .skills-rail-tab {
     padding: 6px 6px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: transparent;
     color: var(--skills-subtle);
     font-family: inherit;
@@ -2390,7 +2381,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-step-mini-select {
     padding: 4px 8px;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: var(--skills-muted);
     color: var(--skills-text);
     font-family: inherit;
@@ -2406,7 +2397,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
 .skills-step-mini-select:focus-visible {
     background: var(--skills-hover) !important;
     border-color: transparent !important;
-    box-shadow: none !important;
+    box-shadow: var(--aru-shadow-xs) !important;
     outline: none !important;
 }
 
@@ -2437,7 +2428,7 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
     align-items: flex-start;
     gap: 6px;
     padding: 7px 9px;
-    border-radius: 8px;
+    border-radius: var(--aru-radius-sm, 8px);
     background: rgba(245, 158, 11, 0.12);
     color: #b45309;
     font-size: 0.7rem;
@@ -2461,8 +2452,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
         z-index: 41;
         flex: none;
         width: min(340px, 100%);
-        border-left: 1px solid var(--skills-border);
-        box-shadow: -12px 0 32px rgba(0, 0, 0, 0.18);
+        border-left: 0;
+        box-shadow: var(--aru-shadow-lg, -12px 0 32px rgba(0, 0, 0, 0.18));
         transform: translateX(105%);
         transition: transform 220ms ease;
     }
@@ -2490,8 +2481,8 @@ Brand signature: Blue accent (#2563eb / #3b82f6) with WCAG AA Dark Mode contrast
         z-index: 41;
         flex: none;
         width: min(340px, 100%);
-        border-left: 1px solid var(--skills-border);
-        box-shadow: -12px 0 32px rgba(0, 0, 0, 0.18);
+        border-left: 0;
+        box-shadow: var(--aru-shadow-lg, -12px 0 32px rgba(0, 0, 0, 0.18));
         transform: translateX(105%);
         transition: transform 220ms ease;
     }

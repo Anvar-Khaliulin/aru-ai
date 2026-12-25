@@ -123,6 +123,22 @@ export const Auth = {
         }
     },
 
+    getBiometricsMode(dbIdentifier = 'default') {
+        try {
+            const key = this.getBiometricsKey(dbIdentifier);
+            const raw = localStorage.getItem(key);
+            if (!raw) return null;
+            const record = JSON.parse(raw);
+            if (!record || typeof record !== 'object') return null;
+            if (record.version === 2 && record.mode === 'prf') return 'prf';
+            if (record.version === 2 && record.mode === 'idb-key') return 'idb-key';
+            if (record.credId) return 'legacy';
+            return null;
+        } catch (e) {
+            return null;
+        }
+    },
+
     removeBiometrics(dbIdentifier = 'default') {
         try {
             const key = this.getBiometricsKey(dbIdentifier);

@@ -49,12 +49,12 @@ export const TransferController = {
         const html = `
         <div id="modal-transfer-overlay" class="fixed top-[60px] md:top-[72px] inset-x-0 bottom-0 z-[100] flex items-center justify-center p-2 md:p-4 animate-fade-in backdrop-blur-md bg-white/5 dark:bg-black/5">
             <div class="absolute inset-0" onclick="TransferController.closeModal()"></div>
-            <div id="transfer-modal-card" class="bg-white dark:bg-gray-900 w-full max-w-sm rounded-3xl shadow-2xl relative overflow-hidden border border-gray-100 dark:border-gray-800 flex flex-col max-h-[calc(100dvh-76px)] md:max-h-[calc(100dvh-104px)] scale-in">
+            <div id="transfer-modal-card" class="bg-white dark:bg-gray-900 w-full max-w-sm rounded-3xl shadow-2xl relative overflow-hidden flex flex-col max-h-[calc(100dvh-76px)] md:max-h-[calc(100dvh-104px)] scale-in">
                 
                 <!-- Compact Header -->
-                <div class="p-4 flex justify-between items-center border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50">
+                <div class="p-4 flex justify-between items-center bg-white dark:bg-gray-900">
                     <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-lg shadow-orange-500/20">
+                        <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center text-white">
                             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                         </div>
                         <h3 class="text-sm font-black text-gray-800 dark:text-gray-100 uppercase tracking-tight">${t.transfer_modal_title || 'Sync Engine'}</h3>
@@ -68,29 +68,29 @@ export const TransferController = {
                     <div class="p-5 flex flex-col items-center">
                         
                         <!-- Premium Tab Switcher -->
-                        <div class="flex bg-gray-100 dark:bg-gray-950 p-1 rounded-2xl border border-gray-100 dark:border-gray-800 mb-6 w-full max-w-[200px]">
-                            <button id="tab-btn-send" onclick="TransferController.switchTab('send')" class="flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all bg-orange-500 text-white shadow-lg shadow-orange-500/20">${t.transfer_tab_send || 'Send'}</button>
-                            <button id="tab-btn-receive" onclick="TransferController.switchTab('receive')" class="flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all text-gray-400 font-bold hover:text-gray-600 dark:hover:text-gray-200">${t.transfer_tab_receive || 'Get'}</button>
+                        <div class="transfer-seg flex p-1 mb-6 w-full max-w-[200px]">
+                            <button id="tab-btn-send" onclick="TransferController.switchTab('send')" class="flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all bg-orange-500 text-white">${t.transfer_tab_send || 'Send'}</button>
+                            <button id="tab-btn-receive" onclick="TransferController.switchTab('receive')" class="flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all text-gray-400 font-bold hover:text-gray-600 dark:hover:text-gray-200">${t.transfer_tab_receive || 'Get'}</button>
                         </div>
 
                         <!-- Send Section -->
                         <div id="transfer-send" class="w-full flex flex-col items-center animate-fade-in">
                             <div class="relative group">
-                                <div id="qr-container" class="bg-white p-3 rounded-2xl shadow-xl border border-gray-50 flex items-center justify-center w-[160px] h-[160px] transition-all group-hover:shadow-2xl">
+                                <div id="qr-container" class="bg-white p-3 rounded-2xl shadow-sm flex items-center justify-center w-[160px] h-[160px] transition-all">
                                     <div class="flex flex-col items-center justify-center w-full h-full text-center text-gray-300 text-[10px] font-bold uppercase tracking-widest leading-relaxed">
                                         <i data-lucide="qr-code" class="w-8 h-8 mx-auto mb-2 opacity-10"></i>
                                         <span>${t.qr_placeholder || 'Ready'}</span>
                                     </div>
                                 </div>
                             </div>
-                            <button type="button" id="peer-id-display" onclick="TransferController.copyPeerId()" class="mt-4 bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 text-[10px] font-black px-4 py-1.5 rounded-full hidden border border-orange-100 dark:border-orange-900/40 font-mono items-center gap-2 hover:bg-orange-100 dark:hover:bg-orange-900/30 transition cursor-pointer">
+                            <button type="button" id="peer-id-display" onclick="TransferController.copyPeerId()" class="mt-4 bg-orange-50 dark:bg-orange-950/25 text-orange-600 dark:text-orange-400 text-[10px] font-black px-4 py-1.5 rounded-full hidden font-mono items-center gap-2 hover:bg-orange-100 dark:hover:bg-orange-900/35 transition cursor-pointer">
                                 <span id="peer-id-value"></span>
                                 <i data-lucide="copy" class="w-3 h-3 opacity-70"></i>
                             </button>
                             
                             <!-- Checkboxes Grid -->
                             <div id="db-checkbox-grid" class="w-full mt-6 grid grid-cols-2 gap-2 transition-all">
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer min-w-0">
                                         <input type="checkbox" id="chk-chats" name="transfer-data" value="chats" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('chats')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_chats || 'Chats'}</span>
@@ -99,13 +99,13 @@ export const TransferController = {
                                         <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </div>
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
                                         <input type="checkbox" id="chk-memory" name="transfer-data" value="memory" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('memory')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_memory || 'Memory'}</span>
                                     </label>
                                 </div>
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer min-w-0">
                                         <input type="checkbox" id="chk-artifacts" name="transfer-data" value="artifacts" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('artifacts')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_artifacts || 'Files'}</span>
@@ -114,7 +114,7 @@ export const TransferController = {
                                         <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </div>
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer min-w-0">
                                         <input type="checkbox" id="chk-tasks" name="transfer-data" value="tasks" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('tasks')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_tasks || 'Tasks'}</span>
@@ -124,26 +124,26 @@ export const TransferController = {
                                     </button>
                                 </div>
                                 ${userMode !== 'child' ? `
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
                                         <input type="checkbox" id="chk-fit" name="transfer-data" value="fit" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('fit')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_fit || 'Fit & Care'}</span>
                                     </label>
                                 </div>` : ''}
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
                                         <input type="checkbox" id="chk-notes" name="transfer-data" value="notes" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('notes')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_notes || 'Notes'}</span>
                                     </label>
                                 </div>
                                 ${userMode === 'adult' ? `
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
                                         <input type="checkbox" id="chk-skills" name="transfer-data" value="skills" checked class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('skills')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_skills || 'Aru Skills'}</span>
                                     </label>
                                 </div>` : ''}
-                                <div class="p-2.5 bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-50 dark:border-gray-800 flex items-center justify-between shadow-sm">
+                                <div class="transfer-tile p-2.5 flex items-center justify-between">
                                     <label class="flex items-center gap-2 cursor-pointer w-full min-w-0">
                                         <input type="checkbox" id="chk-settings" name="transfer-data" value="settings" class="w-3.5 h-3.5 rounded accent-orange-500 flex-shrink-0" onchange="TransferController.onMainCheckboxChange('settings')">
                                         <span class="text-[10px] font-bold text-gray-600 dark:text-gray-400 truncate">${t.data_settings || 'Config'}</span>
@@ -153,7 +153,7 @@ export const TransferController = {
                             
                             <!-- System Lock Option -->
                             <div class="w-full mt-3">
-                                <label class="flex items-center gap-3 p-3 bg-gray-100 dark:bg-gray-900 rounded-2xl cursor-pointer transition-all hover:bg-gray-200 dark:hover:bg-gray-800 border border-transparent dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700 group">
+                                <label class="transfer-tile flex items-center gap-3 p-3 cursor-pointer group">
                                     <input type="checkbox" id="check-all-db" onchange="TransferController.toggleAllData(this.checked)" class="w-4 h-4 rounded accent-orange-500">
                                     <div class="flex-1">
                                         <div class="text-[11px] font-black text-gray-800 dark:text-gray-100 uppercase tracking-tight">${t.data_all_db || 'Full System Image'}</div>
@@ -163,7 +163,7 @@ export const TransferController = {
                                 </label>
                             </div>
 
-                            <button id="btn-start-send" onclick="TransferController.initSender()" class="mt-6 px-6 py-3 w-full justify-center bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest transition-all shadow-lg active:scale-95 flex items-center gap-2 text-xs">
+                            <button id="btn-start-send" onclick="TransferController.initSender()" class="mt-6 px-6 py-3 w-full justify-center bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-black uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 text-xs">
                                 <i data-lucide="zap" class="w-4 h-4"></i>
                                 ${t.btn_start_transfer || 'Start Transfer'}
                             </button>
@@ -171,7 +171,7 @@ export const TransferController = {
 
                         <!-- Receive Section -->
                         <div id="transfer-receive" class="w-full flex flex-col items-center hidden animate-fade-in">
-                            <div class="w-full aspect-square bg-black rounded-3xl overflow-hidden shadow-2xl relative border-4 border-white dark:border-gray-800">
+                            <div class="w-full aspect-square bg-black rounded-2xl overflow-hidden shadow-md relative">
                                 <video id="qr-video" muted playsinline class="w-full h-full object-cover hidden"></video>
                                 <canvas id="qr-canvas" class="hidden"></canvas>
                                 <div id="receive-status" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gray-900/60 backdrop-blur-sm">
@@ -183,23 +183,23 @@ export const TransferController = {
                                 <div id="scan-overlay" class="absolute inset-0 border border-orange-500/30 m-8 rounded-2xl hidden scan-line"></div>
                             </div>
                             
-                            <button id="btn-start-receive" onclick="TransferController.initReceiver()" class="mt-6 px-6 py-3 w-full justify-center bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest transition-all shadow-lg active:scale-95 flex items-center gap-2 text-xs">
+                            <button id="btn-start-receive" onclick="TransferController.initReceiver()" class="mt-6 px-6 py-3 w-full justify-center bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-black uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 text-xs">
                                 <i data-lucide="camera" class="w-4 h-4"></i>
                                 ${t.btn_start_scan || 'Scan QR'}
                             </button>
 
                             <div class="mt-6 w-full px-4">
                                 <div class="text-center text-[9px] text-gray-400 mb-2 uppercase font-black tracking-widest">${t.label_or_manual || 'Manual ID'}</div>
-                                <div class="flex gap-2 p-1.5 bg-gray-50 dark:bg-gray-950 rounded-xl border border-gray-100 dark:border-gray-800">
+                                <div class="transfer-tile flex gap-2 p-1.5">
                                     <input type="text" id="manual-peer-id" placeholder="ID..." autocapitalize="none" autocorrect="off" spellcheck="false" class="flex-1 px-3 py-1 bg-transparent text-[10px] font-black outline-none tracking-widest text-center placeholder:text-gray-300">
-                                    <button onclick="TransferController.connectManual()" class="px-4 py-1.5 bg-gray-900 text-white dark:bg-gray-800 rounded-lg font-black text-[9px]">GO</button>
+                                    <button onclick="TransferController.connectManual()" class="px-4 py-1.5 bg-gray-900 text-white dark:bg-gray-700 rounded-lg font-black text-[9px]">GO</button>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Incoming Transfer Confirmation -->
-                    <div id="transfer-confirm-box" class="hidden p-4 border-t border-orange-100 dark:border-orange-900/40 bg-orange-50/70 dark:bg-orange-950/20 animate-slide-up">
+                    <div id="transfer-confirm-box" class="hidden p-4 bg-orange-50/80 dark:bg-orange-950/25 animate-slide-up">
                         <div class="text-[9px] font-black text-orange-500 uppercase tracking-widest mb-1">${t.transfer_incoming_title || 'Incoming transfer'}</div>
                         <div id="transfer-confirm-text" class="text-[11px] font-bold text-gray-700 dark:text-gray-200 mb-3 break-words"></div>
                         <div class="flex gap-2">
@@ -209,7 +209,7 @@ export const TransferController = {
                     </div>
 
                     <!-- Progress Box -->
-                    <div id="transfer-progress-box" class="p-4 bg-gray-50/50 dark:bg-gray-950/50 border-t border-gray-50 dark:border-gray-800 hidden animate-slide-up">
+                    <div id="transfer-progress-box" class="p-4 bg-gray-50 dark:bg-gray-950/50 hidden animate-slide-up">
                         <div class="flex justify-between items-end mb-2">
                             <span id="transfer-status-text" class="text-[9px] font-black text-orange-500 uppercase tracking-widest">${t.transfer_status_waiting || 'Wait...'}</span>
                             <span id="transfer-pct" class="text-xl font-black text-gray-800 dark:text-gray-100 font-mono">0%</span>
@@ -361,11 +361,11 @@ export const TransferController = {
         const btnRecv = document.getElementById('tab-btn-receive');
         
         if (tab === 'send') {
-            btnSend.className = 'flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all bg-orange-500 text-white shadow-lg shadow-orange-500/20';
-            btnRecv.className = 'flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all text-gray-400 hover:text-gray-600 dark:hover:text-gray-200';
+            btnSend.className = 'flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all bg-orange-500 text-white';
+            btnRecv.className = 'flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all text-gray-400 hover:text-gray-600 dark:hover:text-gray-200';
         } else {
-            btnRecv.className = 'flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all bg-orange-500 text-white shadow-lg shadow-orange-500/20';
-            btnSend.className = 'flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all text-gray-400 hover:text-gray-600 dark:hover:text-gray-200';
+            btnRecv.className = 'flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all bg-orange-500 text-white';
+            btnSend.className = 'flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all text-gray-400 hover:text-gray-600 dark:hover:text-gray-200';
         }
     },
 
@@ -454,16 +454,16 @@ export const TransferController = {
         
         const html = `
         <div id="${subModalId}" class="absolute inset-0 z-[120] flex items-center justify-center p-4 bg-white/5 dark:bg-black/5 backdrop-blur-md animate-fade-in">
-            <div class="bg-white dark:bg-gray-900 w-full max-w-sm rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-800 flex flex-col max-h-[calc(100dvh-76px)] md:max-h-[calc(100dvh-104px)]">
+            <div class="bg-white dark:bg-gray-900 w-full max-w-sm rounded-3xl shadow-2xl flex flex-col max-h-[calc(100dvh-76px)] md:max-h-[calc(100dvh-104px)]">
                 <!-- Header -->
-                <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50">
+                <div class="p-4 flex justify-between items-center">
                     <h4 class="text-xs font-bold text-gray-800 dark:text-gray-100 uppercase tracking-wider">${t.transfer_select_items || 'Select items'}</h4>
                     <span class="text-[10px] text-gray-400 font-mono">${UI.escapeHTML(title)}</span>
                 </div>
                 
                 <!-- Quick toggles -->
-                <div class="flex border-b border-gray-50 dark:border-gray-800 select-none">
-                    <button onclick="document.querySelectorAll('.sub-modal-chk').forEach(c => c.checked = true)" class="flex-1 py-2 text-[9px] font-bold text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 active:bg-orange-100 border-r border-gray-50 dark:border-gray-800 transition-colors uppercase tracking-widest">${t.btn_select_all || 'Select all'}</button>
+                <div class="flex select-none">
+                    <button onclick="document.querySelectorAll('.sub-modal-chk').forEach(c => c.checked = true)" class="flex-1 py-2 text-[9px] font-bold text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 active:bg-orange-100 transition-colors uppercase tracking-widest">${t.btn_select_all || 'Select all'}</button>
                     <button onclick="document.querySelectorAll('.sub-modal-chk').forEach(c => c.checked = false)" class="flex-1 py-2 text-[9px] font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors uppercase tracking-widest">${t.btn_deselect_all || 'Deselect all'}</button>
                 </div>
 
@@ -482,9 +482,9 @@ export const TransferController = {
                 </div>
 
                 <!-- Footer -->
-                <div class="p-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2 bg-gray-50 dark:bg-gray-900/50">
+                <div class="p-4 flex justify-end gap-2">
                     <button onclick="document.getElementById('${subModalId}').remove()" class="px-4 py-2 text-[10px] font-bold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all">${t.btn_cancel || 'Cancel'}</button>
-                    <button onclick="TransferController.saveSubSelection('${type}', ${items.length})" class="px-6 py-2 bg-orange-500 hover:bg-orange-600 text-white text-[10px] font-bold rounded-xl shadow-md transition-all">${t.btn_save_selection || 'Save selection'}</button>
+                    <button onclick="TransferController.saveSubSelection('${type}', ${items.length})" class="px-6 py-2 bg-orange-500 hover:bg-orange-600 text-white text-[10px] font-bold rounded-xl transition-all">${t.btn_save_selection || 'Save selection'}</button>
                 </div>
             </div>
         </div>
